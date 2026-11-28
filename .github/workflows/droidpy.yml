@@ -113,8 +113,7 @@ jobs:
           else
             npm install --legacy-peer-deps --no-audit --no-fund
           fi
-          rm -rf android
-          npx tsx scripts/prepare-android.ts
+          node scripts/prepare-android.mjs
           rm -rf android/app/src/main/assets/www
           mkdir -p android/app/src/main/assets/www
           cp -r dist/* android/app/src/main/assets/www/
