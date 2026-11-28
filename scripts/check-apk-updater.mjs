@@ -13,7 +13,7 @@ const updater = source.slice(start, end);
 // then resume installation from onResume after the user grants the per-app permission.
 assert.ok(source.includes('private fun installVerifiedApkOrRequestPermission(apkFile: File)'));
 assert.ok(source.includes('Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES'));
-assert.ok(source.includes('Uri.parse("package:\\$packageName")'));
+assert.ok(source.includes('Uri.parse("package:$packageName")'));
 assert.ok(source.includes('updatePrefs.edit().putString(pendingInstallKey, apkFile.absolutePath).apply()'));
 assert.ok(source.includes('override fun onResume()'));
 assert.ok(source.includes('packageManager.canRequestPackageInstalls()'));
@@ -116,7 +116,7 @@ assert.ok(workflow.includes('actions/setup-node@v5'));
 assert.ok(workflow.includes('actions/setup-python@v6'));
 assert.ok(!workflow.includes('actions/checkout@v4'));
 assert.ok(source.includes('applicationIdSuffix = ".beta"'), 'Debug APK must use a separate application ID');
-assert.ok(source.includes('android:authorities="\\${applicationId}.fileprovider"'), 'FileProvider authority must follow the variant application ID');
+assert.ok(source.includes('android:authorities="${applicationId}.fileprovider"'), 'FileProvider authority must follow the variant application ID');
 assert.ok(workflow.includes('VNAME="${REL_TAG#v}-Beta"'), 'unpublished APK versionName must use the next release version and end in -Beta');
 assert.ok(workflow.includes('DroidPy-arm64-${DROIDPY_VERSION_NAME}.apk'), 'unpublished APK filename must include its Beta version');
 assert.ok(workflow.includes('*.beta) echo "已確認測試版使用獨立套件 ID'), 'CI must verify Beta APK package ID isolation');
