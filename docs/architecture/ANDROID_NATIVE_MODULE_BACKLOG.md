@@ -120,3 +120,12 @@
 5. 不出現卡片套卡片、Dialog 套 Dialog、連續多層 bottom sheet。
 6. 全部列與控制項觸控目標符合 48dp，TalkBack 語義清楚。
 7. 使用者現有設定資料與功能副作用回歸通過。
+
+
+### N1 實作進度（2026-11-28）
+- 新增原生 Compose 設定導航骨架：`android/app/src/main/java/org/droidpy/app/ui/settings/NativeSettingsScreen.kt`。
+- 已建立扁平設定分類模型：外觀與背景、編輯器、工作區與操作、Python 與執行環境、套件管理、檔案與儲存、語言與一般、關於 DroidPy。
+- 手機使用單欄分類清單，選擇分類後顯示分類內容；系統 Back/頂部返回回到分類首頁。
+- 寬屏使用左側分類、右側內容，不增加導航深度。
+- 這是 Compose 導航骨架，**尚未接入 MainActivity/設定資料，也尚未替換 React SettingsWorkspace**。下一步需先建立既有設定 key/default/effect 的對照表，實作 SettingsRepository 和第一批真正可用的原生偏好列，再接入原生入口。
+- 不得將此骨架標記為設定中心已完成；實機和 CI 驗證仍待完成。
