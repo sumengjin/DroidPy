@@ -67,6 +67,10 @@ data class WorkspaceDataValidation(
  * or overwrite a user's only copy of data when a snapshot is malformed.
  */
 object NativeWorkspaceDataContract {
+    /** Matches the legacy Blob([content]).size byte count used by scriptBackup.ts. */
+    fun calculateUtf8Bytes(files: List<NativePythonFile>): Long =
+        files.sumOf { it.content.toByteArray(Charsets.UTF_8).size.toLong() }
+
     fun validate(snapshot: NativeWorkspaceSnapshot): WorkspaceDataValidation {
         val issues = mutableListOf<WorkspaceDataIssue>()
         if (snapshot.schemaVersion != NativeWorkspaceSnapshot.CURRENT_SCHEMA_VERSION) {
