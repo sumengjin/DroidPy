@@ -32,23 +32,23 @@ data class NativeEditorPreferences(
     val workspaceTransparency: Int = 35
 )
 
-private data class NativeChoice(val id: String, val label: String)
+private data class NativeChoice(val id: String, val labelKey: String)
 
 private val nativeThemes = listOf(
-    NativeChoice("rose", "櫻花蜜桃"),
-    NativeChoice("peony", "胭脂牡丹"),
-    NativeChoice("champagne", "香檳珍珠"),
-    NativeChoice("lavender", "薰衣草霧紫"),
-    NativeChoice("matcha", "抹茶生乳捲"),
-    NativeChoice("milktea", "焦糖厚奶茶"),
-    NativeChoice("sky", "海鹽蘇打糖"),
-    NativeChoice("berry", "絲絨莓果夜"),
-    NativeChoice("rosegold", "黑曜玫瑰金"),
-    NativeChoice("moonrose", "月影薔薇"),
-    NativeChoice("aurorapink", "極光粉霧"),
-    NativeChoice("starry", "星夜紫羅蘭"),
-    NativeChoice("dark", "極夜深灰"),
-    NativeChoice("light", "晨光純白")
+    NativeChoice("rose", "theme_rose"),
+    NativeChoice("peony", "theme_peony"),
+    NativeChoice("champagne", "theme_champagne"),
+    NativeChoice("lavender", "theme_lavender"),
+    NativeChoice("matcha", "theme_matcha"),
+    NativeChoice("milktea", "theme_milktea"),
+    NativeChoice("sky", "theme_sky"),
+    NativeChoice("berry", "theme_berry"),
+    NativeChoice("rosegold", "theme_rosegold"),
+    NativeChoice("moonrose", "theme_moonrose"),
+    NativeChoice("aurorapink", "theme_aurorapink"),
+    NativeChoice("starry", "theme_starry"),
+    NativeChoice("dark", "theme_dark"),
+    NativeChoice("light", "theme_light")
 )
 
 @Composable
@@ -56,22 +56,24 @@ fun NativeSettingsCategoryContent(
     category: NativeSettingsCategory,
     preferences: NativeEditorPreferences,
     onPreferencesChange: (NativeEditorPreferences) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    locale: String = preferences.locale
 ) {
+    val strings = NativeSettingsStrings(locale)
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(0.dp)) {
         when (category) {
             NativeSettingsCategory.APPEARANCE -> {
-                PreferenceSectionTitle("介面主題", "選擇 DroidPy 的整體配色")
+                PreferenceSectionTitle(strings.get("theme_section"), strings.get("theme_summary"))
                 nativeThemes.forEach { option ->
                     RadioPreference(
-                        title = option.label,
+                        title = strings.get(option.labelKey),
                         selected = preferences.theme == option.id,
                         onClick = { onPreferencesChange(preferences.copy(theme = option.id)) }
                     )
                 }
             }
             NativeSettingsCategory.EDITOR -> {
-                PreferenceSectionTitle("字體大小", "目前 " + preferences.fontSize + " sp")
+                PreferenceSectionTitle(strings.get("font_size"), "目前 " + preferences.fontSize + " sp")
                 SliderPreference(
                     value = preferences.fontSize.toFloat(),
                     valueRange = 11f..22f,
@@ -80,36 +82,36 @@ fun NativeSettingsCategoryContent(
                     onValueChange = { onPreferencesChange(preferences.copy(fontSize = it.toInt().coerceIn(11, 22))) }
                 )
                 HorizontalDivider()
-                PreferenceSectionTitle("縮排寬度", "Python 程式碼的 Tab 空格數")
+                PreferenceSectionTitle(strings.get("indent_size"), strings.get("indent_summary"))
                 listOf(2, 4).forEach { size ->
                     RadioPreference(
-                        title = "$size 個空格",
+                        title = "$size" + strings.get("spaces"),
                         selected = preferences.tabSize == size,
                         onClick = { onPreferencesChange(preferences.copy(tabSize = size)) }
                     )
                 }
                 HorizontalDivider()
                 SwitchPreference(
-                    title = "自動換行",
-                    summary = "長行內容在編輯區內自動折行",
+                    title = strings.get("word_wrap"),
+                    summary = strings.get("word_wrap_summary"),
                     checked = preferences.wordWrap,
                     onCheckedChange = { onPreferencesChange(preferences.copy(wordWrap = it)) }
                 )
                 SwitchPreference(
-                    title = "符號快捷列",
-                    summary = "在編輯區顯示常用程式符號",
+                    title = strings.get("symbol_bar"),
+                    summary = strings.get("symbol_bar_summary"),
                     checked = preferences.showSymbolBar,
                     onCheckedChange = { onPreferencesChange(preferences.copy(showSymbolBar = it)) }
                 )
             }
             NativeSettingsCategory.WORKSPACE -> {
                 SwitchPreference(
-                    title = "3D 動態背景",
-                    summary = "依時間與季節呈現動態背景",
+                    title = strings.get("dynamic_bg"),
+                    summary = strings.get("dynamic_bg_summary"),
                     checked = preferences.enable3dBg,
                     onCheckedChange = { onPreferencesChange(preferences.copy(enable3dBg = it)) }
                 )
-                PreferenceSectionTitle("工作區透明度", "目前 " + preferences.workspaceTransparency.coerceIn(0, 100) + "%")
+                PreferenceSectionTitle(strings.get("transparency"), "目前 " + preferences.workspaceTransparency.coerceIn(0, 100) + "%")
                 SliderPreference(
                     value = preferences.workspaceTransparency.coerceIn(0, 100).toFloat(),
                     valueRange = 0f..100f,
@@ -119,42 +121,36 @@ fun NativeSettingsCategoryContent(
                     onValueChange = { onPreferencesChange(preferences.copy(workspaceTransparency = it.toInt().coerceIn(0, 100))) }
                 )
                 HorizontalDivider(Modifier.padding(vertical = 12.dp))
-                PreferenceSectionTitle("背景效果", "自動模式會依時間與季節調整")
-                listOf(
-                    NativeChoice("auto", "自動"),
-                    NativeChoice("petals", "花瓣"),
-                    NativeChoice("snow", "雪"),
-                    NativeChoice("rain", "雨"),
-                    NativeChoice("starlight", "星光")
-                ).forEach { option ->
+                PreferenceSectionTitle(strings.get("background_effects"), strings.get("background_effects_summary"))
+                listOf("auto", "petals", "snow", "rain", "starlight").forEach { key ->
                     RadioPreference(
-                        title = option.label,
+                        title = strings.get(option.labelKey),
                         selected = preferences.atmosphere3dMode == option.id,
                         enabled = preferences.enable3dBg,
-                        onClick = { onPreferencesChange(preferences.copy(atmosphere3dMode = option.id)) }
+                        onClick = { onPreferencesChange(preferences.copy(atmosphere3dMode = key)) }
                     )
                 }
             }
             NativeSettingsCategory.PYTHON -> {
-                PreferenceSectionTitle("Python 執行環境", "執行引擎仍由現有執行環境管理流程負責。")
-                PreferenceInfoRow("Pyodide", "沙盒 Python 執行環境")
-                PreferenceInfoRow("Termux", "Android 原生 Python 與系統套件環境")
+                PreferenceSectionTitle(strings.get("python_env"), strings.get("python_env_summary"))
+                PreferenceInfoRow("Pyodide", strings.get("pyodide"))
+                PreferenceInfoRow("Termux", strings.get("termux"))
             }
             NativeSettingsCategory.PACKAGES -> {
-                PreferenceSectionTitle("套件管理", "保留獨立的套件管理流程")
-                PreferenceInfoRow("APT / pkg", "使用 Termux 官方及預編譯套件來源")
-                PreferenceInfoRow("PyPI / pip", "依 Android ARM64、Python ABI 與 wheel 相容性安裝")
+                PreferenceSectionTitle(strings.get("package_management"), strings.get("package_summary"))
+                PreferenceInfoRow("APT / pkg", strings.get("apt_summary"))
+                PreferenceInfoRow("PyPI / pip", strings.get("pypi_summary"))
             }
             NativeSettingsCategory.STORAGE -> {
-                PreferenceSectionTitle("檔案與儲存", "檔案瀏覽、備份及外部儲存權限由原生檔案管理頁處理。")
+                PreferenceSectionTitle("檔案與儲存", strings.get("storage_summary_detail"))
             }
             NativeSettingsCategory.LANGUAGE -> {
-                PreferenceSectionTitle("介面語言", "切換操作介面與提示文字")
+                PreferenceSectionTitle(strings.get("interface_language"), strings.get("language_summary_detail"))
                 listOf(
-                    NativeChoice("zh-TW", "繁體中文"),
-                    NativeChoice("zh-CN", "简体中文"),
-                    NativeChoice("en", "English"),
-                    NativeChoice("ja", "日本語")
+                    NativeChoice("zh-TW", "traditional"),
+                    NativeChoice("zh-CN", "simplified"),
+                    NativeChoice("en", "english"),
+                    NativeChoice("ja", "japanese")
                 ).forEach { option ->
                     RadioPreference(
                         title = option.label,
@@ -164,7 +160,7 @@ fun NativeSettingsCategoryContent(
                 }
             }
             NativeSettingsCategory.ABOUT -> {
-                PreferenceSectionTitle("關於 DroidPy", "版本資訊與更新管理將整合到此分類。")
+                PreferenceSectionTitle(strings.get("about"), strings.get("about_detail"))
             }
         }
     }
