@@ -154,4 +154,19 @@ class WorkspaceNavigationStateTest {
         state.setProfile(WorkspaceProfile.TABLET_LANDSCAPE)
         assertEquals(BackDisposition.NOT_HANDLED, state.handleBack())
     }
+
+    @Test
+    fun stateFlowPublishesNavigationChangesForComposeObservers() {
+        val state = WorkspaceNavigationState()
+        val observed = state.snapshots
+
+        state.navigatePhone(WorkspaceDestination.FILES)
+        assertEquals(WorkspaceDestination.FILES, observed.value.phoneDestination)
+
+        state.showOverlay(WorkspaceOverlay.SETTINGS)
+        assertEquals(WorkspaceOverlay.SETTINGS, observed.value.overlay)
+
+        state.setSplitRatio(0.66f)
+        assertEquals(0.66f, observed.value.splitRatio)
+    }
 }
