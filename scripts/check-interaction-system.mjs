@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [policy, divider, symbols, styles, designDoc] = await Promise.all([
+const [policy, divider, symbols, styles, designDoc, app] = await Promise.all([
   readFile(new URL('../src/services/gestureSystem.ts', import.meta.url), 'utf8'),
   readFile(new URL('../src/components/TabletSplitLayout.tsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/components/AndroidSymbolBar.tsx', import.meta.url), 'utf8'),
@@ -28,6 +28,6 @@ assert.match(styles, /\.dp-phone-nav-item\[aria-current=\"page\"\] \{\s*color: v
 assert.doesNotMatch(styles, /\.dp-phone-nav-item\[aria-current=\"page\"\]::before/);
 assert.match(styles, /\.dp-nav-item,[\\s\\S]*\.dp-icon-button/);
 assert.match(designDoc, /Gesture ownership and conflict arbitration/);
-assert.match(designDoc, /Android-first/);
+assert.match(designDoc, /Android-first/);\nassert.match(app, /const deviceClassRef = useRef\\(deviceClass\\)/);\nassert.match(app, /if \\(deviceClassRef\\.current === 'phone'\\)/);
 
 console.log('DroidPy design, adaptive layout and gesture ownership checks passed.');
