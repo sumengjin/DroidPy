@@ -16,7 +16,8 @@
     "check:watchdog-safety": "node scripts/check-watchdog-safety.mjs",
     "check:probe-url-security": "node scripts/check-probe-url-security.mjs",
     "check:package-inventory": "node scripts/check-package-inventory.mjs",
-    "check:apt-security": "node scripts/check-apt-security.mjs"
+    "check:apt-security": "node scripts/check-apt-security.mjs",
+    "check:interaction-system": "node scripts/check-interaction-system.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
