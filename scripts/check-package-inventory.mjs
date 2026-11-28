@@ -376,7 +376,8 @@ assert.ok(backHandlerStart >= 0 && backHandlerEnd > backHandlerStart, 'native ba
 const backHandlerSource = appSource.slice(backHandlerStart, backHandlerEnd);
 assert.match(appSource, /const mobileTabRef = useRef<MobileTab>\(mobileTab\);\s*mobileTabRef\.current = mobileTab;/, 'native back handling must read the latest mobile destination without a stale effect closure');
 assert.match(appSource, /const packageReturnTabRef = useRef<MobileTab>\('editor'\);/, 'the package drawer must remember the workspace tab it was opened from');
-assert.match(backHandlerSource, /if \(ov\.settingsWorkspaceOpen\) \{[\s\S]*?if \(window\.__droidpySettingsBack\?\.\(\)\) return true;[\s\S]*?setSettingsWorkspaceOpen\(false\);\s*if \(mobileTabRef\.current === 'packages'\) setMobileTab\(packageReturnTabRef\.current\);\s*return true;/, 'Android back must first respect nested Settings navigation, then restore the originating workspace tab when closing the Settings workspace');
+assert.match(backHandlerSource, /if \(ov\.settingsWorkspaceOpen && window\.__droidpySettingsBack\?\.\(\)\) return true;/, 'Android Back must first respect nested Settings navigation before consulting the native workspace stack');
+assert.match(backHandlerSource, /else if \(ov\.settingsWorkspaceOpen \|\| mobileTabRef\.current === 'packages'\) \{[\s\S]*?setSettingsWorkspaceOpen\(false\);[\s\S]*?if \(mobileTabRef\.current === 'packages'\) setMobileTab\(packageReturnTabRef\.current\);/, 'native CLOSE_OVERLAY must close Settings and restore the originating workspace tab when required');
 assert.match(appSource, /if \(mobileTabRef\.current === 'packages'\) setMobileTab\(packageReturnTabRef\.current\);/, 'closing the package drawer must restore its originating workspace tab');
 
 const tabletHeaderStart = appSource.indexOf('<WorkspaceHeader');
