@@ -96,6 +96,30 @@ class WorkspaceNavigationStateTest {
     }
 
     @Test
+    fun phoneBackReturnsToEditorWhenHistoryIsEmpty() {
+        val state = WorkspaceNavigationState()
+        state.synchronizePhone(WorkspaceDestination.FILES)
+
+        assertEquals(BackDisposition.RETURN_TO_EDITOR, state.handleBack())
+        assertEquals(WorkspaceDestination.EDITOR, state.snapshot.phoneDestination)
+        assertTrue(state.snapshot.phoneHistory.isEmpty())
+        assertEquals(BackDisposition.NOT_HANDLED, state.handleBack())
+    }
+
+    @Test
+    fun tabletLandscapeDoesNotReturnToPhoneEditor() {
+        val state = WorkspaceNavigationState(
+            WorkspaceNavigationSnapshot(
+                profile = WorkspaceProfile.TABLET_LANDSCAPE,
+                tabletDestination = WorkspaceDestination.FILES
+            )
+        )
+
+        assertEquals(BackDisposition.NOT_HANDLED, state.handleBack())
+        assertEquals(WorkspaceDestination.FILES, state.snapshot.tabletDestination)
+    }
+
+    @Test
     fun splitRatioIsClampedToUsableRange() {
         val state = WorkspaceNavigationState()
         state.setSplitRatio(0.99f)
