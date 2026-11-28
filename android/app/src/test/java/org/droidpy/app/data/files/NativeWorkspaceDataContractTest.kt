@@ -72,6 +72,17 @@ class NativeWorkspaceDataContractTest {
     }
 
     @Test
+    fun utf8ByteCountMatchesLegacyBlobSizeForMultilingualContent() {
+        val files = listOf(
+            NativePythonFile("ascii", "a.py", "print('ok')", 1L),
+            NativePythonFile("unicode", "b.py", "print('繁體中文')", 2L)
+        )
+        val expected = files.sumOf { it.content.toByteArray(Charsets.UTF_8).size.toLong() }
+        assertTrue(NativeWorkspaceDataContract.calculateUtf8Bytes(files) == expected)
+        assertTrue(NativeWorkspaceDataContract.calculateUtf8Bytes(files) > files.sumOf { it.content.length.toLong() })
+    }
+
+    @Test
     fun rejectsNegativeBackupSize() {
         val backup = NativeScriptBackup(
             id = "backup-1",
