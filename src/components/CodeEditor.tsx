@@ -735,6 +735,7 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
       const getSearchPanel = () => view.dom.querySelector<HTMLElement>('.cm-search');
 
       let searchHistoryPushed = false;
+      const searchOverlayPointers = new Set<number>();
       const closeSearchDialog = () => {
         if (!getSearchPanel()) return;
         closeSearchPanel(view);
@@ -769,10 +770,12 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
       const handleSearchOverlayPointerDown = (event: PointerEvent) => {
         const panel = getSearchPanel();
         if (panel && event.target instanceof Node && panel.contains(event.target)) {
-          claimPointerGesture(event.pointerId, 'overlay');
+          if (claimPointerGesture(event.pointerId, 'overlay')) searchOverlayPointers.add(event.pointerId);
         }
       };
       const releaseSearchOverlayPointer = (event: PointerEvent) => {
+        if (!searchOverlayPointers.has(event.pointerId)) return;
+        searchOverlayPointers.delete(event.pointerId);
         releasePointerGesture(event.pointerId, 'overlay');
       };
       const searchPanelObserver = new MutationObserver(() => {
@@ -804,6 +807,8 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
       localizeSearchPanel(editorContainer);
 
       return () => {
+        searchOverlayPointers.forEach((pointerId) => releasePointerGesture(pointerId, 'overlay'));
+        searchOverlayPointers.clear();
         searchPanelObserver.disconnect();
         if (window.__droidpyCloseSearch === closeSearchFromNativeBack) delete window.__droidpyCloseSearch;
         if (closeSearchRef.current === closeSearchFromNativeBack) closeSearchRef.current = null;
