@@ -66,20 +66,6 @@ fun NativeSettingsCategoryContent(
                         onClick = { onPreferencesChange(preferences.copy(theme = option.id)) }
                     )
                 }
-                HorizontalDivider(Modifier.padding(vertical = 12.dp))
-                PreferenceSectionTitle("介面語言", "切換操作介面與提示文字")
-                listOf(
-                    NativeChoice("zh-TW", "繁體中文"),
-                    NativeChoice("zh-CN", "简体中文"),
-                    NativeChoice("en", "English"),
-                    NativeChoice("ja", "日本語")
-                ).forEach { option ->
-                    RadioPreference(
-                        title = option.label,
-                        selected = preferences.locale == option.id,
-                        onClick = { onPreferencesChange(preferences.copy(locale = option.id)) }
-                    )
-                }
             }
             NativeSettingsCategory.EDITOR -> {
                 PreferenceSectionTitle("字體大小", "目前 " + preferences.fontSize + " sp")
@@ -160,7 +146,19 @@ fun NativeSettingsCategoryContent(
                 PreferenceSectionTitle("檔案與儲存", "檔案瀏覽、備份及外部儲存權限由原生檔案管理頁處理。")
             }
             NativeSettingsCategory.LANGUAGE -> {
-                PreferenceSectionTitle("一般偏好", "介面語言已集中於「外觀與背景」，不再建立巢狀頁面。")
+                PreferenceSectionTitle("介面語言", "切換操作介面與提示文字")
+                listOf(
+                    NativeChoice("zh-TW", "繁體中文"),
+                    NativeChoice("zh-CN", "简体中文"),
+                    NativeChoice("en", "English"),
+                    NativeChoice("ja", "日本語")
+                ).forEach { option ->
+                    RadioPreference(
+                        title = option.label,
+                        selected = preferences.locale == option.id,
+                        onClick = { onPreferencesChange(preferences.copy(locale = option.id)) }
+                    )
+                }
             }
             NativeSettingsCategory.ABOUT -> {
                 PreferenceSectionTitle("關於 DroidPy", "版本資訊與更新管理將整合到此分類。")
