@@ -40,7 +40,7 @@ class WorkspaceNavigationStateTest {
     @Test
     fun restoredHistoryIsBoundedToMostRecentEntries() {
         val state = WorkspaceNavigationState()
-        val history = List(20) { WorkspaceDestination.entries[it % WorkspaceDestination.entries.size] }
+        val history = List(20) { WorkspaceDestination.values()[it % WorkspaceDestination.values().size] }
 
         state.restore(WorkspaceNavigationSnapshot(phoneHistory = history))
 
