@@ -201,7 +201,16 @@ Phase 1 的第一個工程交付不是重寫畫面，而是把目前藏在 `src/
 
 抽離時先保存生成器輸出的基準快照，逐項比較 package、manifest、Kotlin source、Gradle dependencies、權限、assets、Bridge endpoints 和簽名設定。比對完成後才讓 CI 改為直接建置；舊生成器/匯出流程在相容性確認前不能刪除。
 
-**目前狀態：** Phase 1 的受版本控制 Android Gradle/Kotlin 專案來源已建立，CI 直接以該專案執行 Gradle 建置；APK 仍嵌入由 Vite 產生的 WebView UI 資產。Phase 2 Compose 基礎已建立：Compose 根容器目前以 AndroidView 承載既有主 WebView，Crawler WebView 保持獨立原生 overlay；這是原生宿主接線，不代表 React UI 已被替換。純 Kotlin `WorkspaceNavigationState` reducer 已接入 `DroidPyNative.syncWorkspaceNavigation` 與 Android Back 橋接，並新增 `StateFlow<WorkspaceNavigationSnapshot>`，讓未來 Compose 可直接觀察同一份導航狀態，不必再建立第二份 UI 狀態；目前共有 12 項導航 JVM 測試。**重要限制：** Kotlin 目前仍是狀態鏡像與 Back 協調層，React 仍負責可見 UI；Compose 尚未接管導航渲染、設定或工作區。最新 CI run `46193349850`（#1237）仍在等待執行，尚不能宣稱本次 StateFlow 改動已通過 CI。手機/平板實機驗收及完整舊新 APK metadata 等價性比對仍未完成。
+**目前狀態：** Phase 1 的受版本控制 Android Gradle/Kotlin 專案來源已建立，CI 直接以該專案執行 Gradle 建置；APK 仍嵌入由 Vite 產生的 WebView UI 資產。Phase 2 Compose 基礎已建立：Compose 根容器目前以 AndroidView 承載既有主 WebView，Crawler WebView 保持獨立原生 overlay；這是原生宿主接線，不代表 React UI 已被替換。純 Kotlin `WorkspaceNavigationState` reducer 已接入 `DroidPyNative.syncWorkspaceNavigation` 與 Android Back 橋接，並新增 `StateFlow<WorkspaceNavigationSnapshot>`，讓未來 Compose 可直接觀察同一份導航狀態，不必再建立第二份 UI 狀態；目前共有 12 項導航 JVM 測試。**重要限制：** Kotlin 目前仍是狀態鏡像與 Back 協調層，React 仍負責可見 UI；Compose 尚未接管導航渲染、設定或工作區。最新 CI run `46193396961`（#1238）已完成：前端/腳本測試與建置成功、Kotlin 原生系統單元測試成功、ARM64 Debug APK 編譯成功、APK 簽名驗證成功；Release APK 與 GitHub Release 均 skipped，沒有發布版本。手機/平板實機驗收及完整舊新 APK metadata 等價性比對仍未完成。
+
+## 最新遷移原則補充（2026-11-28）
+
+- Android APK 的最終產品 UI 不保留 React、TypeScript、HTML/CSS UI 或 PWA 作為主介面架構；能由 Android SDK / Kotlin / Compose 合理承擔的功能，均以原生實作取代。
+- 目前 React/Vite 資產只是遷移期間的相容 UI，不能因為「不想保留網頁技術」而在原生替代尚未完成時直接刪除。
+- Android Native 模式已透過 DroidPyNative.isNativeApp() 跳過 registerSW()；APK 不依賴 PWA Service Worker。PWA/Service Worker 只屬於獨立瀏覽器版過渡建置，主要保留 Pyodide runtime 快取。這不代表使用者要求 Android 保留 PWA。
+- Crawler Browser 的 WebView 是必要的網頁瀏覽/爬蟲相容功能，與主產品 UI 分離，保留 Cookie/session/headers/User-Agent/storage 行為；不得拿它當作繼續保留 React 主 UI 的理由。
+- Python、Termux、APT/PyPI、必要的 Python/JS/WASM 執行時與瀏覽器相容層，按實際責任保留；不得將「移除 TS/React UI」誤解成移除 Python 或爬蟲能力。
+- 下一個工程切片採垂直遷移：先建立完整模組/依賴矩陣和資料遷移驗收，再選一個功能完成 Kotlin UI、狀態/儲存橋接、回歸測試後，才移除該功能對應的 React UI。
 
 ## 啟動空白畫面診斷與保護（2026-11-28）
 
