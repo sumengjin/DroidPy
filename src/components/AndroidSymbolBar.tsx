@@ -143,10 +143,6 @@ export const AndroidSymbolBar: React.FC<AndroidSymbolBarProps> = ({
     if (selected) onInsert(selected.insert, selected.offset ?? 0);
   };
 
-  const handleTouchSafe = (fn: () => void) => (e: React.PointerEvent<HTMLButtonElement>) => {
-    e.preventDefault();
-    fn();
-  };
 
   return (
     <div
@@ -162,7 +158,7 @@ export const AndroidSymbolBar: React.FC<AndroidSymbolBarProps> = ({
     >
       <button
         type="button"
-        onPointerDown={handleTouchSafe(onUndo)}
+        onClick={onUndo}
         aria-label="復原"
         className="min-h-[40px] min-w-[40px] shrink-0 flex items-center justify-center bg-transparent text-[var(--ide-text)] border-0 shadow-none rounded-none active:opacity-60 transition-opacity"
       >
@@ -170,7 +166,7 @@ export const AndroidSymbolBar: React.FC<AndroidSymbolBarProps> = ({
       </button>
       <button
         type="button"
-        onPointerDown={handleTouchSafe(onRedo)}
+        onClick={onRedo}
         aria-label="重做"
         className="min-h-[40px] min-w-[40px] shrink-0 flex items-center justify-center bg-transparent text-[var(--ide-text)] border-0 shadow-none rounded-none active:opacity-60 transition-opacity"
       >
@@ -178,7 +174,7 @@ export const AndroidSymbolBar: React.FC<AndroidSymbolBarProps> = ({
       </button>
       <button
         type="button"
-        onPointerDown={handleTouchSafe(() => onMoveCursor(-1))}
+        onClick={() => onMoveCursor(-1)}
         aria-label="游標左移"
         className="min-h-[40px] min-w-[40px] shrink-0 flex items-center justify-center bg-transparent text-[var(--ide-text)] border-0 shadow-none rounded-none active:opacity-60 transition-opacity"
       >
@@ -186,7 +182,7 @@ export const AndroidSymbolBar: React.FC<AndroidSymbolBarProps> = ({
       </button>
       <button
         type="button"
-        onPointerDown={handleTouchSafe(() => onMoveCursor(1))}
+        onClick={() => onMoveCursor(1)}
         aria-label="游標右移"
         className="min-h-[40px] min-w-[40px] shrink-0 flex items-center justify-center bg-transparent text-[var(--ide-text)] border-0 shadow-none rounded-none active:opacity-60 transition-opacity"
       >
