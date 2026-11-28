@@ -306,7 +306,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
       {isCreating && (
         <div
           className="absolute inset-0 z-40 flex items-center justify-center p-5 bg-black/55 backdrop-blur-[2px]"
-          onMouseDown={(event) => {
+          onPointerDown={(event) => {
             if (event.target === event.currentTarget) setIsCreating(false);
           }}
           role="presentation"
