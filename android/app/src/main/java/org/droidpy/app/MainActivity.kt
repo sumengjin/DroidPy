@@ -1195,6 +1195,67 @@ class MainActivity : AppCompatActivity() {
                 ) { result ->
                     appendActivityLog("WebView", "DOM health after load: $result")
                 }
+                // The first DOM probe can run before React effects and lazy editor
+                // components finish mounting. Take delayed structural snapshots too.
+                listOf(900L, 2400L).forEach { delayMs ->
+                    webView.postDelayed({
+                        if (isFinishing || isDestroyed) return@postDelayed
+                        val nativeSize = "webView=${webView.width}x${webView.height}, composeRoot=${(webView.parent as? View)?.width}x${(webView.parent as? View)?.height}"
+                        webView.evaluateJavascript(
+                            """
+                            (function() {
+                              const root = document.getElementById('root');
+                              const visible = (el) => {
+                                if (!el) return false;
+                                const s = getComputedStyle(el), r = el.getBoundingClientRect();
+                                return s.display !== 'none' && s.visibility !== 'hidden' &&
+                                  Number(s.opacity) > 0 && r.width > 1 && r.height > 1;
+                              };
+                              const describe = (el) => {
+                                if (!el) return null;
+                                const s = getComputedStyle(el), r = el.getBoundingClientRect();
+                                return {
+                                  tag: el.tagName, id: el.id || null,
+                                  className: typeof el.className === 'string' ? el.className.slice(0, 120) : '',
+                                  display: s.display, visibility: s.visibility,
+                                  opacity: s.opacity, zIndex: s.zIndex,
+                                  width: Math.round(r.width), height: Math.round(r.height),
+                                  top: Math.round(r.top), left: Math.round(r.left)
+                                };
+                              };
+                              const selectors = {
+                                main: 'main', header: 'header', nav: 'nav',
+                                buttons: 'button', editor: '.cm-editor',
+                                terminal: '.terminal-console-surface',
+                                workspace: '[data-active-workspace]',
+                                alert: '[role="alert"]'
+                              };
+                              const counts = {};
+                              const first = {};
+                              for (const [key, selector] of Object.entries(selectors)) {
+                                const found = Array.from(document.querySelectorAll(selector));
+                                counts[key] = found.length;
+                                first[key] = describe(found.find(visible) || found[0]);
+                              }
+                              return JSON.stringify({
+                                readyState: document.readyState,
+                                rootFound: !!root,
+                                rootChildren: root ? root.childElementCount : -1,
+                                elementCount: document.querySelectorAll('*').length,
+                                rootTextLength: root ? (root.innerText || '').trim().length : -1,
+                                counts, first,
+                                body: describe(document.body),
+                                root: describe(root),
+                                canvases: document.querySelectorAll('canvas').length,
+                                webglCanvases: document.querySelectorAll('canvas').length
+                              });
+                            })();
+                            """.trimIndent()
+                        ) { result ->
+                            appendActivityLog("WebView", "Delayed DOM probe +${delayMs}ms: $nativeSize; $result")
+                        }
+                    }, delayMs)
+                }
                 ViewCompat.requestApplyInsets(rootContainer)
                 if (!firstStoragePermissionPromptHandled) {
                     firstStoragePermissionPromptHandled = true
