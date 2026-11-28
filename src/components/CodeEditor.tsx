@@ -33,6 +33,7 @@ import { json } from '@codemirror/lang-json';
 import { linter, lintGutter, Diagnostic, forceLinting } from '@codemirror/lint';
 import { tags } from '@lezer/highlight';
 import { ThemeId, getThemeMeta } from '../services/themes';
+import { claimPointerGesture, releasePointerGesture } from '../services/gestureSystem';
 import { checkPythonSyntax } from '../services/pyodideRuntime';
 
 export interface CodeEditorHandle {
@@ -764,6 +765,16 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
         const panel = getSearchPanel();
         if (panel && target instanceof Node && !panel.contains(target)) closeSearchDialog();
       };
+
+      const handleSearchOverlayPointerDown = (event: PointerEvent) => {
+        const panel = getSearchPanel();
+        if (panel && event.target instanceof Node && panel.contains(event.target)) {
+          claimPointerGesture(event.pointerId, 'overlay');
+        }
+      };
+      const releaseSearchOverlayPointer = (event: PointerEvent) => {
+        releasePointerGesture(event.pointerId, 'overlay');
+      };
       const searchPanelObserver = new MutationObserver(() => {
         const panel = getSearchPanel();
         if (panel) {
@@ -786,7 +797,7 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
       searchPanelObserver.observe(view.dom, { childList: true, subtree: true });
       window.addEventListener('popstate', handleSearchBack);
       document.addEventListener('keydown', handleSearchKeydown, true);
-      document.addEventListener('pointerdown', handleSearchOutsideClick, true);
+      document.addEventListener('pointerdown', handleSearchOverlayPointerDown, true);\n      document.addEventListener('pointerdown', handleSearchOutsideClick, true);\n      document.addEventListener('pointerup', releaseSearchOverlayPointer, true);\n      document.addEventListener('pointercancel', releaseSearchOverlayPointer, true);
       localizeSearchPanel(editorContainer);
 
       return () => {
@@ -795,7 +806,7 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
         if (closeSearchRef.current === closeSearchFromNativeBack) closeSearchRef.current = null;
         window.removeEventListener('popstate', handleSearchBack);
         document.removeEventListener('keydown', handleSearchKeydown, true);
-        document.removeEventListener('pointerdown', handleSearchOutsideClick, true);
+        document.removeEventListener('pointerdown', handleSearchOverlayPointerDown, true);\n        document.removeEventListener('pointerdown', handleSearchOutsideClick, true);\n        document.removeEventListener('pointerup', releaseSearchOverlayPointer, true);\n        document.removeEventListener('pointercancel', releaseSearchOverlayPointer, true);
         view.destroy();
         viewRef.current = null;
       };
