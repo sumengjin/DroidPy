@@ -391,6 +391,8 @@ export default function App() {
     return DEFAULT_SETTINGS;
   });
 
+  const deviceClassRef = useRef(deviceClass);
+  deviceClassRef.current = deviceClass;
   const [mobileTab, setMobileTab] = useState<MobileTab>('editor');
   const mobileTabRef = useRef<MobileTab>(mobileTab);
   mobileTabRef.current = mobileTab;
@@ -824,7 +826,7 @@ export default function App() {
         if (mobileTabRef.current === 'packages') setMobileTab(packageReturnTabRef.current);
         return true;
       }
-      if (deviceClass === 'phone') {
+      if (deviceClassRef.current === 'phone') {
         const previousTab = mobileTabHistoryRef.current.pop();
         if (previousTab && previousTab !== mobileTabRef.current) {
           suppressMobileTabHistoryRef.current = true;
