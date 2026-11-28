@@ -2439,7 +2439,7 @@ export default function App() {
         const patch = JSON.parse(rawPatch) as Partial<EditorSettings>;
         handleUpdateSettings(patch);
       } catch {
-        appLog('settings', 'Rejected malformed native settings update');
+        console.warn('[DroidPy] Rejected malformed native settings update');
       }
     };
     return () => { delete window.__droidpyApplyNativeSettings; };
