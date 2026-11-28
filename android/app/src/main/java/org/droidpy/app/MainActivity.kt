@@ -1,0 +1,1530 @@
+package org.droidpy.app
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.os.SystemClock
+import android.provider.MediaStore
+import android.provider.Settings
+import android.util.Base64
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import javax.net.ssl.HttpsURLConnection
+import java.util.zip.ZipInputStream
+import kotlin.concurrent.thread
+
+class MainActivity : AppCompatActivity() {
+    companion object {
+        @Volatile private var retainedBridge: EmbeddedTermuxBridge? = null
+        @Volatile private var crashDiagnosticsInstalled = false
+    }
+
+    private lateinit var webView: WebView
+    private lateinit var rootContainer: FrameLayout
+    private lateinit var crawlerOverlay: LinearLayout
+    private lateinit var crawlerWebView: WebView
+    private lateinit var crawlerUrlInput: EditText
+    private lateinit var crawlerUaBtn: Button
+    private var crawlerDesktopUa: Boolean = false
+    private var localBridge: EmbeddedTermuxBridge? = null
+    private var trustedAppOrigin: String? = null
+    private var trustedLocalWebPath: String? = null
+    private var lastBackPressedAt: Long = 0L
+    private var exitToast: Toast? = null
+    private val stateIoExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val updatePrefs by lazy { getSharedPreferences("droidpy_update_flow", Context.MODE_PRIVATE) }
+    private val pendingInstallKey = "pending_verified_apk_path"
+    private val bridgeToken: String by lazy { loadOrCreateBridgeToken() }
+    // Stable and Beta installations must not contend for the same localhost port.
+    private val bridgePort: Int get() = if (packageName.endsWith(".beta")) 8766 else 8765
+
+    private fun appendActivityLog(tag: String, message: String) {
+        try {
+            val stamp = java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.US).format(java.util.Date())
+            val target = File(filesDir, "droidpy_native.log")
+            target.parentFile?.mkdirs()
+            target.appendText("[$stamp] [$tag] $message\n", Charsets.UTF_8)
+            android.util.Log.i("DroidPy", "[$tag] $message")
+        } catch (_: Exception) {
+        }
+    }
+
+    // Class-level helper: startup code invokes this throughout the initialization thread.
+    // Keep it outside the thread lambda so every call is in scope before execution.
+    private fun appendStartupLog(tag: String, msg: String) {
+        appendActivityLog(tag, msg)
+    }
+
+    private fun installCrashDiagnostics() {
+        synchronized(MainActivity::class.java) {
+            if (crashDiagnosticsInstalled) return
+            crashDiagnosticsInstalled = true
+            val previous = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+                try {
+                    val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.US).format(java.util.Date())
+                    val target = File(filesDir, "droidpy_native.log")
+                    target.parentFile?.mkdirs()
+                    val stack = android.util.Log.getStackTraceString(error)
+                    target.appendText("\n[$stamp] [FATAL] Uncaught exception on ${thread.name}:\n$stack\n", Charsets.UTF_8)
+                    android.util.Log.e("DroidPy", "[FATAL] Uncaught exception on ${thread.name}: $stack")
+                } catch (_: Exception) {
+                }
+                if (previous != null) previous.uncaughtException(thread, error)
+                else {
+                    android.os.Process.killProcess(android.os.Process.myPid())
+                    kotlin.system.exitProcess(10)
+                }
+            }
+        }
+    }
+
+    private fun getOrStartRetainedBridge(usrDir: File, workspaceDir: File, bridgeAllowedOrigin: String): EmbeddedTermuxBridge {
+        synchronized(MainActivity::class.java) {
+            val existing = retainedBridge
+            if (existing != null && existing.isRunning()) {
+                appendActivityLog("Bridge", "Reusing process-retained EmbeddedTermuxBridge")
+                return existing
+            }
+            val created = EmbeddedTermuxBridge(
+                appContext = applicationContext,
+                usrDir = usrDir,
+                workspaceDir = workspaceDir,
+                token = bridgeToken,
+                allowedOrigin = bridgeAllowedOrigin,
+                assetManager = assets,
+                port = bridgePort
+            )
+            created.start()
+            retainedBridge = created
+            return created
+        }
+    }
+
+    private fun loadOrCreateBridgeToken(): String {
+        val tokenFile = File(filesDir, "droidpy_bridge_token")
+        val existing = try {
+            tokenFile.readText(Charsets.US_ASCII).trim()
+        } catch (_: Exception) {
+            ""
+        }
+        if (Regex("^[a-fA-F0-9]{64}$").matches(existing)) {
+            return existing.lowercase()
+        }
+
+        val randomBytes = ByteArray(32)
+        java.security.SecureRandom().nextBytes(randomBytes)
+        val token = randomBytes.joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+        val tempFile = File(filesDir, "droidpy_bridge_token.tmp")
+        try {
+            tempFile.writeText(token, Charsets.US_ASCII)
+            if (!tempFile.renameTo(tokenFile)) {
+                tokenFile.writeText(token, Charsets.US_ASCII)
+                tempFile.delete()
+            }
+        } catch (error: Exception) {
+            tempFile.delete()
+            throw IllegalStateException("Unable to persist the per-install DroidPy bridge token", error)
+        }
+        return token
+    }
+
+    private val mobileUaString =
+        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+    private val desktopUaString =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+    private fun normalizedOrigin(uri: Uri): String? {
+        val scheme = uri.scheme?.lowercase() ?: return null
+        val host = uri.host?.lowercase() ?: return null
+        val port = if (uri.port >= 0) uri.port else when (scheme) {
+            "http" -> 80
+            "https" -> 443
+            else -> return null
+        }
+        return "$scheme://$host:$port"
+    }
+
+    private fun isTrustedAppNavigation(uri: Uri): Boolean {
+        if (uri.scheme.equals("file", ignoreCase = true)) {
+            val expectedPath = trustedLocalWebPath ?: return false
+            val actualPath = try {
+                File(uri.path ?: return false).canonicalPath
+            } catch (_: Exception) {
+                return false
+            }
+            return actualPath == expectedPath
+        }
+        val expectedOrigin = trustedAppOrigin ?: return false
+        return normalizedOrigin(uri) == expectedOrigin
+    }
+
+    inner class NativeDownloadBridge {
+        @JavascriptInterface
+        fun setSystemBarAppearance(isDark: Boolean) {
+            runOnUiThread {
+                WindowInsetsControllerCompat(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !isDark
+                    isAppearanceLightNavigationBars = !isDark
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun isNativeApp(): Boolean = true
+
+        @JavascriptInterface
+        fun getBridgeToken(): String = bridgeToken
+
+        @JavascriptInterface
+        fun getBridgeEndpoint(): String = "http://127.0.0.1:${bridgePort}"
+
+        @JavascriptInterface
+        fun getAppVersionName(): String {
+            return try {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "1.2.34"
+            } catch (_: Exception) {
+                "1.2.34"
+            }
+        }
+
+        @JavascriptInterface
+        fun copyToClipboard(text: String): Boolean {
+            return try {
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("DroidPy", text))
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun downloadAndInstallApk(apkUrl: String, fileName: String) {
+            val safeName = File(fileName).name.ifBlank { "DroidPy-update.apk" }.let {
+                if (it.lowercase().endsWith(".apk")) it else "$it.apk"
+            }
+            val maxApkBytes = 300L * 1024L * 1024L
+            var activeConnection: HttpURLConnection? = null
+            var partialFile: File? = null
+
+            fun emitProgress(status: String, progress: Int, downloaded: Long = 0L, total: Long = 0L, message: String = "") {
+                val payload = JSONObject()
+                    .put("status", status)
+                    .put("progress", progress)
+                    .put("downloadedBytes", downloaded)
+                    .put("totalBytes", total)
+                    .put("fileName", safeName)
+                    .put("message", message)
+                val js = "window.dispatchEvent(new CustomEvent('droidpy-apk-download', { detail: ${payload.toString()} }));"
+                runOnUiThread {
+                    webView.evaluateJavascript(js, null)
+                }
+            }
+
+            fun validateGithubAssetUrl(raw: String): URL {
+                val url = URL(raw)
+                val uri = url.toURI()
+                val host = (uri.host ?: "").lowercase(java.util.Locale.US)
+                val allowedHost = host == "github.com" ||
+                    host == "api.github.com" ||
+                    host == "objects.githubusercontent.com" ||
+                    host == "release-assets.githubusercontent.com"
+                if (uri.scheme != "https" || uri.rawUserInfo != null ||
+                    (uri.port != -1 && uri.port != 443) || !allowedHost
+                ) {
+                    throw SecurityException("更新下載網址不是受信任的 GitHub HTTPS 資產網址")
+                }
+                return url
+            }
+
+            fun certificateFingerprint(signature: android.content.pm.Signature): String {
+                return java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(signature.toByteArray())
+                    .joinToString("") { byte ->
+                        "%02X".format(java.util.Locale.US, byte.toInt() and 0xff)
+                    }
+            }
+
+            @Suppress("DEPRECATION")
+            fun signerMatchesInstalledApp(apkPath: String): Boolean {
+                val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    PackageManager.GET_SIGNING_CERTIFICATES
+                } else {
+                    PackageManager.GET_SIGNATURES
+                }
+                val archiveInfo = packageManager.getPackageArchiveInfo(apkPath, flags) ?: return false
+                if (archiveInfo.packageName != packageName) return false
+                val installedInfo = packageManager.getPackageInfo(packageName, flags)
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    val installedSigning = installedInfo.signingInfo ?: return false
+                    val archiveSigning = archiveInfo.signingInfo ?: return false
+                    val installedCurrent = installedSigning.apkContentsSigners
+                        ?.map(::certificateFingerprint)?.toSet().orEmpty()
+                    val archiveCurrent = archiveSigning.apkContentsSigners
+                        ?.map(::certificateFingerprint)?.toSet().orEmpty()
+                    if (installedCurrent.isEmpty() || archiveCurrent.isEmpty()) return false
+
+                    if (installedSigning.hasMultipleSigners() || archiveSigning.hasMultipleSigners()) {
+                        return installedCurrent == archiveCurrent
+                    }
+
+                    val archiveHistory = archiveSigning.signingCertificateHistory
+                        ?.map(::certificateFingerprint)?.toSet().orEmpty()
+                    val compatibleHistory = if (archiveHistory.isNotEmpty()) archiveHistory else archiveCurrent
+                    return compatibleHistory.containsAll(installedCurrent)
+                }
+
+                val installedSigners = installedInfo.signatures
+                    ?.map(::certificateFingerprint)?.toSet().orEmpty()
+                val archiveSigners = archiveInfo.signatures
+                    ?.map(::certificateFingerprint)?.toSet().orEmpty()
+                return installedSigners.isNotEmpty() && installedSigners == archiveSigners
+            }
+
+            thread {
+                try {
+                    emitProgress("downloading", 0, 0L, 0L)
+                    val updatesDir = File(filesDir, "updates").apply { mkdirs() }
+                    val outFile = File(updatesDir, safeName)
+                    val tempFile = File(updatesDir, "$safeName.part")
+                    partialFile = tempFile
+                    if (tempFile.exists()) tempFile.delete()
+
+                    var currentUrl = apkUrl
+                    var redirects = 0
+                    while (redirects < 6) {
+                        val urlObj = validateGithubAssetUrl(currentUrl)
+                        val connection = (urlObj.openConnection() as HttpsURLConnection).apply {
+                            instanceFollowRedirects = false
+                            connectTimeout = 20000
+                            readTimeout = 30000
+                            setRequestProperty("User-Agent", "DroidPy-Updater/1.0")
+                            setRequestProperty("Accept", "application/vnd.android.package-archive")
+                        }
+                        activeConnection = connection
+                        val code = connection.responseCode
+                        if (code in 300..399) {
+                            val location = connection.getHeaderField("Location")
+                            connection.disconnect()
+                            activeConnection = null
+                            if (location.isNullOrBlank()) break
+                            currentUrl = URL(urlObj, location).toString()
+                            redirects++
+                            continue
+                        }
+                        if (code !in 200..299) {
+                            connection.disconnect()
+                            activeConnection = null
+                            tempFile.delete()
+                            emitProgress("error", 0, message = "下載更新失敗 (HTTP $code)")
+                            return@thread
+                        }
+                        break
+                    }
+
+                    val connection = activeConnection
+                    if (connection == null || connection.responseCode !in 200..299) {
+                        connection?.disconnect()
+                        activeConnection = null
+                        tempFile.delete()
+                        emitProgress("error", 0, message = "下載更新失敗：重新導向次數過多或網址無效")
+                        return@thread
+                    }
+
+                    val totalBytes = connection.contentLengthLong
+                    if (totalBytes > maxApkBytes) {
+                        connection.disconnect()
+                        activeConnection = null
+                        tempFile.delete()
+                        emitProgress("error", 0, message = "更新 APK 超過 300 MiB 安全上限")
+                        return@thread
+                    }
+
+                    var downloaded = 0L
+                    var lastEmit = 0L
+                    connection.inputStream.use { input ->
+                        java.io.FileOutputStream(tempFile).use { output ->
+                            val buffer = ByteArray(16384)
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                if (count == 0) continue
+                                downloaded += count.toLong()
+                                if (downloaded > maxApkBytes) {
+                                    throw SecurityException("更新 APK 超過 300 MiB 安全上限")
+                                }
+                                if (totalBytes > 0L && downloaded > totalBytes) {
+                                    throw SecurityException("更新 APK 長度與伺服器宣告不符")
+                                }
+                                output.write(buffer, 0, count)
+                                val now = SystemClock.elapsedRealtime()
+                                if (now - lastEmit >= 180L) {
+                                    lastEmit = now
+                                    val percent = if (totalBytes > 0L) {
+                                        ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 99)
+                                    } else -1
+                                    emitProgress("downloading", percent, downloaded, totalBytes)
+                                }
+                            }
+                            output.flush()
+                            output.fd.sync()
+                        }
+                    }
+                    connection.disconnect()
+                    activeConnection = null
+
+                    if (downloaded <= 0L || (totalBytes > 0L && downloaded != totalBytes)) {
+                        tempFile.delete()
+                        emitProgress("error", 0, downloaded, totalBytes, "更新 APK 下載不完整，已拒絕安裝")
+                        return@thread
+                    }
+
+                    if (!signerMatchesInstalledApp(tempFile.absolutePath)) {
+                        tempFile.delete()
+                        emitProgress(
+                            "error",
+                            0,
+                            downloaded,
+                            totalBytes,
+                            "更新 APK 驗證失敗：應用程式識別或簽名與目前安裝版本不相容，已拒絕安裝"
+                        )
+                        return@thread
+                    }
+
+                    // Keep the previous verified download until the new APK has passed identity/signature checks.
+                    val previousFile = File(updatesDir, "$safeName.previous")
+                    if (previousFile.exists()) previousFile.delete()
+                    val hadPrevious = outFile.exists()
+                    if (hadPrevious && !outFile.renameTo(previousFile)) {
+                        tempFile.delete()
+                        throw IllegalStateException("無法安全保留上一份更新 APK")
+                    }
+                    if (!tempFile.renameTo(outFile)) {
+                        if (hadPrevious) previousFile.renameTo(outFile)
+                        tempFile.delete()
+                        throw IllegalStateException("無法安全保存已驗證的更新 APK")
+                    }
+                    if (hadPrevious) previousFile.delete()
+                    partialFile = null
+
+                    emitProgress("installing", 100, downloaded, if (totalBytes > 0L) totalBytes else downloaded)
+
+                    runOnUiThread {
+                        installVerifiedApkOrRequestPermission(outFile)
+                    }
+                } catch (e: Exception) {
+                    try { activeConnection?.disconnect() } catch (_: Exception) {}
+                    try { partialFile?.delete() } catch (_: Exception) {}
+                    emitProgress("error", 0, message = "更新下載錯誤: ${e.message}")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun readPersistedState(): String {
+            try {
+                val f = File(filesDir, "droidpy_ide_state.json")
+                if (f.exists()) {
+                    val txt = f.readText(Charsets.UTF_8)
+                    if (txt.isNotBlank()) return txt
+                }
+            } catch (_: Exception) {
+            }
+            if (hasStoragePermission()) {
+                try {
+                    val backup = File(Environment.getExternalStorageDirectory(), "DroidPy/.droidpy_backup/droidpy_ide_state.json")
+                    if (backup.exists() && backup.length() > 2L) {
+                        val txt = backup.readText(Charsets.UTF_8)
+                        if (txt.isNotBlank()) {
+                            File(filesDir, "droidpy_ide_state.json").writeText(txt, Charsets.UTF_8)
+                            return txt
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }
+            return ""
+        }
+
+        @JavascriptInterface
+        fun writePersistedState(json: String) {
+            stateIoExecutor.execute {
+                try {
+                    val target = File(filesDir, "droidpy_ide_state.json")
+                    val tmp = File(filesDir, "droidpy_ide_state.json.tmp")
+                    tmp.writeText(json, Charsets.UTF_8)
+                    if (!tmp.renameTo(target)) {
+                        target.writeText(json, Charsets.UTF_8)
+                        tmp.delete()
+                    }
+                } catch (_: Exception) {
+                }
+                if (hasStoragePermission()) {
+                    try {
+                        // The shared-storage recovery copy must not contain the per-install bridge credential.
+                        // Fail closed: never copy an unparseable state (which may still contain a bridge token)
+                        // into shared storage. The previous valid recovery snapshot remains untouched.
+                        val backupJson = JSONObject(json).apply {
+                            optJSONObject("termuxConfig")?.put("token", "")
+                        }.toString()
+                        val backupDir = File(Environment.getExternalStorageDirectory(), "DroidPy/.droidpy_backup").apply { mkdirs() }
+                        val backup = File(backupDir, "droidpy_ide_state.json")
+                        val backupTmp = File(backupDir, "droidpy_ide_state.json.tmp")
+                        backupTmp.writeText(backupJson, Charsets.UTF_8)
+                        if (!backupTmp.renameTo(backup)) {
+                            backup.writeText(backupJson, Charsets.UTF_8)
+                            backupTmp.delete()
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun getInternalStoragePath(): String = Environment.getExternalStorageDirectory().absolutePath
+
+        @JavascriptInterface
+        fun hasStoragePermission(): Boolean {
+            val requiresAllFilesAccess = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                applicationInfo.targetSdkVersion >= Build.VERSION_CODES.R
+            return if (requiresAllFilesAccess) {
+                Environment.isExternalStorageManager()
+            } else {
+                ContextCompat.checkSelfPermission(
+                    this@MainActivity,
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE
+                ) == PackageManager.PERMISSION_GRANTED
+            }
+        }
+
+        @JavascriptInterface
+        fun requestStoragePermission() {
+            runOnUiThread {
+                requestExternalStoragePermissionIfNeeded(force = true)
+            }
+        }
+
+        @JavascriptInterface
+        fun openCrawlerBrowser(url: String, desktopUa: Boolean) {
+            runOnUiThread {
+                val candidate = url.trim().let {
+                    if (it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)) it
+                    else "https://$it"
+                }
+                val parsed = Uri.parse(candidate)
+                val scheme = parsed.scheme?.lowercase()
+                if ((scheme != "http" && scheme != "https") || parsed.host.isNullOrBlank() || !parsed.userInfo.isNullOrBlank()) {
+                    Toast.makeText(this@MainActivity, "網址無效；僅允許 HTTP 或 HTTPS 網址", Toast.LENGTH_SHORT).show()
+                    return@runOnUiThread
+                }
+                crawlerDesktopUa = desktopUa
+                applyCrawlerUa()
+                val safeUrl = parsed.toString()
+                crawlerUrlInput.setText(safeUrl)
+                crawlerOverlay.visibility = View.VISIBLE
+                crawlerWebView.loadUrl(safeUrl)
+            }
+        }
+
+        @JavascriptInterface
+        fun closeCrawlerBrowser() {
+            runOnUiThread {
+                crawlerOverlay.visibility = View.GONE
+            }
+        }
+
+        @JavascriptInterface
+        fun saveBase64File(base64Data: String, fileName: String, mimeType: String) {
+            val safeName = File(fileName).name.ifBlank { "droidpy-export.bin" }
+            thread {
+                try {
+                    val clean = base64Data.substringAfter(",")
+                    val bytes = Base64.decode(clean, Base64.DEFAULT)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val values = ContentValues().apply {
+                            put(MediaStore.Downloads.DISPLAY_NAME, safeName)
+                            put(MediaStore.Downloads.MIME_TYPE, mimeType)
+                            put(MediaStore.Downloads.IS_PENDING, 1)
+                        }
+                        val resolver = contentResolver
+                        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        if (uri != null) {
+                            resolver.openOutputStream(uri)?.use { it.write(bytes) }
+                            values.clear()
+                            values.put(MediaStore.Downloads.IS_PENDING, 0)
+                            resolver.update(uri, values, null, null)
+                        }
+                    } else {
+                        @Suppress("DEPRECATION")
+                        val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                        dir.mkdirs()
+                        File(dir, safeName).writeBytes(bytes)
+                    }
+                    runOnUiThread {
+                        Toast.makeText(this@MainActivity, "已儲存至下載資料夾: $safeName", Toast.LENGTH_LONG).show()
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        Toast.makeText(this@MainActivity, "儲存失敗: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun applyCrawlerUa() {
+        crawlerWebView.settings.userAgentString = if (crawlerDesktopUa) desktopUaString else mobileUaString
+        crawlerUaBtn.text = if (crawlerDesktopUa) "PC" else "Mobile"
+    }
+
+    private fun captureCrawlerCookiesAndReturn() {
+        appendActivityLog("Crawler", "Cookie capture requested")
+        try {
+            val targetUrl = crawlerWebView.url ?: crawlerUrlInput.text.toString().trim()
+            val parsed = Uri.parse(targetUrl)
+            if ((!parsed.scheme.equals("http", true) && !parsed.scheme.equals("https", true)) ||
+                parsed.host.isNullOrBlank()
+            ) {
+                Toast.makeText(this, "請先開啟並登入要擷取 Cookie 的網站", Toast.LENGTH_LONG).show()
+                appendActivityLog("Crawler", "Cookie capture skipped: invalid or empty URL")
+                return
+            }
+
+            CookieManager.getInstance().flush()
+            val rawCookie = CookieManager.getInstance().getCookie(targetUrl) ?: ""
+            val ua = crawlerWebView.settings.userAgentString ?: mobileUaString
+            val cookieMap = JSONObject()
+            var count = 0
+            rawCookie.split(";").forEach { part ->
+                val trimmed = part.trim()
+                val eq = trimmed.indexOf('=')
+                if (eq > 0) {
+                    val key = trimmed.substring(0, eq).trim()
+                    val value = trimmed.substring(eq + 1).trim()
+                    if (key.isNotEmpty()) {
+                        cookieMap.put(key, value)
+                        count++
+                    }
+                }
+            }
+
+            if (count == 0) {
+                Toast.makeText(this, "目前網站沒有可擷取的 Cookie；請確認已登入並停留在登入後頁面", Toast.LENGTH_LONG).show()
+                appendActivityLog("Crawler", "Cookie capture found no cookies for host=" + (parsed.host ?: "unknown"))
+                return
+            }
+
+            val payload = JSONObject()
+                .put("url", targetUrl)
+                .put("userAgent", ua)
+                .put("cookieHeader", rawCookie)
+                .put("cookies", cookieMap)
+                .put("capturedAt", System.currentTimeMillis())
+
+            val workspaceDir = File(filesDir, "droidpy_workspace").apply { mkdirs() }
+            val sessionJson = JSONObject()
+                .put("url", targetUrl)
+                .put("headers", JSONObject().put("User-Agent", ua))
+                .put("cookies", cookieMap)
+                .put("cookie_header", rawCookie)
+            File(workspaceDir, "cookies.json").writeText(sessionJson.toString(2), Charsets.UTF_8)
+
+            // Deliver only to the trusted IDE WebView. The logged-in third-party
+            // crawler WebView never receives the privileged DroidPyNative bridge.
+            val js = "window.dispatchEvent(new CustomEvent('droidpy-native-cookies', { detail: ${payload.toString()} }));"
+            webView.evaluateJavascript(js) { result ->
+                appendActivityLog("Crawler", "Cookie capture event dispatched; cookies=$count result=$result")
+            }
+            crawlerOverlay.visibility = View.GONE
+            appendActivityLog("Crawler", "Cookie capture completed; cookies=$count host=" + (parsed.host ?: "unknown"))
+            Toast.makeText(this, "已擷取 $count 筆 Cookie 並同步至 DroidPy", Toast.LENGTH_LONG).show()
+        } catch (error: Exception) {
+            appendActivityLog("Crawler", "Cookie capture failed: " + (error.message ?: error.javaClass.simpleName))
+            Toast.makeText(this, "Cookie 擷取失敗：" + (error.message ?: "未知錯誤"), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun dp(value: Int): Int =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun buildCrawlerOverlay(): LinearLayout {
+        val overlay = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#0F172A"))
+            visibility = View.GONE
+        }
+
+        val toolbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.parseColor("#1E293B"))
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+        }
+
+        fun navBtn(label: String, bg: Int, onClick: () -> Unit): Button = Button(this).apply {
+            text = label
+            setTextColor(Color.WHITE)
+            setBackgroundColor(bg)
+            textSize = 12f
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            minWidth = dp(36)
+            minimumWidth = dp(36)
+            setOnClickListener { onClick() }
+        }
+
+        val closeBtn = navBtn("✕", Color.parseColor("#334155")) {
+            crawlerOverlay.visibility = View.GONE
+        }
+        val backBtn = navBtn("←", Color.parseColor("#334155")) {
+            if (crawlerWebView.canGoBack()) crawlerWebView.goBack()
+        }
+        val reloadBtn = navBtn("↻", Color.parseColor("#334155")) {
+            crawlerWebView.reload()
+        }
+
+        crawlerUrlInput = EditText(this).apply {
+            hint = "https://..."
+            setHintTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#0F172A"))
+            textSize = 12f
+            setSingleLine(true)
+            imeOptions = EditorInfo.IME_ACTION_GO
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
+                    val raw = text.toString().trim()
+                    val url = if (raw.startsWith("http://") || raw.startsWith("https://")) raw else "https://$raw"
+                    crawlerWebView.loadUrl(url)
+                    true
+                } else {
+                    false
+                }
+            }
+        }
+
+        crawlerUaBtn = navBtn("Mobile", Color.parseColor("#475569")) {
+            crawlerDesktopUa = !crawlerDesktopUa
+            applyCrawlerUa()
+            crawlerWebView.reload()
+        }
+
+        val captureBtn = Button(this).apply {
+            text = "擷取 Cookie"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#E11D48"))
+            typeface = Typeface.DEFAULT_BOLD
+            textSize = 12f
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                appendActivityLog("Crawler", "Cookie capture button clicked")
+                captureCrawlerCookiesAndReturn()
+            }
+        }
+
+        val btnLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36)).apply {
+            marginEnd = dp(4)
+        }
+        val urlLp = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+            marginEnd = dp(4)
+        }
+
+        toolbar.addView(closeBtn, btnLp)
+        toolbar.addView(backBtn, btnLp)
+        toolbar.addView(reloadBtn, btnLp)
+        toolbar.addView(crawlerUrlInput, urlLp)
+        toolbar.addView(crawlerUaBtn, btnLp)
+        toolbar.addView(captureBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36)))
+
+        crawlerWebView = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.databaseEnabled = true
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.allowFileAccessFromFileURLs = false
+            settings.allowUniversalAccessFromFileURLs = false
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            webChromeClient = WebChromeClient()
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val uri = request?.url ?: return true
+                    val scheme = uri.scheme?.lowercase()
+                    return (scheme != "http" && scheme != "https") || uri.host.isNullOrBlank()
+                }
+
+                override fun onReceivedSslError(
+                    view: WebView?,
+                    handler: android.webkit.SslErrorHandler?,
+                    error: android.net.http.SslError?
+                ) {
+                    handler?.cancel()
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    if (!url.isNullOrBlank()) {
+                        crawlerUrlInput.setText(url)
+                    }
+                }
+            }
+        }
+
+        overlay.addView(toolbar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        overlay.addView(crawlerWebView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        return overlay
+    }
+
+    private fun installVerifiedApkOrRequestPermission(apkFile: File) {
+        if (!apkFile.isFile || apkFile.length() <= 0L) {
+            updatePrefs.edit().remove(pendingInstallKey).apply()
+            Toast.makeText(this, "找不到已驗證的更新 APK，請重新下載", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            updatePrefs.edit().putString(pendingInstallKey, apkFile.absolutePath).apply()
+            val settingsIntent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:$packageName")
+            )
+            try {
+                startActivity(settingsIntent)
+            } catch (_: Exception) {
+                try {
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                } catch (error: Exception) {
+                    Toast.makeText(this, "無法開啟安裝未知應用程式設定：${error.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+            return
+        }
+        updatePrefs.edit().remove(pendingInstallKey).apply()
+        try {
+            val contentUri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", apkFile)
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(contentUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(installIntent)
+        } catch (error: Exception) {
+            Toast.makeText(this, "啟動系統安裝器失敗：${error.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        installCrashDiagnostics()
+        // A new Activity process session starts with an empty native diagnostic file.
+        // This does not touch user workspace, Termux prefix, or package backups.
+        try {
+            File(filesDir, "droidpy_native.log").writeText("", Charsets.UTF_8)
+        } catch (_: Exception) {
+        }
+        appendActivityLog("Startup", "MainActivity.onCreate entered")
+
+        appendActivityLog("Startup", "Enabling edge-to-edge system bars")
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
+
+        appendActivityLog("Startup", "Creating root container")
+        rootContainer = FrameLayout(this)
+        appendActivityLog("Startup", "Creating primary WebView")
+        webView = WebView(this)
+        appendActivityLog("Startup", "Building crawler overlay and secondary WebView")
+        crawlerOverlay = buildCrawlerOverlay()
+
+        appendActivityLog("Startup", "Attaching views and setting content view")
+        rootContainer.addView(webView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        rootContainer.addView(crawlerOverlay, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        setContentView(rootContainer)
+        ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { _, insets ->
+            val density = resources.displayMetrics.density.coerceAtLeast(1f)
+            val statusTopDp = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top / density
+            val navigationBottomDp = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom / density
+            crawlerOverlay.setPadding(
+                crawlerOverlay.paddingLeft,
+                insets.getInsets(WindowInsetsCompat.Type.statusBars()).top,
+                crawlerOverlay.paddingRight,
+                insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            )
+            webView.evaluateJavascript(
+                "document.documentElement.style.setProperty('--droidpy-statusbar-inset', '${statusTopDp}px');" +
+                    "document.documentElement.style.setProperty('--droidpy-navigationbar-inset', '${navigationBottomDp}px');",
+                null
+            )
+            insets
+        }
+        ViewCompat.requestApplyInsets(rootContainer)
+
+        appendActivityLog("Startup", "Configuring primary WebView settings")
+        val settings: WebSettings = webView.settings
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.databaseEnabled = true
+        settings.allowFileAccess = true
+        // File URLs may load the exact bundled entry document, but must not gain
+        // cross-file or universal access to private app data.
+        settings.allowFileAccessFromFileURLs = false
+        settings.allowUniversalAccessFromFileURLs = false
+        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+
+        webView.isLongClickable = true
+        webView.isHapticFeedbackEnabled = true
+        webView.setOnLongClickListener { false }
+
+        appendActivityLog("Startup", "Installing native JavaScript bridge and WebView clients")
+        webView.addJavascriptInterface(NativeDownloadBridge(), "DroidPyNative")
+        webView.webChromeClient = WebChromeClient()
+        var firstStoragePermissionPromptHandled = false
+        webView.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                ViewCompat.requestApplyInsets(rootContainer)
+                if (!firstStoragePermissionPromptHandled) {
+                    firstStoragePermissionPromptHandled = true
+                    val permissionPrefs = getSharedPreferences("droidpy_permissions", Context.MODE_PRIVATE)
+                    if (!permissionPrefs.getBoolean("initial_storage_permission_prompted", false)) {
+                        permissionPrefs.edit().putBoolean("initial_storage_permission_prompted", true).apply()
+                        window.decorView.post {
+                            appendActivityLog("StoragePermission", "Requesting shared-storage permission on first launch")
+                            requestExternalStoragePermissionIfNeeded()
+                        }
+                    }
+                }
+            }
+
+            override fun onRenderProcessGone(
+                view: WebView?,
+                detail: android.webkit.RenderProcessGoneDetail?
+            ): Boolean {
+                appendActivityLog("WebView", "Renderer process gone didCrash=" + (detail?.didCrash() ?: false))
+                return false
+            }
+
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                if (request != null && !request.isForMainFrame) {
+                    // The privileged JavaScript interface must never be exposed to child frames.
+                    return true
+                }
+                val uri = request?.url ?: return false
+                if (isTrustedAppNavigation(uri)) {
+                    return false
+                }
+                // Never render an untrusted page in the WebView that owns the
+                // privileged DroidPyNative JavaScript interface.
+                return try {
+                    if (uri.scheme.equals("https", ignoreCase = true) ||
+                        uri.scheme.equals("http", ignoreCase = true)
+                    ) {
+                        startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    }
+                    true
+                } catch (_: Exception) {
+                    true
+                }
+            }
+        }
+        webView.setDownloadListener { url, _, contentDisposition, mimeType, _ ->
+            val fileName = android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType)
+            if (url.startsWith("blob:") || url.startsWith("data:")) {
+                val qUrl = JSONObject.quote(url)
+                val qName = JSONObject.quote(fileName)
+                val js = """
+                    (function() {
+                      fetch($qUrl).then(r => r.blob()).then(blob => {
+                        const reader = new FileReader();
+                        reader.onloadend = function() {
+                          window.DroidPyNative.saveBase64File(reader.result, $qName, blob.type || 'application/octet-stream');
+                        };
+                        reader.readAsDataURL(blob);
+                      }).catch(() => {});
+                    })();
+                """.trimIndent()
+                webView.evaluateJavascript(js, null)
+            } else {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        appendActivityLog("Startup", "Registering back navigation callback")
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (crawlerOverlay.visibility == View.VISIBLE) {
+                    // A Back press consumed inside the browser must never count toward app exit.
+                    lastBackPressedAt = 0L
+                    if (crawlerWebView.canGoBack()) {
+                        crawlerWebView.goBack()
+                    } else {
+                        crawlerOverlay.visibility = View.GONE
+                    }
+                    return
+                }
+                webView.evaluateJavascript(
+                    "(function(){ return window.__droidpyHandleBack ? Boolean(window.__droidpyHandleBack()) : false; })()"
+                ) { handled ->
+                    if (handled == "true") {
+                        // Returning within the app resets the double-Back-to-exit timer.
+                        lastBackPressedAt = 0L
+                        return@evaluateJavascript
+                    }
+                    if (webView.canGoBack()) {
+                        lastBackPressedAt = 0L
+                        webView.goBack()
+                        return@evaluateJavascript
+                    }
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - lastBackPressedAt <= 2000L) {
+                        exitToast?.cancel()
+                        try {
+                            CookieManager.getInstance().flush()
+                        } catch (_: Exception) {
+                        }
+                        var finished = false
+                        val finishNow = {
+                            if (!finished) {
+                                finished = true
+                                finish()
+                            }
+                        }
+                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(finishNow, 180L)
+                        try {
+                            webView.evaluateJavascript("window.dispatchEvent(new Event('droidpy-flush-state'));") {
+                                finishNow()
+                            }
+                        } catch (_: Exception) {
+                            finishNow()
+                        }
+                    } else {
+                        lastBackPressedAt = now
+                        exitToast?.cancel()
+                        exitToast = Toast.makeText(
+                            this@MainActivity,
+                            "再按一次返回鍵退出 DroidPy",
+                            Toast.LENGTH_SHORT
+                        ).also { it.show() }
+                    }
+                }
+            }
+        })
+
+        // Defer storage authorization until the user invokes a storage feature.
+        // Launching Settings during onCreate interrupts first-run WebView/Bridge startup.
+
+        val localWeb = File(filesDir, "www/index.html")
+        val hasBundledWww = try {
+            assets.list("www")?.contains("index.html") == true
+        } catch (_: Exception) {
+            false
+        }
+        val remoteUrl = "https://localhost"
+        val bridgeAllowedOrigin = when {
+            hasBundledWww -> normalizedOrigin(Uri.parse("http://127.0.0.1:${bridgePort}/")) ?: "http://127.0.0.1:${bridgePort}"
+            localWeb.exists() -> "null"
+            else -> normalizedOrigin(Uri.parse(remoteUrl)) ?: "null"
+        }
+
+        appendActivityLog("Startup", "Starting background environment initialization")
+        thread(name = "DroidPy-Startup") {
+            appendActivityLog("Startup", "Background initialization entered")
+            val usrDir = File(filesDir, "usr")
+            val workspaceDir = File(filesDir, "droidpy_workspace").apply { mkdirs() }
+            val homeDir = workspaceDir.parentFile!!
+            appendActivityLog("Startup", "Workspace directory prepared")
+            seedDefaultWorkspaceFiles(workspaceDir)
+            appendActivityLog("Startup", "Default workspace seeding completed")
+
+            if (applicationInfo.targetSdkVersion <= Build.VERSION_CODES.Q || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager())) {
+                try {
+                    File(Environment.getExternalStorageDirectory(), "Download/tmp").mkdirs()
+                    File(Environment.getExternalStorageDirectory(), "DroidPy/.droidpy_backup").mkdirs()
+                } catch (_: Exception) {
+                }
+            }
+
+            fun cleanupOrphanedFilesOnStartup() {
+                try {
+                    File(filesDir, "usr_tmp").takeIf { it.exists() }?.deleteRecursively()
+                    File(usrDir, "tmp_pkg_stage").takeIf { it.exists() }?.deleteRecursively()
+                    File(usrDir, "var/cache/apt/archives").listFiles()?.forEach { f ->
+                        if (f.isFile && f.name.endsWith(".deb")) f.delete()
+                        else if (f.isDirectory && f.name == "partial") f.listFiles()?.forEach { it.deleteRecursively() }
+                    }
+                    File(homeDir, "tmp").listFiles()?.forEach { f ->
+                        if (f.name.startsWith("pip-") || f.name.startsWith("pip_build_") || f.name == "pip-cache") {
+                            f.deleteRecursively()
+                        }
+                    }
+                    File(homeDir, ".cache/pip").takeIf { it.exists() }?.deleteRecursively()
+                    val updatesDir = File(filesDir, "updates")
+                    if (updatesDir.isDirectory) {
+                        val apks = updatesDir.listFiles()?.filter { it.isFile && it.name.endsWith(".apk") }
+                            ?.sortedByDescending { it.lastModified() } ?: emptyList()
+                        apks.drop(1).forEach { it.delete() }
+                    }
+                    val lf = File(filesDir, "droidpy_native.log")
+                    if (lf.isFile && lf.length() > 220 * 1024L) {
+                        val kept = lf.readLines(Charsets.UTF_8).takeLast(400)
+                        lf.writeText(kept.joinToString("\n") + "\n", Charsets.UTF_8)
+                    }
+                } catch (_: Exception) {
+                }
+            }
+
+            appendStartupLog("Startup", "Cleaning orphaned temporary files")
+            cleanupOrphanedFilesOnStartup()
+            appendStartupLog("Startup", "Temporary-file cleanup completed")
+
+            val bootstrapMarker = File(usrDir, ".droidpy_bootstrap_ok")
+            val hasExistingInstall = bootstrapMarker.exists() ||
+                File(usrDir, "var/lib/dpkg/status").exists() ||
+                File(usrDir, "bin/apt-get").exists() ||
+                File(usrDir, "bin/python").exists() ||
+                File(usrDir, "bin/python3").exists() ||
+                File(usrDir, "bin/dash").exists() ||
+                File(usrDir, "bin/bash").exists()
+            // A damaged install can lose every sentinel while still containing user packages.
+            // Treat unreadable/non-directory usr paths conservatively as existing data too.
+            val hasExistingUsrData = usrDir.exists() && (
+                !usrDir.isDirectory || usrDir.listFiles()?.isNotEmpty() != false
+            )
+
+            appendStartupLog("MainActivity", "onCreate startup: hasExistingInstall=$hasExistingInstall pid=${android.os.Process.myPid()} restoredState=${savedInstanceState != null}")
+
+            if (!hasExistingInstall && !hasExistingUsrData) {
+                try {
+                    appendStartupLog("Bootstrap", "Extracting bootstrap-aarch64.zip into ${usrDir.absolutePath}")
+                    extractTermuxBootstrap(usrDir)
+                    appendStartupLog("Bootstrap", "Bootstrap extraction completed successfully")
+                } catch (e: Exception) {
+                    appendStartupLog("Bootstrap", "Bootstrap extraction FAILED: ${e.message}")
+                    runOnUiThread {
+                        Toast.makeText(this@MainActivity, "Bootstrap 解壓失敗: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            } else {
+                try {
+                    repairTermuxRuntime(usrDir)
+                    if (hasExistingInstall && !bootstrapMarker.exists()) {
+                        bootstrapMarker.writeText("1")
+                    }
+                    if (hasExistingInstall) {
+                        appendStartupLog("Bootstrap", "Preserved existing usr/ environment and repaired runtime symlinks")
+                    } else {
+                        appendStartupLog("Bootstrap", "Detected partial usr/ data without core markers; preserved it and skipped destructive bootstrap re-extraction")
+                        runOnUiThread {
+                            Toast.makeText(this@MainActivity, "偵測到既有 Termux 資料但核心檔案不完整，已先保留套件資料，未自動重置。", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                } catch (e: Exception) {
+                    appendStartupLog("Bootstrap", "repairTermuxRuntime warning: ${e.message}")
+                }
+            }
+
+            appendStartupLog("Startup", "Bootstrap/runtime preparation completed")
+            appendStartupLog("Bridge", "Starting embedded bridge")
+            try {
+                localBridge = getOrStartRetainedBridge(usrDir, workspaceDir, bridgeAllowedOrigin)
+                appendStartupLog("Bridge", "Embedded bridge started successfully")
+            } catch (error: Exception) {
+                appendStartupLog("Bridge", "Embedded bridge startup FAILED: ${error.stackTraceToString()}")
+                throw error
+            }
+
+            appendStartupLog("Startup", "Background initialization completed; dispatching WebView load")
+            runOnUiThread {
+                appendStartupLog("WebView", "Dispatching initial page load")
+                if (hasBundledWww) {
+                    trustedAppOrigin = normalizedOrigin(Uri.parse("http://127.0.0.1:${bridgePort}/"))
+                    trustedLocalWebPath = null
+                    webView.loadUrl("http://127.0.0.1:${bridgePort}/")
+                } else if (localWeb.exists()) {
+                    trustedAppOrigin = null
+                    trustedLocalWebPath = localWeb.canonicalPath
+                    webView.loadUrl("file://" + localWeb.absolutePath)
+                } else {
+                    trustedAppOrigin = normalizedOrigin(Uri.parse(remoteUrl))
+                    trustedLocalWebPath = null
+                    webView.loadUrl(remoteUrl)
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val pendingPath = updatePrefs.getString(pendingInstallKey, null) ?: return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()) {
+            updatePrefs.edit().remove(pendingInstallKey).apply()
+            window.decorView.post {
+                installVerifiedApkOrRequestPermission(File(pendingPath))
+            }
+        }
+    }
+
+    private fun requestExternalStoragePermissionIfNeeded(force: Boolean = false) {
+        // Use the all-files settings flow only when this app actually targets Android 11+.
+        // DroidPy currently targets API 28 for embedded Termux compatibility; on Android 11+
+        // a legacy-target app must continue using the legacy runtime storage permissions.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            applicationInfo.targetSdkVersion >= Build.VERSION_CODES.R) {
+            if (Environment.isExternalStorageManager()) {
+                appendActivityLog("StoragePermission", "All-files access already granted")
+                return
+            }
+            try {
+                val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+                appendActivityLog("StoragePermission", "Opening app-specific all-files access settings")
+                startActivity(intent)
+            } catch (error: Exception) {
+                appendActivityLog("StoragePermission", "App-specific settings unavailable: " + error.message)
+                try {
+                    startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                } catch (fallbackError: Exception) {
+                    appendActivityLog("StoragePermission", "Fallback settings unavailable: " + fallbackError.message)
+                    Toast.makeText(this, "無法開啟所有檔案存取權設定：" + fallbackError.message, Toast.LENGTH_LONG).show()
+                }
+            }
+            return
+        }
+
+        // Android 10 and legacy-target apps on Android 11+ retain runtime READ/WRITE permissions.
+        val permsToAsk = listOf(
+            Manifest.permission.READ_EXTERNAL_STORAGE,
+            Manifest.permission.WRITE_EXTERNAL_STORAGE
+        ).filter { perm ->
+            ContextCompat.checkSelfPermission(this, perm) != PackageManager.PERMISSION_GRANTED
+        }
+        if (permsToAsk.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, permsToAsk.toTypedArray(), 1001)
+        }
+    }
+
+    private fun extractTermuxBootstrap(usrDir: File) {
+        val tempDir = File(filesDir, "usr_tmp").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val tempCanonical = tempDir.canonicalPath
+        assets.open("bootstrap-aarch64.zip").use { input ->
+            ZipInputStream(input).use { zis ->
+                var entry = zis.nextEntry
+                val symlinks = mutableListOf<Pair<String, String>>()
+                while (entry != null) {
+                    if (entry.name == "SYMLINKS.txt") {
+                        val content = zis.bufferedReader().readText()
+                        content.lines().filter { it.contains("←") }.forEach { line ->
+                            val parts = line.split("←")
+                            if (parts.size == 2) symlinks.add(parts[0] to parts[1])
+                        }
+                    } else {
+                        val outFile = File(tempDir, entry.name)
+                        if (!outFile.canonicalPath.startsWith(tempCanonical)) {
+                            zis.closeEntry()
+                            entry = zis.nextEntry
+                            continue
+                        }
+                        if (entry.isDirectory) {
+                            outFile.mkdirs()
+                        } else {
+                            outFile.parentFile?.mkdirs()
+                            outFile.outputStream().use { zis.copyTo(it) }
+                            if (entry.name.startsWith("bin/") || entry.name.startsWith("libexec/") || entry.name.startsWith("lib/")) {
+                                outFile.setExecutable(true, false)
+                            }
+                        }
+                    }
+                    zis.closeEntry()
+                    entry = zis.nextEntry
+                }
+                symlinks.forEach { (target, linkPath) ->
+                    try {
+                        val fixedTarget = when {
+                            target.startsWith("/data/data/com.termux/files/usr/") ->
+                                usrDir.absolutePath + target.removePrefix("/data/data/com.termux/files/usr")
+                            target == "/data/data/com.termux/files/usr" ->
+                                usrDir.absolutePath
+                            else -> target
+                        }
+                        val link = File(tempDir, linkPath)
+                        link.parentFile?.mkdirs()
+                        android.system.Os.symlink(fixedTarget, link.absolutePath)
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+        }
+        if (usrDir.exists()) {
+            usrDir.deleteRecursively()
+        }
+        if (!tempDir.renameTo(usrDir)) {
+            tempDir.copyRecursively(usrDir, overwrite = true)
+            tempDir.deleteRecursively()
+        }
+        repairTermuxRuntime(usrDir)
+        try {
+            File(usrDir, ".droidpy_bootstrap_ok").writeText("1")
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun repairTermuxRuntime(usrDir: File) {
+        val binDir = File(usrDir, "bin").apply { mkdirs() }
+        val shFile = File(binDir, "sh")
+        if (!shFile.exists()) {
+            val shTarget = listOf("dash", "bash", "mksh", "busybox")
+                .map { File(binDir, it) }
+                .firstOrNull { it.exists() }
+            if (shTarget != null) {
+                try {
+                    if (shFile.exists() || java.nio.file.Files.isSymbolicLink(shFile.toPath())) {
+                        shFile.delete()
+                    }
+                    android.system.Os.symlink(shTarget.name, shFile.absolutePath)
+                } catch (_: Exception) {
+                }
+            }
+        }
+        val legacyPrefix = "/data/data/com.termux/files/usr"
+        fun healSymlinksRecursive(dir: File, depth: Int) {
+            if (depth > 5 || !dir.isDirectory) return
+            dir.listFiles()?.forEach { f ->
+                try {
+                    val p = f.toPath()
+                    if (java.nio.file.Files.isSymbolicLink(p)) {
+                        val target = android.system.Os.readlink(f.absolutePath)
+                        if (target.startsWith("$legacyPrefix/")) {
+                            val fixed = usrDir.absolutePath + target.removePrefix(legacyPrefix)
+                            f.delete()
+                            android.system.Os.symlink(fixed, f.absolutePath)
+                        } else if (target == legacyPrefix) {
+                            f.delete()
+                            android.system.Os.symlink(usrDir.absolutePath, f.absolutePath)
+                        }
+                    } else if (f.isDirectory) {
+                        healSymlinksRecursive(f, depth + 1)
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+        listOf(
+            binDir,
+            File(usrDir, "etc"),
+            File(usrDir, "lib"),
+            File(usrDir, "libexec"),
+            File(usrDir, "share")
+        ).forEach { healSymlinksRecursive(it, 0) }
+        val libDir = File(usrDir, "lib")
+        val prefix = usrDir.absolutePath
+        libDir.listFiles()?.filter { it.isDirectory && it.name.startsWith("python3.") }?.forEach { pyLib ->
+            pyLib.listFiles()?.forEach { f ->
+                try {
+                    if (f.isFile && f.name.startsWith("_sysconfigdata") && f.name.endsWith(".py")) {
+                        val txt = f.readText(Charsets.UTF_8)
+                        if (txt.contains(legacyPrefix)) {
+                            f.writeText(txt.replace(legacyPrefix, prefix), Charsets.UTF_8)
+                        }
+                    } else if (f.isDirectory && f.name.startsWith("config-")) {
+                        val mk = File(f, "Makefile")
+                        if (mk.isFile) {
+                            val txt = mk.readText(Charsets.UTF_8)
+                            if (txt.contains(legacyPrefix)) {
+                                mk.writeText(txt.replace(legacyPrefix, prefix), Charsets.UTF_8)
+                            }
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+        File(libDir, "pkgconfig").listFiles()?.forEach { pc ->
+            if (pc.isFile && pc.name.endsWith(".pc")) {
+                try {
+                    val txt = pc.readText(Charsets.UTF_8)
+                    if (txt.contains(legacyPrefix)) {
+                        pc.writeText(txt.replace(legacyPrefix, prefix), Charsets.UTF_8)
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+        val pyCand = binDir.listFiles()?.firstOrNull {
+            it.name.startsWith("python3.") && !it.name.endsWith("-config") && it.isFile
+        }
+        if (pyCand != null) {
+            pyCand.setExecutable(true, false)
+            val py3 = File(binDir, "python3")
+            if (!py3.exists()) {
+                try {
+                    if (java.nio.file.Files.isSymbolicLink(py3.toPath())) py3.delete()
+                    android.system.Os.symlink(pyCand.name, py3.absolutePath)
+                } catch (_: Exception) {
+                }
+            }
+            val py = File(binDir, "python")
+            if (!py.exists()) {
+                try {
+                    if (java.nio.file.Files.isSymbolicLink(py.toPath())) py.delete()
+                    android.system.Os.symlink("python3", py.absolutePath)
+                } catch (_: Exception) {
+                }
+            }
+        }
+        // Normalize directory & cert bundle permissions inside usrDir to prevent Errno 13 Permission denied
+        fun fixReadableTree(dir: File, depth: Int) {
+            if (depth > 8 || !dir.isDirectory) return
+            dir.setReadable(true, false)
+            dir.setExecutable(true, false)
+            dir.listFiles()?.forEach { child ->
+                try {
+                    if (java.nio.file.Files.isSymbolicLink(child.toPath())) return@forEach
+                    if (child.isDirectory) {
+                        fixReadableTree(child, depth + 1)
+                    } else {
+                        child.setReadable(true, false)
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+        listOf(
+            File(usrDir, "etc"),
+            File(usrDir, "tmp"),
+            File(usrDir, "share/ca-certificates")
+        ).forEach { fixReadableTree(it, 0) }
+        libDir.listFiles()?.filter { it.isDirectory && it.name.startsWith("python3.") }?.forEach { pyLib ->
+            pyLib.setReadable(true, false)
+            pyLib.setExecutable(true, false)
+            listOf(File(pyLib, "site-packages/certifi"), File(pyLib, "site-packages/pip/_vendor/certifi")).forEach { certDir ->
+                fixReadableTree(certDir, 0)
+            }
+        }
+    }
+
+    private fun seedDefaultWorkspaceFiles(workspaceDir: File) {
+        try {
+            val bundled = assets.list("workspace") ?: return
+            for (name in bundled) {
+                val target = File(workspaceDir, name)
+                if (!target.exists()) {
+                    assets.open("workspace/$name").use { inp ->
+                        target.outputStream().use { out -> inp.copyTo(out) }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    override fun onPause() {
+        try {
+            CookieManager.getInstance().flush()
+            webView.evaluateJavascript("window.dispatchEvent(new Event('droidpy-flush-state'));", null)
+        } catch (_: Exception) {
+        }
+        super.onPause()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        appendActivityLog("Memory", "onTrimMemory level=$level")
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_MODERATE) {
+            runOnUiThread {
+                try {
+                    webView.clearCache(false)
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
+    override fun onLowMemory() {
+        appendActivityLog("Memory", "onLowMemory callback")
+        super.onLowMemory()
+    }
+
+    override fun onDestroy() {
+        appendActivityLog("MainActivity", "onDestroy finishing=$isFinishing changingConfig=$isChangingConfigurations")
+        if (isFinishing && !isChangingConfigurations) {
+            synchronized(MainActivity::class.java) {
+                if (retainedBridge === localBridge) {
+                    appendActivityLog("Bridge", "Stopping retained bridge because the Activity is finishing")
+                    retainedBridge?.stop()
+                    retainedBridge = null
+                }
+            }
+        } else if (isChangingConfigurations) {
+            appendActivityLog("Bridge", "Keeping embedded bridge alive across Activity configuration recreation")
+        }
+        try {
+            stateIoExecutor.shutdown()
+        } catch (_: Exception) {
+        }
+        super.onDestroy()
+    }
+}
