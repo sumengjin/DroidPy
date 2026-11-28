@@ -62,7 +62,16 @@
 
 每個 gesture handler 必須定義 owner、啟動條件、方向、取消條件、優先級、完成狀態與回復策略。
 
-## 5. 測試矩陣
+## 5. 已建立的原生基礎
+
+- `android/app/src/main/java/org/droidpy/app/ui/theme/DroidPyTheme.kt`：Material 3 顏色角色、形狀、間距、觸控尺寸與動效 tokens。
+- `android/app/src/main/java/org/droidpy/app/ui/layout/AdaptiveWorkspaceLayout.kt`：compact 單窗與 expanded landscape 雙窗、比例拖曳與取消回復。
+- `android/app/src/main/java/org/droidpy/app/ui/interaction/GestureCoordinator.kt`：手勢 owner 優先級、搶占、釋放及全域取消。
+- `android/app/src/test/java/org/droidpy/app/ui/interaction/GestureCoordinatorTest.kt`：覆蓋層搶占、低優先級拒絕與取消清理。
+
+以上已通過 Kotlin 編譯與 JVM 單元測試；目前尚未接入 MainActivity，因此不能宣稱已取代現有 Web UI。
+
+## 6. 測試矩陣
 
 - 手機：compact portrait、橫屏、鍵盤開/關、手勢導航/三鍵導航。
 - 平板：medium/expanded、橫屏雙窗、直屏單窗、分隔線拖曳、IME 開/關。
