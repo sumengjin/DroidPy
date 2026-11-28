@@ -279,14 +279,14 @@
 /* The log dialog is mounted at document.body so it cannot inherit workspace
    clipping or stacking contexts. Size it from the measured Android viewport. */
 .dp-log-dialog {
-  height: min(88vh, calc(var(--droidpy-viewport-height, 100vh) - 24px));
-  max-height: calc(var(--droidpy-viewport-height, 100vh) - 24px);
+  height: min(96vh, calc(var(--droidpy-viewport-height, 100vh) - 16px));
+  max-height: calc(var(--droidpy-viewport-height, 100vh) - 16px);
   min-height: 280px;
   flex: 0 0 auto;
 }
 @media (min-width: 640px) {
   .dp-log-dialog {
-    height: min(82vh, calc(var(--droidpy-viewport-height, 100vh) - 32px));
+    height: min(92vh, calc(var(--droidpy-viewport-height, 100vh) - 32px));
   }
 }
 
