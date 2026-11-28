@@ -146,3 +146,13 @@
 - 手機頂部設定入口及另一個工作區設定入口均已改接原生設定頁。
 - 原生頁面已支援分類根頁 Back 關閉、分類內 Back 返回分類清單；設定分類內容可垂直捲動。
 - 尚未完成：Android Material 主題與四語系本地化、套件／Termux／檔案管理原生頁、設定變更的端到端自動化測試及真機驗證。舊 React 設定中心仍保留給瀏覽器版與過渡回退，不可提前刪除。
+
+
+### N0 工作區資料契約第一階段（2026-11-28）
+- 新增 `data/files/NativeWorkspaceDataContract.kt`：定義原生 Python 檔案、工作區快照、備份快照及 schema v1 資料模型。
+- 加入非破壞性驗證：schema 版本、檔案 ID/名稱、重複 ID、活動檔案參照、歷史檔案參照、備份檔案數量及大小。
+- 明確保留 `externalPath`，不把既有外部目錄連結遺失在原生模型中。
+- 列出相容性 key：`droidpy_files_v1`、`droidpy_active_file_v1`、`droidpy_editor_history_v1`、`droidpy_script_backups_v1`；Android 私有快照仍是 `filesDir/droidpy_ide_state.json`。
+- 新增 `NativeWorkspaceDataContractTest.kt`，覆蓋正常快照、重複 ID、無效活動/歷史參照、不支援 schema、備份數量不符及負數大小。
+- **本階段只建立資料契約與驗證，不讀寫、不搬移、不刪除任何既有資料；WebView snapshot/localStorage 仍是現行資料來源。**
+- 下一步：建立舊 snapshot / backup fixture，確認欄位、空值、舊版格式及 UTF-8 位元組數計算後，才做唯讀匯入 adapter；通過比對前不得讓原生 repository 寫入或成為唯一資料擁有者。
