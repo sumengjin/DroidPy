@@ -8,7 +8,7 @@ package org.droidpy.app.ui.navigation
 enum class WorkspaceDestination { EDITOR, TERMINAL, FILES, BROWSER }
 enum class WorkspaceProfile { PHONE_SINGLE, TABLET_PORTRAIT, TABLET_LANDSCAPE }
 enum class WorkspaceOverlay { NONE, SETTINGS, SCRIPT_EXAMPLES, HELP, LOGS, UPDATE }
-enum class BackDisposition { CLOSE_OVERLAY, POP_PHONE_HISTORY, NOT_HANDLED }
+enum class BackDisposition { CLOSE_OVERLAY, POP_PHONE_HISTORY, RETURN_TO_EDITOR, NOT_HANDLED }
 
 data class WorkspaceNavigationSnapshot(
     val profile: WorkspaceProfile = WorkspaceProfile.PHONE_SINGLE,
@@ -100,6 +100,15 @@ class WorkspaceNavigationState(initial: WorkspaceNavigationSnapshot = WorkspaceN
                 phoneHistory = old.phoneHistory.dropLast(1)
             )
             return BackDisposition.POP_PHONE_HISTORY
+        }
+        if (old.profile != WorkspaceProfile.TABLET_LANDSCAPE &&
+            old.phoneDestination != WorkspaceDestination.EDITOR
+        ) {
+            current = old.copy(
+                phoneDestination = WorkspaceDestination.EDITOR,
+                phoneHistory = emptyList()
+            )
+            return BackDisposition.RETURN_TO_EDITOR
         }
         return BackDisposition.NOT_HANDLED
     }
