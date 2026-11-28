@@ -462,7 +462,7 @@ ${storagePerms}
   // 4. MainActivity.kt (hosts DroidPy WebView + starts embedded Termux Bootstrap server)
   const runtimeOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://localhost';
   const exportedMainActivity = ANDROID_MAIN_ACTIVITY_TEMPLATE
-    .replace(/^package org\\.droidpy\\.app/m, `package ${safePkg}`)
+    .replace(/^package org\.droidpy\.app/m, `package ${safePkg}`)
     .replace('再按一次返回鍵退出 DroidPy', `再按一次返回鍵退出 ${safeKotlinTitle}`)
     .replace('val remoteUrl = "https://localhost"', `val remoteUrl = "${runtimeOrigin}"`);
   zip.file(`android/app/src/main/java/${pkgPath}/MainActivity.kt`, exportedMainActivity);
@@ -471,7 +471,7 @@ ${storagePerms}
 
   // 5. EmbeddedTermuxBridge.kt — runs inside the APK on 127.0.0.1:8765 using the embedded usr/bin/sh & python
   const exportedTermuxBridge = ANDROID_TERMUX_BRIDGE_TEMPLATE
-    .replace(/^package org\\.droidpy\\.app/m, `package ${safePkg}`);
+    .replace(/^package org\.droidpy\.app/m, `package ${safePkg}`);
   zip.file(`android/app/src/main/java/${pkgPath}/EmbeddedTermuxBridge.kt`, exportedTermuxBridge);
 
   // 6. Launcher icon resources & deterministic APK signing keystore
