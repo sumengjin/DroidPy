@@ -23,6 +23,7 @@ interface ContainerBounds {
 export function TabletSplitLayout({ split, orientation, children }: TabletSplitLayoutProps) {
   const panes = Children.toArray(children).filter(Boolean);
   const containerRef = useRef<HTMLDivElement>(null);
+  const activePointerIdRef = useRef<number | null>(null);
   const [primaryPercent, setPrimaryPercent] = useState(58);
   const [isDragging, setIsDragging] = useState(false);
   const [bounds, setBounds] = useState<ContainerBounds>({ left: 0, top: 0, width: 0, height: 0 });
@@ -107,28 +108,32 @@ export function TabletSplitLayout({ split, orientation, children }: TabletSplitL
       onPointerDown={(event) => {
         if (!claimPointerGesture(event.pointerId, 'tablet-divider')) return;
         event.preventDefault();
+        activePointerIdRef.current = event.pointerId;
         event.currentTarget.setPointerCapture(event.pointerId);
         setIsDragging(true);
         updateFromPointer(event);
       }}
       onPointerMove={(event) => {
-        if (ownsPointerGesture(event.pointerId, 'tablet-divider') && event.currentTarget.hasPointerCapture(event.pointerId)) updateFromPointer(event);
+        if (activePointerIdRef.current === event.pointerId && ownsPointerGesture(event.pointerId, 'tablet-divider') && event.currentTarget.hasPointerCapture(event.pointerId)) updateFromPointer(event);
       }}
       onPointerUp={(event) => {
-        if (!ownsPointerGesture(event.pointerId, 'tablet-divider')) return;
+        if (activePointerIdRef.current !== event.pointerId) return;
         if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
         releasePointerGesture(event.pointerId, 'tablet-divider');
+        activePointerIdRef.current = null;
         setIsDragging(false);
       }}
       onPointerCancel={(event) => {
-        if (!ownsPointerGesture(event.pointerId, 'tablet-divider')) return;
+        if (activePointerIdRef.current !== event.pointerId) return;
         if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
         releasePointerGesture(event.pointerId, 'tablet-divider');
+        activePointerIdRef.current = null;
         setIsDragging(false);
       }}
       onLostPointerCapture={(event) => {
-        if (!ownsPointerGesture(event.pointerId, 'tablet-divider')) return;
+        if (activePointerIdRef.current !== event.pointerId) return;
         releasePointerGesture(event.pointerId, 'tablet-divider');
+        activePointerIdRef.current = null;
         setIsDragging(false);
       }}
       onKeyDown={handleKeyDown}
