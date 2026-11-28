@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const [policy, divider, symbols, styles, designDoc] = await Promise.all([
+  readFile(new URL('../src/services/gestureSystem.ts', import.meta.url), 'utf8'),
+  readFile(new URL('../src/components/TabletSplitLayout.tsx', import.meta.url), 'utf8'),
+  readFile(new URL('../src/components/AndroidSymbolBar.tsx', import.meta.url), 'utf8'),
+  readFile(new URL('../src/index.css', import.meta.url), 'utf8'),
+  readFile(new URL('../docs/WORKSPACE_DESIGN.md', import.meta.url), 'utf8'),
+]);
+
+assert.match(policy, /claimPointerGesture/);
+assert.match(policy, /ownsPointerGesture/);
+assert.match(policy, /releasePointerGesture/);
+assert.match(policy, /GESTURE_POLICY/);
+assert.match(divider, /claimPointerGesture/);
+assert.match(divider, /ownsPointerGesture/);
+assert.match(divider, /releasePointerGesture/);
+assert.match(symbols, /claimPointerGesture/);
+assert.match(symbols, /ownsPointerGesture/);
+assert.match(symbols, /releasePointerGesture/);
+assert.match(styles, /--dp-touch-target/);
+assert.match(styles, /--dp-motion-fast/);
+assert.match(designDoc, /Gesture ownership and conflict arbitration/);
+assert.match(designDoc, /Android-first/);
+
+console.log('DroidPy design, adaptive layout and gesture ownership checks passed.');
