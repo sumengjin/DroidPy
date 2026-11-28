@@ -1147,11 +1147,13 @@ class MainActivity : AppCompatActivity() {
                         if (nativeSettingsOpen.value) {
                             NativeSettingsScreen(
                                 onClose = { nativeSettingsOpen.value = false },
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier.fillMaxSize(),
+                                locale = nativeSettingsPreferences.value.locale
                             ) { category ->
                                 NativeSettingsCategoryContent(
                                     category = category,
                                     preferences = nativeSettingsPreferences.value,
+                                    locale = nativeSettingsPreferences.value.locale,
                                     onPreferencesChange = { next ->
                                         nativeSettingsPreferences.value = next
                                         val payload = JSONObject()
