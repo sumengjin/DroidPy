@@ -3296,7 +3296,7 @@ export default function App() {
             splitView: t('tab_split_view'),
             focusEditor: t('tab_focus_editor'),
           }}
-          onOpenSettings={() => setSettingsWorkspaceOpen(true)}
+          onOpenSettings={() => openSettingsWorkspace('termux')}
           execution={{
             pendingInput: pendingInputPrompt !== null,
             termuxStopping,
