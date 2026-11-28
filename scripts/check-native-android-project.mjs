@@ -9,6 +9,7 @@ const requiredFiles = [
   'android/app/build.gradle.kts',
   'android/app/src/main/AndroidManifest.xml',
   'android/app/src/main/res/xml/file_paths.xml',
+  'android/app/src/main/res/drawable/ic_launcher.xml',
   'android/app/src/main/java/org/droidpy/app/MainActivity.kt',
   'android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt',
   'scripts/prepare-android.mjs',
