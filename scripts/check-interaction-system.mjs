@@ -48,5 +48,6 @@ assert.match(app, /if \(deviceClassRef\.current === 'phone'\)/);
 assert.match(settingsWorkspace, /claimPointerGesture\(event\.pointerId, 'overlay'\)/);
 assert.match(codeEditor, /handleSearchOverlayPointerDown/);
 assert.match(codeEditor, /releaseSearchOverlayPointer/);
+assert.match(codeEditor, /searchOverlayPointers\.forEach/);
 
 console.log('DroidPy design, adaptive layout and gesture ownership checks passed.');
