@@ -83,6 +83,18 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+          if (isAndroidNativeBuild) {
+            for (const webOnlyAsset of [
+              'pwa-192x192.png',
+              'pwa-512x512.png',
+              'pwa-maskable-512x512.png',
+              'apple-touch-icon.png',
+              'manifest.webmanifest',
+              'sw.js',
+            ]) {
+              fs.rmSync(path.resolve(distDir, webOnlyAsset), {force: true});
+            }
+          }
           const strayUploads = path.resolve(distDir, 'assets/aistudio');
           if (fs.existsSync(strayUploads)) {
             fs.rmSync(strayUploads, {recursive: true, force: true});
