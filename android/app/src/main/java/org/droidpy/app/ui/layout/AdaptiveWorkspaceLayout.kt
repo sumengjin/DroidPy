@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -24,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.consume
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -37,7 +34,6 @@ enum class DroidPyWorkspacePane { EDITOR, TERMINAL }
 @Composable
 fun DroidPyAdaptiveWorkspace(
     activePane: DroidPyWorkspacePane,
-    onPaneChange: (DroidPyWorkspacePane) -> Unit,
     editorContent: @Composable () -> Unit,
     terminalContent: @Composable () -> Unit,
     modifier: Modifier = Modifier,
@@ -52,7 +48,6 @@ fun DroidPyAdaptiveWorkspace(
         if (useSplit) {
             var splitRatio by rememberSaveable { mutableFloatStateOf(0.58f) }
             var committedRatio by rememberSaveable { mutableFloatStateOf(0.58f) }
-            var dragStartRatio by remember { mutableFloatStateOf(splitRatio) }
             val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
 
             Row(Modifier.fillMaxSize()) {
@@ -66,9 +61,7 @@ fun DroidPyAdaptiveWorkspace(
                         .pointerInput(widthPx, gestures) {
                             detectDragGestures(
                                 onDragStart = {
-                                    if (gestures.tryAcquire(GestureOwner.DIVIDER)) {
-                                        dragStartRatio = splitRatio
-                                    }
+                                    gestures.tryAcquire(GestureOwner.DIVIDER)
                                 },
                                 onDragEnd = {
                                     if (gestures.activeOwner == GestureOwner.DIVIDER) {
@@ -84,7 +77,6 @@ fun DroidPyAdaptiveWorkspace(
                                 },
                                 onDrag = { change, dragAmount ->
                                     if (gestures.activeOwner == GestureOwner.DIVIDER) {
-                                        change.consume()
                                         splitRatio = (splitRatio + dragAmount.x / widthPx)
                                             .coerceIn(0.32f, 0.72f)
                                     }
