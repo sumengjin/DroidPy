@@ -276,17 +276,34 @@
   box-shadow: none;
 }
 
-/* The log dialog is mounted at document.body so it cannot inherit workspace
-   clipping or stacking contexts. Size it from the measured Android viewport. */
+/* Execution logs use a true adaptive dialog frame. The backdrop owns the
+   available viewport; the dialog fills that frame instead of relying on vh
+   percentages that can be smaller than Android WebView's measured viewport. */
+.dp-log-backdrop {
+  box-sizing: border-box;
+  height: var(--droidpy-viewport-height, 100vh);
+  padding: 8px;
+  overflow: hidden;
+}
 .dp-log-dialog {
-  height: min(96vh, calc(var(--droidpy-viewport-height, 100vh) - 16px));
-  max-height: calc(var(--droidpy-viewport-height, 100vh) - 16px);
-  min-height: 280px;
-  flex: 0 0 auto;
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 @media (min-width: 640px) {
+  .dp-log-backdrop {
+    padding: 20px;
+  }
   .dp-log-dialog {
-    height: min(92vh, calc(var(--droidpy-viewport-height, 100vh) - 32px));
+    width: min(100%, 1040px);
+    max-width: 1040px;
   }
 }
 
