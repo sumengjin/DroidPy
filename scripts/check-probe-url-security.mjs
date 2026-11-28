@@ -7,7 +7,10 @@ import { build } from 'esbuild';
 
 const [pythonBridge, androidBuilder] = await Promise.all([
   readFile(new URL('../src/services/termuxBridge.ts', import.meta.url), 'utf8'),
-  readFile(new URL('../src/services/androidApkBuilder.ts', import.meta.url), 'utf8'),
+  Promise.all([
+    readFile(new URL('../android/app/src/main/java/org/droidpy/app/MainActivity.kt', import.meta.url), 'utf8'),
+    readFile(new URL('../android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt', import.meta.url), 'utf8'),
+  ]).then(([mainActivity, termuxBridge]) => `${mainActivity}\n${termuxBridge}`),
 ]);
 
 assert.match(pythonBridge, /def _resolve_public_probe_address\(/);
