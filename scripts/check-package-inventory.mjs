@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const [source, bridgeSource, catalogSource, exportSource, panelSource, terminalSource, appSource, fileExplorerSource, settingsWorkspaceSource, i18nSource, crawlerSessionSource, frostworkSource, frostworkMetadata] = await Promise.all([
-  readFile(new URL('../src/services/androidApkBuilder.ts', import.meta.url), 'utf8'),
+  Promise.all([
+    readFile(new URL('../android/app/src/main/java/org/droidpy/app/MainActivity.kt', import.meta.url), 'utf8'),
+    readFile(new URL('../android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt', import.meta.url), 'utf8'),
+  ]).then(([mainActivity, termuxBridge]) => `${mainActivity}\n${termuxBridge}`),
   readFile(new URL('../src/services/termuxBridge.ts', import.meta.url), 'utf8'),
   readFile(new URL('../src/data/packageCatalog.ts', import.meta.url), 'utf8'),
   readFile(new URL('../src/components/ToolsAndPackages.tsx', import.meta.url), 'utf8'),
