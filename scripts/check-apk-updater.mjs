@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const source = await readFile('src/services/androidApkBuilder.ts', 'utf8');
+const mainActivity = await readFile('android/app/src/main/java/org/droidpy/app/MainActivity.kt', 'utf8');
+const termuxBridge = await readFile('android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt', 'utf8');
+const source = `${mainActivity}\n${termuxBridge}`;
 const start = source.indexOf('fun downloadAndInstallApk(apkUrl: String, fileName: String)');
 const end = source.indexOf('@JavascriptInterface\n        fun readPersistedState', start);
 assert.ok(start >= 0 && end > start, 'native APK updater source must exist');
