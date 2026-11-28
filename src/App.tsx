@@ -846,7 +846,7 @@ export default function App() {
             else if (ov.showLogsModal) setShowLogsModal(false);
             else if (ov.showHelpModal) setShowHelpModal(false);
             else if (ov.scriptExamplesVisible) setScriptExamplesVisible(false);
-            else if (ov.settingsWorkspaceOpen) {
+            else if (ov.settingsWorkspaceOpen || mobileTabRef.current === 'packages') {
               setSettingsWorkspaceOpen(false);
               if (mobileTabRef.current === 'packages') setMobileTab(packageReturnTabRef.current);
             }
