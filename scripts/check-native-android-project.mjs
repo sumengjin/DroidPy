@@ -12,6 +12,10 @@ const requiredFiles = [
   'android/app/src/main/res/drawable/ic_launcher.xml',
   'android/app/src/main/java/org/droidpy/app/MainActivity.kt',
   'android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt',
+  'android/app/src/main/java/org/droidpy/app/ui/theme/DroidPyTheme.kt',
+  'android/app/src/main/java/org/droidpy/app/ui/layout/AdaptiveWorkspaceLayout.kt',
+  'android/app/src/main/java/org/droidpy/app/ui/interaction/GestureCoordinator.kt',
+  'android/app/src/test/java/org/droidpy/app/ui/interaction/GestureCoordinatorTest.kt',
   'scripts/prepare-android.mjs',
 ];
 for (const file of requiredFiles) {
