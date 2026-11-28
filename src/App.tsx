@@ -393,6 +393,10 @@ export default function App() {
 
   const deviceClassRef = useRef(deviceClass);
   deviceClassRef.current = deviceClass;
+  // Back navigation follows the active information architecture, not the hardware class.
+  // Tablet portrait deliberately uses the phone workspace and must share its Back stack.
+  const isPhoneLayoutRef = useRef(isPhoneLayout);
+  isPhoneLayoutRef.current = isPhoneLayout;
   const [mobileTab, setMobileTab] = useState<MobileTab>('editor');
   const mobileTabRef = useRef<MobileTab>(mobileTab);
   mobileTabRef.current = mobileTab;
@@ -826,7 +830,7 @@ export default function App() {
         if (mobileTabRef.current === 'packages') setMobileTab(packageReturnTabRef.current);
         return true;
       }
-      if (deviceClassRef.current === 'phone') {
+      if (isPhoneLayoutRef.current) {
         const previousTab = mobileTabHistoryRef.current.pop();
         if (previousTab && previousTab !== mobileTabRef.current) {
           suppressMobileTabHistoryRef.current = true;
