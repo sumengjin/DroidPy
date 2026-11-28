@@ -338,8 +338,14 @@
   html {
     width: 100%;
     min-width: 0;
+    /* Android WebView can resolve the percentage-height root chain to 0px
+       even while the visual viewport and 100dvh app shell have real height.
+       Anchor the document root to the same dynamic viewport used by the shell
+       so hit testing and percentage-height descendants share one coordinate space. */
     min-height: 100%;
     height: 100%;
+    min-height: 100dvh;
+    height: 100dvh;
     overflow: hidden;
     touch-action: pan-x pan-y;
     -webkit-text-size-adjust: 100%;
@@ -351,6 +357,7 @@
     min-width: 0;
     min-height: 100%;
     height: 100%;
+    min-height: 100dvh;
     overflow: hidden;
   }
 
