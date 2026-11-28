@@ -746,22 +746,20 @@ button.dp-execution-control::after {
   min-height: 0 !important;
 }
 
-/* CodeMirror may mount search in either the top or bottom panel host.
-   Cover the entire editor pane in both cases so the dialog always centers. */
+/* Search/replace is a local editor tool, never a full-screen modal.
+   Keep its stacking context and touch area inside the editor pane. */
 .dp-code-editor-container .cm-editor > .cm-panels-top,
 .dp-code-editor-container .cm-editor > .cm-panels-bottom {
-  /* Keep search/replace above the full workspace instead of clipping it to
-     the editor pane or tablet split-pane bounds. */
-  position: fixed !important;
+  position: absolute !important;
   inset: 0 !important;
   display: grid !important;
   place-items: center !important;
   box-sizing: border-box !important;
-  padding: max(16px, env(safe-area-inset-top, 0px)) 16px max(16px, env(safe-area-inset-bottom, 0px)) !important;
+  padding: 12px !important;
   background: transparent !important;
   border: 0 !important;
   pointer-events: none !important;
-  z-index: 100000 !important;
+  z-index: 40 !important;
 }
 
 :is(.cm-panels-top, .cm-panels-bottom) .cm-search {
@@ -782,9 +780,7 @@ button.dp-execution-control::after {
   background: color-mix(in srgb, var(--ide-surface) 94%, transparent) !important;
   border: 1px solid color-mix(in srgb, var(--ide-border) 82%, transparent) !important;
   border-radius: 20px !important;
-  box-shadow:
-    0 0 0 100vmax rgba(8, 13, 24, 0.54),
-    0 24px 72px rgba(0, 0, 0, 0.28) !important;
+  box-shadow: 0 12px 36px rgba(8, 13, 24, 0.22) !important;
   -webkit-backdrop-filter: blur(24px) saturate(1.22);
   backdrop-filter: blur(24px) saturate(1.22);
   transform: none;
