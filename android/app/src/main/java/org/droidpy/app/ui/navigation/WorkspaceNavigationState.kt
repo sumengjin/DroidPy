@@ -32,6 +32,13 @@ class WorkspaceNavigationState(initial: WorkspaceNavigationSnapshot = WorkspaceN
     val snapshot: WorkspaceNavigationSnapshot
         get() = current
 
+    /** Restore a previously saved snapshot without creating navigation history. */
+    @Synchronized
+    fun restore(snapshot: WorkspaceNavigationSnapshot): WorkspaceNavigationSnapshot {
+        current = snapshot.normalized()
+        return current
+    }
+
     @Synchronized
     fun navigatePhone(destination: WorkspaceDestination): WorkspaceNavigationSnapshot {
         val old = current
