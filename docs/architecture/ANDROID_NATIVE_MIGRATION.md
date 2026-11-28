@@ -209,3 +209,12 @@ Phase 1 的第一個工程交付不是重寫畫面，而是把目前藏在 `src/
 - Android 主 WebView 現在記錄 JavaScript console 訊息、主文件載入起訖、主框架資源錯誤與 HTTP 錯誤。
 - 頁面載入完成後記錄 root 子節點、文字長度、首層節點尺寸與可見性，方便區分 React 未掛載、載入失敗及版面尺寸問題。
 - 本次是啟動故障的可觀測性與錯誤恢復保護；尚未取得使用者裝置的實際日誌，不能先宣稱已定位最終根因。
+
+
+## 啟動日誌可取得性（2026-11-28）
+
+- Android 原生啟動日誌除了保留在 App 私有目錄 `filesDir/droidpy_native.log`，也同步寫入使用者可從檔案管理器查看的共用儲存空間：`Download/DroidPy/droidpy-startup.log`。
+- Android 10 及以上透過 MediaStore 建立/追加日誌，不要求額外儲存權限；舊版 Android 使用 App 專屬 Documents 目錄作為相容回退。
+- 每次新的 Activity 啟動會清空本次啟動日誌，避免混入舊工作階段；未改動 Termux prefix、使用者工作區、腳本或 Crawler WebView 資料。
+- 未捕捉的原生致命例外也會同步寫入共用日誌，便於畫面空白或啟動失敗時直接從手機檔案管理器取回。
+- 此項改動仍須通過 Android ARM64 CI 與實機檢查；若 MediaStore 寫入被系統拒絕，App 私有日誌仍會保留，且不應影響主介面啟動。
