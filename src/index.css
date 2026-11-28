@@ -736,57 +736,16 @@ button.dp-execution-control::after {
 .cm-editor .cm-panels,
 .cm-editor .cm-panels-top,
 .cm-editor .cm-panels-bottom,
-:is(.cm-panels-top, .cm-panels-bottom) .cm-search {
-  color: var(--ide-text) !important;
-}
-
-.cm-editor .cm-panels {
-  background: color-mix(in srgb, var(--ide-surface) 86%, transparent) !important;
-  border-color: color-mix(in srgb, var(--ide-border) 78%, transparent) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(1.18);
-  backdrop-filter: blur(18px) saturate(1.18);
-}
-
-/* Keep CodeMirror's search panel in its native DOM parent and use the
-   complete editor pane as the positioning reference. */
-.dp-code-editor-container {
-  position: relative !important;
-  min-width: 0;
-  min-height: 0;
-}
-
-.dp-code-editor-container .cm-editor {
-  position: relative !important;
-  width: 100% !important;
-  height: 100% !important;
-  min-width: 0 !important;
-  min-height: 0 !important;
-}
-
-/* Search/replace is a local editor tool, never a full-screen modal.
-   Keep its stacking context and touch area inside the editor pane. */
-.dp-code-editor-container .cm-editor > .cm-panels-top,
-.dp-code-editor-container .cm-editor > .cm-panels-bottom {
-  position: absolute !important;
-  inset: 0 !important;
-  display: grid !important;
-  place-items: center !important;
-  box-sizing: border-box !important;
-  padding: 12px !important;
-  background: transparent !important;
-  border: 0 !important;
-  pointer-events: none !important;
-  z-index: 40 !important;
-}
-
+/* Keep search and replace controls in deliberate, predictable groups:
+   search field → navigation actions → matching options → replace field → replace actions. */
 :is(.cm-panels-top, .cm-panels-bottom) .cm-search {
   position: relative !important;
   inset: auto !important;
   z-index: 1 !important;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   width: min(420px, 100%);
   max-width: 100%;
   max-height: calc(var(--droidpy-viewport-height, 100vh) - 32px);
@@ -805,6 +764,53 @@ button.dp-execution-control::after {
   animation: dp-search-dialog-in 160ms ease-out both;
 }
 
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > input[name="search"],
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > input[name="replace"] {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+}
+
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > input[name="search"] {
+  grid-row: 1;
+}
+
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > button[name="next"],
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > button[name="prev"],
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > button[name="select"] {
+  grid-row: 2;
+  width: 100%;
+}
+
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > label {
+  grid-row: 3;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 30px;
+  margin: 0;
+  line-height: 1.2;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > input[name="replace"] {
+  grid-row: 4;
+}
+
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > button[name="replace"],
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > button[name="replaceAll"] {
+  grid-row: 5;
+  width: 100%;
+}
+
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > br,
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > button[name="close"] {
+  display: none !important;
+}
+
 @keyframes dp-search-dialog-in {
   from { opacity: 0; transform: scale(0.98); }
   to { opacity: 1; transform: scale(1); }
@@ -813,30 +819,19 @@ button.dp-execution-control::after {
 :is(.cm-panels-top, .cm-panels-bottom) .cm-search input:not([type="checkbox"]),
 :is(.cm-panels-top, .cm-panels-bottom) .cm-search .cm-textfield {
   min-width: 0;
-  min-height: 36px;
-  padding: 6px 9px !important;
+  min-height: 38px;
+  padding: 7px 10px !important;
   color: var(--ide-text) !important;
   background: color-mix(in srgb, var(--ide-surface) 92%, transparent) !important;
   border: 1px solid var(--ide-border) !important;
-  border-radius: 10px !important;
+  border-radius: 11px !important;
   outline-color: var(--ide-accent) !important;
+  font: inherit;
 }
 
 :is(.cm-panels-top, .cm-panels-bottom) .cm-search input::placeholder {
   color: var(--ide-text-muted);
   opacity: 0.9;
-}
-
-/* Keep each option's checkbox and Traditional Chinese label on one baseline. */
-:is(.cm-panels-top, .cm-panels-bottom) .cm-search label {
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: flex-start;
-  gap: 7px;
-  min-height: 28px;
-  margin: 0;
-  line-height: 1.25;
-  white-space: nowrap;
 }
 
 :is(.cm-panels-top, .cm-panels-bottom) .cm-search input[type="checkbox"] {
@@ -850,16 +845,19 @@ button.dp-execution-control::after {
   accent-color: var(--ide-accent);
 }
 
-:is(.cm-panels-top, .cm-panels-bottom) .cm-search button,
-:is(.cm-panels-top, .cm-panels-bottom) .cm-search .cm-button {
-  min-height: 36px;
-  padding: 6px 10px !important;
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > button,
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > .cm-button {
+  min-width: 0;
+  min-height: 38px;
+  padding: 7px 8px !important;
   color: var(--ide-text) !important;
   background: color-mix(in srgb, var(--ide-surface-alt) 88%, transparent) !important;
   border: 1px solid color-mix(in srgb, var(--ide-border) 86%, transparent) !important;
-  border-radius: 10px !important;
+  border-radius: 11px !important;
   font: inherit;
+  font-size: 13px;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 :is(.cm-panels-top, .cm-panels-bottom) .cm-search button:focus-visible,
@@ -870,16 +868,21 @@ button.dp-execution-control::after {
 
 @media (max-width: 640px) {
   :is(.cm-panels-top, .cm-panels-bottom) .cm-search {
-    gap: 6px;
+    gap: 7px;
     width: min(380px, calc(100vw - 48px));
     max-width: calc(100vw - 48px);
-    max-height: 70vh;
+    max-height: min(72vh, calc(var(--droidpy-viewport-height, 100vh) - 32px));
     padding: 10px;
-    border-radius: 16px !important;
+    border-radius: 17px !important;
   }
 
-  :is(.cm-panels-top, .cm-panels-bottom) .cm-search input {
-    flex: 1 1 42%;
+  :is(.cm-panels-top, .cm-panels-bottom) .cm-search > label {
+    font-size: 11px;
+    gap: 4px;
   }
 
+  :is(.cm-panels-top, .cm-panels-bottom) .cm-search > button {
+    padding-inline: 5px !important;
+    font-size: 12px;
+  }
 }
