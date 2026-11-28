@@ -36,6 +36,7 @@ assert.match(symbols, /onClick=\{onUndo\}/);
 assert.match(symbols, /onClick=\{onRedo\}/);
 assert.doesNotMatch(fileExplorer, /onMouseDown=/);
 assert.match(styles, /--dp-touch-target: 48px/);
+assert.match(styles, /\.android-symbol-bar \{[\s\S]*?touch-action: pan-y/);
 assert.match(policy, /minimumTouchTarget: 48/);
 assert.match(styles, /--dp-motion-fast/);
 assert.match(styles, /\.android-symbol-bar button \{\s*min-width: var\(--dp-touch-target\);\s*min-height: var\(--dp-touch-target\);/);
