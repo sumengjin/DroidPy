@@ -25,6 +25,7 @@ import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.ConsoleMessage
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -1078,11 +1079,51 @@ class MainActivity : AppCompatActivity() {
 
         appendActivityLog("Startup", "Installing native JavaScript bridge and WebView clients")
         webView.addJavascriptInterface(NativeDownloadBridge(), "DroidPyNative")
-        webView.webChromeClient = WebChromeClient()
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                appendActivityLog(
+                    "JavaScript",
+                    "${message.messageLevel()}: ${message.message()} (${message.sourceId()}:${message.lineNumber()})"
+                )
+                return true
+            }
+        }
         var firstStoragePermissionPromptHandled = false
         webView.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                appendActivityLog("WebView", "Main document load started: ${url ?: "(unknown)"}")
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                appendActivityLog("WebView", "Main document load finished: ${url ?: "(unknown)"}")
+                webView.evaluateJavascript(
+                    """
+                    (function() {
+                      const root = document.getElementById('root');
+                      const first = root && root.firstElementChild;
+                      const rect = first ? first.getBoundingClientRect() : null;
+                      const style = first ? getComputedStyle(first) : null;
+                      return JSON.stringify({
+                        readyState: document.readyState,
+                        rootFound: !!root,
+                        rootChildren: root ? root.childElementCount : -1,
+                        rootTextLength: root ? (root.innerText || '').trim().length : -1,
+                        firstTag: first ? first.tagName : null,
+                        firstDisplay: style ? style.display : null,
+                        firstVisibility: style ? style.visibility : null,
+                        firstOpacity: style ? style.opacity : null,
+                        firstWidth: rect ? Math.round(rect.width) : 0,
+                        firstHeight: rect ? Math.round(rect.height) : 0,
+                        viewportWidth: window.innerWidth,
+                        viewportHeight: window.innerHeight
+                      });
+                    })();
+                    """.trimIndent()
+                ) { result ->
+                    appendActivityLog("WebView", "DOM health after load: $result")
+                }
                 ViewCompat.requestApplyInsets(rootContainer)
                 if (!firstStoragePermissionPromptHandled) {
                     firstStoragePermissionPromptHandled = true
@@ -1094,6 +1135,34 @@ class MainActivity : AppCompatActivity() {
                             requestExternalStoragePermissionIfNeeded()
                         }
                     }
+                }
+            }
+
+            override fun onReceivedError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                error: android.webkit.WebResourceError?
+            ) {
+                super.onReceivedError(view, request, error)
+                if (request?.isForMainFrame == true) {
+                    appendActivityLog(
+                        "WebView",
+                        "Main-frame load error code=${error?.errorCode} description=${error?.description}"
+                    )
+                }
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                errorResponse: android.webkit.WebResourceResponse?
+            ) {
+                super.onReceivedHttpError(view, request, errorResponse)
+                if (request?.isForMainFrame == true) {
+                    appendActivityLog(
+                        "WebView",
+                        "Main-frame HTTP error status=${errorResponse?.statusCode} reason=${errorResponse?.reasonPhrase}"
+                    )
                 }
             }
 
