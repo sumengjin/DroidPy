@@ -521,9 +521,9 @@ assert.doesNotMatch(bridgeSource, /def _scikit_learn_source_install_command/);
 assert.match(appSource, /window\.DroidPyNative\?\.handleWorkspaceBack\?\.\(\)/, 'Android Back must consult the native workspace navigation state');
 assert.match(appSource, /nativeBack\.disposition === 'POP_PHONE_HISTORY'/, 'native Back must pop the previously visited phone workspace');
 assert.match(appSource, /nativeBack\.disposition === 'RETURN_TO_EDITOR'/, 'native Back must return to the editor when the phone history is empty');
-assert.match(appSource, /setMobileTab\\(nextTab\\)/, 'React must apply the destination returned by native navigation');
+assert.match(appSource, /setMobileTab\(nextTab\)/, 'React must apply the destination returned by native navigation');
 assert.match(appSource, /suppressMobileTabHistoryRef/, 'applying a native Back transition must not re-add the destination to history');
-assert.match(source, /fun handleWorkspaceBack\\(\\)[\\s\\S]*?workspaceNavigationState\\.handleBack\\(\\)/, 'native Activity bridge must delegate Back decisions to Kotlin navigation state');
+assert.match(source, /fun handleWorkspaceBack\(\)[\s\S]*?workspaceNavigationState\.handleBack\(\)/, 'native Activity bridge must delegate Back decisions to Kotlin navigation state');
 
 // Regression checks for the reported phone/tablet UI defects.
 const uiSettingsWorkspaceSource = await readFile(new URL('../src/components/SettingsWorkspace.tsx', import.meta.url), 'utf8');
