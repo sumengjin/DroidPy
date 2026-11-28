@@ -989,7 +989,6 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        restoreWorkspaceNavigationState(savedInstanceState)
         installCrashDiagnostics()
         // A new Activity process session starts with an empty native diagnostic file.
         // This does not touch user workspace, Termux prefix, or package backups.
@@ -998,6 +997,7 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {
         }
         appendActivityLog("Startup", "MainActivity.onCreate entered")
+        restoreWorkspaceNavigationState(savedInstanceState)
 
         appendActivityLog("Startup", "Enabling edge-to-edge system bars")
         WindowCompat.setDecorFitsSystemWindows(window, false)
