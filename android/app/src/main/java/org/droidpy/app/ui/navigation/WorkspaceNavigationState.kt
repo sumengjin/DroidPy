@@ -1,5 +1,9 @@
 package org.droidpy.app.ui.navigation
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
 /**
  * Platform-neutral navigation state used while the legacy React workspace is
  * being migrated. It deliberately contains navigation only; editor, terminal,
@@ -23,25 +27,28 @@ data class WorkspaceNavigationSnapshot(
 /**
  * Single reducer/owner for navigation transitions. Callers publish immutable
  * snapshots to UI; all mutation is synchronized so bridge and lifecycle events
- * cannot corrupt the Back history.
+ * cannot corrupt the Back history. StateFlow makes each committed snapshot
+ * observable by Compose without introducing a second UI-owned navigation copy.
  */
 class WorkspaceNavigationState(initial: WorkspaceNavigationSnapshot = WorkspaceNavigationSnapshot()) {
-    @Volatile
-    private var current = initial.normalized()
+    private val mutableSnapshot = MutableStateFlow(initial.normalized())
+
+    /** Observable immutable snapshots for Compose and other native UI consumers. */
+    val snapshots: StateFlow<WorkspaceNavigationSnapshot> = mutableSnapshot.asStateFlow()
 
     val snapshot: WorkspaceNavigationSnapshot
-        get() = current
+        get() = mutableSnapshot.value
 
     /** Restore a previously saved snapshot without creating navigation history. */
     @Synchronized
     fun restore(snapshot: WorkspaceNavigationSnapshot): WorkspaceNavigationSnapshot {
-        current = snapshot.normalized()
-        return current
+        mutableSnapshot.value = snapshot.normalized()
+        return mutableSnapshot.value
     }
 
     @Synchronized
     fun navigatePhone(destination: WorkspaceDestination): WorkspaceNavigationSnapshot {
-        val old = current
+        val old = snapshot
         if (old.phoneDestination == destination) return old
         val history = (old.phoneHistory + old.phoneDestination).takeLast(MAX_HISTORY)
         return old.copy(phoneDestination = destination, phoneHistory = history).publish()
@@ -50,15 +57,15 @@ class WorkspaceNavigationState(initial: WorkspaceNavigationSnapshot = WorkspaceN
     /** Apply a profile/rotation restoration without adding a Back-history entry. */
     @Synchronized
     fun synchronizePhone(destination: WorkspaceDestination): WorkspaceNavigationSnapshot =
-        current.copy(phoneDestination = destination).publish()
+        snapshot.copy(phoneDestination = destination).publish()
 
     @Synchronized
     fun navigateTablet(destination: WorkspaceDestination): WorkspaceNavigationSnapshot =
-        current.copy(tabletDestination = destination).publish()
+        snapshot.copy(tabletDestination = destination).publish()
 
     @Synchronized
     fun setProfile(profile: WorkspaceProfile): WorkspaceNavigationSnapshot {
-        val old = current
+        val old = snapshot
         // Reapplying the current profile must be idempotent. The JS bridge
         // synchronizes on UI changes, and a same-profile call must not rewrite
         // the active phone destination from a stale tablet destination.
@@ -80,26 +87,26 @@ class WorkspaceNavigationState(initial: WorkspaceNavigationSnapshot = WorkspaceN
 
     @Synchronized
     fun setSplitEnabled(enabled: Boolean): WorkspaceNavigationSnapshot =
-        current.copy(splitEnabled = enabled).publish()
+        snapshot.copy(splitEnabled = enabled).publish()
 
     @Synchronized
     fun setSplitRatio(ratio: Float): WorkspaceNavigationSnapshot =
-        current.copy(splitRatio = ratio).publish()
+        snapshot.copy(splitRatio = ratio).publish()
 
     @Synchronized
     fun showOverlay(overlay: WorkspaceOverlay): WorkspaceNavigationSnapshot =
-        current.copy(overlay = overlay).publish()
+        snapshot.copy(overlay = overlay).publish()
 
     @Synchronized
     fun handleBack(): BackDisposition {
-        val old = current
+        val old = snapshot
         if (old.overlay != WorkspaceOverlay.NONE) {
-            current = old.copy(overlay = WorkspaceOverlay.NONE)
+            mutableSnapshot.value = old.copy(overlay = WorkspaceOverlay.NONE)
             return BackDisposition.CLOSE_OVERLAY
         }
         if (old.profile != WorkspaceProfile.TABLET_LANDSCAPE && old.phoneHistory.isNotEmpty()) {
             val previous = old.phoneHistory.last()
-            current = old.copy(
+            mutableSnapshot.value = old.copy(
                 phoneDestination = previous,
                 phoneHistory = old.phoneHistory.dropLast(1)
             )
@@ -108,7 +115,7 @@ class WorkspaceNavigationState(initial: WorkspaceNavigationSnapshot = WorkspaceN
         if (old.profile != WorkspaceProfile.TABLET_LANDSCAPE &&
             old.phoneDestination != WorkspaceDestination.EDITOR
         ) {
-            current = old.copy(
+            mutableSnapshot.value = old.copy(
                 phoneDestination = WorkspaceDestination.EDITOR,
                 phoneHistory = emptyList()
             )
@@ -118,8 +125,8 @@ class WorkspaceNavigationState(initial: WorkspaceNavigationSnapshot = WorkspaceN
     }
 
     private fun WorkspaceNavigationSnapshot.publish(): WorkspaceNavigationSnapshot {
-        current = normalized()
-        return current
+        mutableSnapshot.value = normalized()
+        return mutableSnapshot.value
     }
 
     private fun WorkspaceNavigationSnapshot.normalized(): WorkspaceNavigationSnapshot =
