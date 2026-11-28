@@ -137,3 +137,12 @@
 - 預設值與 `src/App.tsx` 的 `DEFAULT_SETTINGS` 對齊：14sp、Tab 4、換行開啟、符號列開啟、dark、zh-TW、3D 背景開啟、auto、透明度 35。
 - 本階段仍是可組合的原生偏好 UI 與明確資料模型；尚未接入現有 snapshot/localStorage 寫入與 React 狀態同步，禁止宣稱設定已可持久化或已正式取代舊設定中心。
 - 下一階段：以既有 snapshot 為唯一過渡資料來源建立 Kotlin/JS 設定同步契約，完成讀取、寫回、狀態更新和重啟恢復測試後，再將原生設定頁接入主 Activity。
+
+
+### N1 原生設定入口接線進度（2026-11-28）
+- `MainActivity` 的 Compose 根容器現在可在 WebView 上方顯示原生 `NativeSettingsScreen`。
+- Android 版的設定入口已改為呼叫 `DroidPyNative.openNativeSettings(settingsJson)`；瀏覽器版仍使用原本網頁設定中心。
+- 原生設定控制項透過 `window.__droidpyApplyNativeSettings` 將已核實的偏好欄位回傳給既有 React 設定狀態；沿用原有 IDE snapshot 儲存與重啟恢復流程，沒有建立第二份互相競爭的設定資料庫。
+- 手機頂部設定入口及另一個工作區設定入口均已改接原生設定頁。
+- 原生頁面已支援分類根頁 Back 關閉、分類內 Back 返回分類清單；設定分類內容可垂直捲動。
+- 尚未完成：Android Material 主題與四語系本地化、套件／Termux／檔案管理原生頁、設定變更的端到端自動化測試及真機驗證。舊 React 設定中心仍保留給瀏覽器版與過渡回退，不可提前刪除。
