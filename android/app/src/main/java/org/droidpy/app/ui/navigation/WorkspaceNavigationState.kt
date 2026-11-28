@@ -40,6 +40,11 @@ class WorkspaceNavigationState(initial: WorkspaceNavigationSnapshot = WorkspaceN
         return old.copy(phoneDestination = destination, phoneHistory = history).publish()
     }
 
+    /** Apply a profile/rotation restoration without adding a Back-history entry. */
+    @Synchronized
+    fun synchronizePhone(destination: WorkspaceDestination): WorkspaceNavigationSnapshot =
+        current.copy(phoneDestination = destination).publish()
+
     @Synchronized
     fun navigateTablet(destination: WorkspaceDestination): WorkspaceNavigationSnapshot =
         current.copy(tabletDestination = destination).publish()
