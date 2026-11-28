@@ -1,0 +1,160 @@
+package org.droidpy.app.ui.settings
+
+/**
+ * Strings for the native settings surface. Kept separate from web resources so
+ * the Android settings UI can change language immediately without a WebView reload.
+ */
+internal class NativeSettingsStrings(locale: String) {
+    private val language = when (locale) {
+        "zh-CN" -> "zh-CN"
+        "en" -> "en"
+        "ja" -> "ja"
+        else -> "zh-TW"
+    }
+
+    fun get(key: String): String {
+        val table = when (language) {
+            "zh-CN" -> zhCN
+            "en" -> en
+            "ja" -> ja
+            else -> zhTW
+        }
+        return table[key] ?: zhTW[key] ?: key
+    }
+
+    private val zhTW = mapOf(
+        "settings" to "設定", "settings_summary" to "依 Android 使用習慣整理設定",
+        "back" to "‹ 返回", "done" to "完成", "choose_category" to "選擇左側分類以查看設定",
+        "appearance" to "外觀與背景", "appearance_summary" to "主題、動態背景與透明度",
+        "editor" to "編輯器", "editor_summary" to "字體、縮排、換行與編輯輔助",
+        "workspace" to "工作區與操作", "workspace_summary" to "工作區布局、手勢與操作方式",
+        "python" to "Python 與執行環境", "python_summary" to "執行引擎與 Python 環境",
+        "packages" to "套件管理", "packages_summary" to "Termux APT 與 Python PyPI 套件",
+        "storage" to "檔案與儲存", "storage_summary" to "工作檔案、備份與外部儲存",
+        "language" to "語言與一般", "language_summary" to "介面語言及一般偏好",
+        "about" to "關於 DroidPy", "about_summary" to "版本、更新與應用資訊",
+        "theme_section" to "介面主題", "theme_summary" to "選擇 DroidPy 的整體配色",
+        "font_size" to "字體大小", "indent_size" to "縮排寬度", "indent_summary" to "Python 程式碼的 Tab 空格數",
+        "spaces" to "個空格", "word_wrap" to "自動換行", "word_wrap_summary" to "長行內容在編輯區內自動折行",
+        "symbol_bar" to "符號快捷列", "symbol_bar_summary" to "在編輯區顯示常用程式符號",
+        "dynamic_bg" to "3D 動態背景", "dynamic_bg_summary" to "依時間與季節呈現動態背景",
+        "transparency" to "工作區透明度", "background_effects" to "背景效果", "background_effects_summary" to "自動模式會依時間與季節調整",
+        "auto" to "自動", "petals" to "花瓣", "snow" to "雪", "rain" to "雨", "starlight" to "星光",
+        "python_env" to "Python 執行環境", "python_env_summary" to "執行引擎仍由現有執行環境管理流程負責。",
+        "pyodide" to "沙盒 Python 執行環境", "termux" to "Android 原生 Python 與系統套件環境",
+        "package_management" to "套件管理", "package_summary" to "保留獨立的套件管理流程",
+        "apt_summary" to "使用 Termux 官方及預編譯套件來源",
+        "pypi_summary" to "依 Android ARM64、Python ABI 與 wheel 相容性安裝",
+        "storage_summary_detail" to "檔案瀏覽、備份及外部儲存權限由原生檔案管理頁處理。",
+        "interface_language" to "介面語言", "language_summary_detail" to "切換操作介面與提示文字",
+        "traditional" to "繁體中文", "simplified" to "简体中文", "english" to "English", "japanese" to "日本語",
+        "about_detail" to "版本資訊與更新管理將整合到此分類。",
+        "theme_rose" to "櫻花蜜桃", "theme_peony" to "胭脂牡丹", "theme_champagne" to "香檳珍珠",
+        "theme_lavender" to "薰衣草霧紫", "theme_matcha" to "抹茶生乳捲", "theme_milktea" to "焦糖厚奶茶",
+        "theme_sky" to "海鹽蘇打糖", "theme_berry" to "絲絨莓果夜", "theme_rosegold" to "黑曜玫瑰金",
+        "theme_moonrose" to "月影薔薇", "theme_aurorapink" to "極光粉霧", "theme_starry" to "星夜紫羅蘭",
+        "theme_dark" to "極夜深灰", "theme_light" to "晨光純白"
+    )
+
+    private val zhCN = mapOf(
+        "settings" to "设置", "settings_summary" to "按照 Android 使用习惯整理设置",
+        "back" to "‹ 返回", "done" to "完成", "choose_category" to "选择左侧分类以查看设置",
+        "appearance" to "外观与背景", "appearance_summary" to "主题、动态背景与透明度",
+        "editor" to "编辑器", "editor_summary" to "字体、缩进、换行与编辑辅助",
+        "workspace" to "工作区与操作", "workspace_summary" to "工作区布局、手势与操作方式",
+        "python" to "Python 与运行环境", "python_summary" to "运行引擎与 Python 环境",
+        "packages" to "软件包管理", "packages_summary" to "Termux APT 与 Python PyPI 软件包",
+        "storage" to "文件与存储", "storage_summary" to "工作文件、备份与外部存储",
+        "language" to "语言与通用", "language_summary" to "界面语言及通用偏好",
+        "about" to "关于 DroidPy", "about_summary" to "版本、更新与应用信息",
+        "theme_section" to "界面主题", "theme_summary" to "选择 DroidPy 的整体配色",
+        "font_size" to "字体大小", "indent_size" to "缩进宽度", "indent_summary" to "Python 代码的 Tab 空格数",
+        "spaces" to "个空格", "word_wrap" to "自动换行", "word_wrap_summary" to "长行内容在编辑区内自动折行",
+        "symbol_bar" to "符号快捷栏", "symbol_bar_summary" to "在编辑区显示常用编程符号",
+        "dynamic_bg" to "3D 动态背景", "dynamic_bg_summary" to "根据时间与季节呈现动态背景",
+        "transparency" to "工作区透明度", "background_effects" to "背景效果", "background_effects_summary" to "自动模式会根据时间与季节调整",
+        "auto" to "自动", "petals" to "花瓣", "snow" to "雪", "rain" to "雨", "starlight" to "星光",
+        "python_env" to "Python 运行环境", "python_env_summary" to "运行引擎仍由现有运行环境管理流程负责。",
+        "pyodide" to "沙盒 Python 运行环境", "termux" to "Android 原生 Python 与系统软件包环境",
+        "package_management" to "软件包管理", "package_summary" to "保留独立的软件包管理流程",
+        "apt_summary" to "使用 Termux 官方及预编译软件包来源",
+        "pypi_summary" to "根据 Android ARM64、Python ABI 与 wheel 兼容性安装",
+        "storage_summary_detail" to "文件浏览、备份及外部存储权限由原生文件管理页面处理。",
+        "interface_language" to "界面语言", "language_summary_detail" to "切换操作界面与提示文字",
+        "traditional" to "繁體中文", "simplified" to "简体中文", "english" to "English", "japanese" to "日本語",
+        "about_detail" to "版本信息与更新管理将整合到此分类。",
+        "theme_rose" to "樱花蜜桃", "theme_peony" to "胭脂牡丹", "theme_champagne" to "香槟珍珠",
+        "theme_lavender" to "薰衣草雾紫", "theme_matcha" to "抹茶生乳卷", "theme_milktea" to "焦糖厚奶茶",
+        "theme_sky" to "海盐苏打糖", "theme_berry" to "丝绒莓果夜", "theme_rosegold" to "黑曜玫瑰金",
+        "theme_moonrose" to "月影蔷薇", "theme_aurorapink" to "极光粉雾", "theme_starry" to "星夜紫罗兰",
+        "theme_dark" to "极夜深灰", "theme_light" to "晨光纯白"
+    )
+
+    private val en = mapOf(
+        "settings" to "Settings", "settings_summary" to "Organized for familiar Android use",
+        "back" to "‹ Back", "done" to "Done", "choose_category" to "Choose a category on the left to view its settings",
+        "appearance" to "Appearance & background", "appearance_summary" to "Theme, animated background and transparency",
+        "editor" to "Editor", "editor_summary" to "Font, indentation, wrapping and editing aids",
+        "workspace" to "Workspace & controls", "workspace_summary" to "Workspace layout, gestures and controls",
+        "python" to "Python & runtime", "python_summary" to "Execution engine and Python environment",
+        "packages" to "Package management", "packages_summary" to "Termux APT and Python PyPI packages",
+        "storage" to "Files & storage", "storage_summary" to "Workspace files, backups and external storage",
+        "language" to "Language & general", "language_summary" to "Interface language and general preferences",
+        "about" to "About DroidPy", "about_summary" to "Version, updates and app information",
+        "theme_section" to "App theme", "theme_summary" to "Choose the overall DroidPy color scheme",
+        "font_size" to "Font size", "indent_size" to "Indentation", "indent_summary" to "Tab spaces in Python code",
+        "spaces" to " spaces", "word_wrap" to "Word wrap", "word_wrap_summary" to "Wrap long lines within the editor",
+        "symbol_bar" to "Symbol bar", "symbol_bar_summary" to "Show commonly used coding symbols in the editor",
+        "dynamic_bg" to "3D animated background", "dynamic_bg_summary" to "Background changes with time and seasons",
+        "transparency" to "Workspace transparency", "background_effects" to "Background effects", "background_effects_summary" to "Automatic mode adapts to time and seasons",
+        "auto" to "Automatic", "petals" to "Petals", "snow" to "Snow", "rain" to "Rain", "starlight" to "Starlight",
+        "python_env" to "Python runtime", "python_env_summary" to "The existing runtime manager remains responsible for execution engines.",
+        "pyodide" to "Sandbox Python runtime", "termux" to "Native Android Python and system packages",
+        "package_management" to "Package management", "package_summary" to "Keep the dedicated package management workflow",
+        "apt_summary" to "Uses official Termux and prebuilt package repositories",
+        "pypi_summary" to "Installs packages compatible with Android ARM64, Python ABI and wheels",
+        "storage_summary_detail" to "File browsing, backups and external storage permissions are handled by the native file manager.",
+        "interface_language" to "Interface language", "language_summary_detail" to "Change interface labels and messages",
+        "traditional" to "Traditional Chinese", "simplified" to "Simplified Chinese", "english" to "English", "japanese" to "Japanese",
+        "about_detail" to "Version information and update management will be integrated here.",
+        "theme_rose" to "Sakura Peach", "theme_peony" to "Peony Blush", "theme_champagne" to "Champagne Pearl",
+        "theme_lavender" to "Lavender Mist", "theme_matcha" to "Matcha Roll", "theme_milktea" to "Caramel Milk Tea",
+        "theme_sky" to "Sea Salt Soda", "theme_berry" to "Velvet Berry Night", "theme_rosegold" to "Obsidian Rose Gold",
+        "theme_moonrose" to "Moonlit Rose", "theme_aurorapink" to "Aurora Pink", "theme_starry" to "Violet Starry Night",
+        "theme_dark" to "Midnight Gray", "theme_light" to "Morning White"
+    )
+
+    private val ja = mapOf(
+        "settings" to "設定", "settings_summary" to "Android の操作習慣に合わせた設定",
+        "back" to "‹ 戻る", "done" to "完了", "choose_category" to "左側のカテゴリを選択して設定を表示",
+        "appearance" to "外観と背景", "appearance_summary" to "テーマ、動的背景、透明度",
+        "editor" to "エディター", "editor_summary" to "フォント、インデント、折り返し、編集補助",
+        "workspace" to "ワークスペースと操作", "workspace_summary" to "レイアウト、ジェスチャー、操作方法",
+        "python" to "Python と実行環境", "python_summary" to "実行エンジンと Python 環境",
+        "packages" to "パッケージ管理", "packages_summary" to "Termux APT と Python PyPI パッケージ",
+        "storage" to "ファイルとストレージ", "storage_summary" to "作業ファイル、バックアップ、外部ストレージ",
+        "language" to "言語と一般", "language_summary" to "表示言語と一般設定",
+        "about" to "DroidPy について", "about_summary" to "バージョン、更新、アプリ情報",
+        "theme_section" to "アプリテーマ", "theme_summary" to "DroidPy 全体の配色を選択",
+        "font_size" to "フォントサイズ", "indent_size" to "インデント幅", "indent_summary" to "Python コードの Tab スペース数",
+        "spaces" to " スペース", "word_wrap" to "自動折り返し", "word_wrap_summary" to "長い行をエディター内で折り返す",
+        "symbol_bar" to "記号ショートカット", "symbol_bar_summary" to "よく使うコード記号をエディターに表示",
+        "dynamic_bg" to "3D 動的背景", "dynamic_bg_summary" to "時間と季節に合わせて背景を変更",
+        "transparency" to "ワークスペースの透明度", "background_effects" to "背景効果", "background_effects_summary" to "自動モードは時間と季節に合わせて調整",
+        "auto" to "自動", "petals" to "花びら", "snow" to "雪", "rain" to "雨", "starlight" to "星明かり",
+        "python_env" to "Python 実行環境", "python_env_summary" to "実行エンジンは既存の環境管理機能で管理します。",
+        "pyodide" to "サンドボックス Python 環境", "termux" to "Android ネイティブ Python とシステムパッケージ",
+        "package_management" to "パッケージ管理", "package_summary" to "専用のパッケージ管理機能を維持",
+        "apt_summary" to "Termux 公式および事前ビルド済みパッケージソースを使用",
+        "pypi_summary" to "Android ARM64、Python ABI、wheel の互換性に基づいてインストール",
+        "storage_summary_detail" to "ファイル閲覧、バックアップ、外部ストレージ権限はネイティブのファイル管理画面で処理します。",
+        "interface_language" to "表示言語", "language_summary_detail" to "画面表示とメッセージの言語を変更",
+        "traditional" to "繁體中文", "simplified" to "简体中文", "english" to "英語", "japanese" to "日本語",
+        "about_detail" to "バージョン情報と更新管理をここに統合する予定です。",
+        "theme_rose" to "桜ピーチ", "theme_peony" to "牡丹ブロッサム", "theme_champagne" to "シャンパンパール",
+        "theme_lavender" to "ラベンダーミスト", "theme_matcha" to "抹茶ロール", "theme_milktea" to "キャラメルミルクティー",
+        "theme_sky" to "シーソルトソーダ", "theme_berry" to "ベルベットベリーナイト", "theme_rosegold" to "オブシディアンローズゴールド",
+        "theme_moonrose" to "月影の薔薇", "theme_aurorapink" to "オーロラピンク", "theme_starry" to "星夜の紫苑",
+        "theme_dark" to "ミッドナイトグレー", "theme_light" to "モーニングホワイト"
+    )
+}
