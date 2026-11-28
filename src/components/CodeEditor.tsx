@@ -797,7 +797,10 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
       searchPanelObserver.observe(view.dom, { childList: true, subtree: true });
       window.addEventListener('popstate', handleSearchBack);
       document.addEventListener('keydown', handleSearchKeydown, true);
-      document.addEventListener('pointerdown', handleSearchOverlayPointerDown, true);\n      document.addEventListener('pointerdown', handleSearchOutsideClick, true);\n      document.addEventListener('pointerup', releaseSearchOverlayPointer, true);\n      document.addEventListener('pointercancel', releaseSearchOverlayPointer, true);
+      document.addEventListener('pointerdown', handleSearchOverlayPointerDown, true);
+      document.addEventListener('pointerdown', handleSearchOutsideClick, true);
+      document.addEventListener('pointerup', releaseSearchOverlayPointer, true);
+      document.addEventListener('pointercancel', releaseSearchOverlayPointer, true);
       localizeSearchPanel(editorContainer);
 
       return () => {
@@ -806,7 +809,10 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
         if (closeSearchRef.current === closeSearchFromNativeBack) closeSearchRef.current = null;
         window.removeEventListener('popstate', handleSearchBack);
         document.removeEventListener('keydown', handleSearchKeydown, true);
-        document.removeEventListener('pointerdown', handleSearchOverlayPointerDown, true);\n        document.removeEventListener('pointerdown', handleSearchOutsideClick, true);\n        document.removeEventListener('pointerup', releaseSearchOverlayPointer, true);\n        document.removeEventListener('pointercancel', releaseSearchOverlayPointer, true);
+        document.removeEventListener('pointerdown', handleSearchOverlayPointerDown, true);
+        document.removeEventListener('pointerdown', handleSearchOutsideClick, true);
+        document.removeEventListener('pointerup', releaseSearchOverlayPointer, true);
+        document.removeEventListener('pointercancel', releaseSearchOverlayPointer, true);
         view.destroy();
         viewRef.current = null;
       };
