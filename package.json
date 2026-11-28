@@ -17,7 +17,8 @@
     "check:probe-url-security": "node scripts/check-probe-url-security.mjs",
     "check:package-inventory": "node scripts/check-package-inventory.mjs",
     "check:apt-security": "node scripts/check-apt-security.mjs",
-    "check:interaction-system": "node scripts/check-interaction-system.mjs"
+    "check:interaction-system": "node scripts/check-interaction-system.mjs",
+    "check:native-android": "node scripts/check-native-android-project.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
