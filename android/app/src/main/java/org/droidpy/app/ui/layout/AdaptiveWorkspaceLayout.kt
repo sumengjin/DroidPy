@@ -31,6 +31,20 @@ import org.droidpy.app.ui.theme.DroidPySpace
 
 enum class DroidPyWorkspacePane { EDITOR, TERMINAL }
 
+/**
+ * Divider movement is measured against the width actually shared by the panes.
+ * The divider's touch target occupies its own fixed width and is not part of
+ * either pane's weight, so it must be excluded from the ratio denominator.
+ */
+internal fun adjustedWorkspaceSplitRatio(
+    currentRatio: Float,
+    dragDeltaPx: Float,
+    availablePaneWidthPx: Float,
+): Float {
+    if (!availablePaneWidthPx.isFinite() || availablePaneWidthPx <= 0f) return currentRatio.coerceIn(0.32f, 0.72f)
+    return (currentRatio + dragDeltaPx / availablePaneWidthPx).coerceIn(0.32f, 0.72f)
+}
+
 @Composable
 fun DroidPyAdaptiveWorkspace(
     activePane: DroidPyWorkspacePane,
@@ -48,7 +62,9 @@ fun DroidPyAdaptiveWorkspace(
         if (useSplit) {
             var splitRatio by rememberSaveable { mutableFloatStateOf(0.58f) }
             var committedRatio by rememberSaveable { mutableFloatStateOf(0.58f) }
-            val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
+            val availablePaneWidthPx = with(LocalDensity.current) {
+                (maxWidth - DroidPySpace.touchTarget).toPx().coerceAtLeast(1f)
+            }
 
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(splitRatio).fillMaxHeight()) {
@@ -58,7 +74,7 @@ fun DroidPyAdaptiveWorkspace(
                     modifier = Modifier
                         .width(DroidPySpace.touchTarget)
                         .fillMaxHeight()
-                        .pointerInput(widthPx, gestures) {
+                        .pointerInput(availablePaneWidthPx, gestures) {
                             detectDragGestures(
                                 onDragStart = {
                                     gestures.tryAcquire(GestureOwner.DIVIDER)
@@ -77,8 +93,11 @@ fun DroidPyAdaptiveWorkspace(
                                 },
                                 onDrag = { change, dragAmount ->
                                     if (gestures.activeOwner == GestureOwner.DIVIDER) {
-                                        splitRatio = (splitRatio + dragAmount.x / widthPx)
-                                            .coerceIn(0.32f, 0.72f)
+                                        splitRatio = adjustedWorkspaceSplitRatio(
+                                            currentRatio = splitRatio,
+                                            dragDeltaPx = dragAmount.x,
+                                            availablePaneWidthPx = availablePaneWidthPx,
+                                        )
                                     }
                                 },
                             )
