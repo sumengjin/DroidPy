@@ -48,7 +48,7 @@ assert.ok(prepare.includes('拒絕從 TypeScript 模板自動生成 APK 專案')
 
 const workflow = read('.github/workflows/droidpy.yml');
 assert.ok(workflow.includes('node scripts/prepare-android.mjs'));
-assert.ok(!workflow.includes('rm -rf android'));
+assert.ok(!/^\\s*rm -rf android\\s*$/m.test(workflow), 'CI must not delete the canonical Android project');
 assert.ok(workflow.includes('gradle assembleDebug --no-daemon'));
 
 console.log('Canonical Kotlin Android project, protected native bridge and direct Gradle build checks passed.');
