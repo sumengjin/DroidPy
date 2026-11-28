@@ -193,4 +193,4 @@ Phase 1 的第一個工程交付不是重寫畫面，而是把目前藏在 `src/
 
 抽離時先保存生成器輸出的基準快照，逐項比較 package、manifest、Kotlin source、Gradle dependencies、權限、assets、Bridge endpoints 和簽名設定。比對完成後才讓 CI 改為直接建置；舊生成器/匯出流程在相容性確認前不能刪除。
 
-**目前狀態：** 架構方向與責任邊界已記錄；Phase 1 尚未開始改動 Android 原始碼。
+**目前狀態：** Phase 1 已完成第一批原生原始碼抽離與 CI 入口切換，等待直接 Gradle/ARM64 建置驗證；Compose 原生 UI 尚未開始，舊 React/WebView UI 仍保留作為相容層。
