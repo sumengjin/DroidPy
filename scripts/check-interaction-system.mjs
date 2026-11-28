@@ -46,6 +46,8 @@ assert.ok(styles.includes('.dp-nav-item,\n.dp-icon-button'));
 assert.match(designDoc, /Gesture ownership and conflict arbitration/);
 assert.match(designDoc, /Android-first/);
 assert.match(app, /const deviceClassRef = useRef\(deviceClass\)/);
+assert.match(app, /const isPhoneLayoutRef = useRef\(isPhoneLayout\)/);
+assert.match(app, /if \(isPhoneLayoutRef\.current\)/);
 assert.match(app, /if \(deviceClassRef\.current === 'phone'\)/);
 assert.match(settingsWorkspace, /claimPointerGesture\(event\.pointerId, 'overlay'\)/);
 assert.match(codeEditor, /handleSearchOverlayPointerDown/);
