@@ -21,6 +21,9 @@ assert.match(symbols, /ownsPointerGesture/);
 assert.match(symbols, /releasePointerGesture/);
 assert.match(styles, /--dp-touch-target/);
 assert.match(styles, /--dp-motion-fast/);
+assert.match(styles, /\.dp-phone-nav-item\[aria-current=\"page\"\] \{\s*color: var\(--ide-accent-text\);\s*background: transparent;/);
+assert.doesNotMatch(styles, /\.dp-phone-nav-item\[aria-current=\"page\"\]::before/);
+assert.match(styles, /\.dp-nav-item,[\\s\\S]*\.dp-icon-button/);
 assert.match(designDoc, /Gesture ownership and conflict arbitration/);
 assert.match(designDoc, /Android-first/);
 
