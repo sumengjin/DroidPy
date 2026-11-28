@@ -1200,7 +1200,8 @@ class MainActivity : AppCompatActivity() {
                 listOf(900L, 2400L).forEach { delayMs ->
                     webView.postDelayed({
                         if (isFinishing || isDestroyed) return@postDelayed
-                        val nativeSize = "webView=${webView.width}x${webView.height}, composeRoot=${(webView.parent as? View)?.width}x${(webView.parent as? View)?.height}"
+                        val composeRoot = rootContainer.getChildAt(0)
+                        val nativeSize = "webView=${webView.width}x${webView.height}, composeRoot=${composeRoot.width}x${composeRoot.height}"
                         webView.evaluateJavascript(
                             """
                             (function() {
