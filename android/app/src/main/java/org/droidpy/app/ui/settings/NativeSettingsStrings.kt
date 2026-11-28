@@ -23,7 +23,7 @@ internal class NativeSettingsStrings(locale: String) {
     }
 
     private val zhTW = mapOf(
-        "settings" to "設定", "settings_summary" to "依 Android 使用習慣整理設定",
+        "current" to "目前", "current" to "現在", "settings" to "設定", "settings_summary" to "依 Android 使用習慣整理設定",
         "back" to "‹ 返回", "done" to "完成", "choose_category" to "選擇左側分類以查看設定",
         "appearance" to "外觀與背景", "appearance_summary" to "主題、動態背景與透明度",
         "editor" to "編輯器", "editor_summary" to "字體、縮排、換行與編輯輔助",
@@ -57,7 +57,7 @@ internal class NativeSettingsStrings(locale: String) {
     )
 
     private val zhCN = mapOf(
-        "settings" to "设置", "settings_summary" to "按照 Android 使用习惯整理设置",
+        "current" to "当前", "settings" to "设置", "settings_summary" to "按照 Android 使用习惯整理设置",
         "back" to "‹ 返回", "done" to "完成", "choose_category" to "选择左侧分类以查看设置",
         "appearance" to "外观与背景", "appearance_summary" to "主题、动态背景与透明度",
         "editor" to "编辑器", "editor_summary" to "字体、缩进、换行与编辑辅助",
@@ -91,7 +91,7 @@ internal class NativeSettingsStrings(locale: String) {
     )
 
     private val en = mapOf(
-        "settings" to "Settings", "settings_summary" to "Organized for familiar Android use",
+        "current" to "Current", "settings" to "Settings", "settings_summary" to "Organized for familiar Android use",
         "back" to "‹ Back", "done" to "Done", "choose_category" to "Choose a category on the left to view its settings",
         "appearance" to "Appearance & background", "appearance_summary" to "Theme, animated background and transparency",
         "editor" to "Editor", "editor_summary" to "Font, indentation, wrapping and editing aids",
