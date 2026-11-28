@@ -6,6 +6,49 @@ import org.junit.Test
 
 class WorkspaceNavigationStateTest {
     @Test
+    fun restoredSnapshotPreservesNavigationAndNormalizesInvalidValues() {
+        val state = WorkspaceNavigationState()
+        val restored = WorkspaceNavigationSnapshot(
+            profile = WorkspaceProfile.TABLET_LANDSCAPE,
+            phoneDestination = WorkspaceDestination.FILES,
+            tabletDestination = WorkspaceDestination.TERMINAL,
+            splitEnabled = false,
+            splitRatio = 0.95f,
+            overlay = WorkspaceOverlay.LOGS,
+            phoneHistory = listOf(
+                WorkspaceDestination.EDITOR,
+                WorkspaceDestination.BROWSER
+            )
+        )
+
+        val snapshot = state.restore(restored)
+
+        assertEquals(WorkspaceProfile.TABLET_LANDSCAPE, snapshot.profile)
+        assertEquals(WorkspaceDestination.FILES, snapshot.phoneDestination)
+        assertEquals(WorkspaceDestination.TERMINAL, snapshot.tabletDestination)
+        assertEquals(false, snapshot.splitEnabled)
+        assertEquals(0.72f, snapshot.splitRatio)
+        assertEquals(WorkspaceOverlay.LOGS, snapshot.overlay)
+        assertEquals(
+            listOf(WorkspaceDestination.EDITOR, WorkspaceDestination.BROWSER),
+            snapshot.phoneHistory
+        )
+        assertEquals(BackDisposition.CLOSE_OVERLAY, state.handleBack())
+        assertEquals(BackDisposition.NOT_HANDLED, state.handleBack())
+    }
+
+    @Test
+    fun restoredHistoryIsBoundedToMostRecentEntries() {
+        val state = WorkspaceNavigationState()
+        val history = List(20) { WorkspaceDestination.entries[it % WorkspaceDestination.entries.size] }
+
+        state.restore(WorkspaceNavigationSnapshot(phoneHistory = history))
+
+        assertEquals(12, state.snapshot.phoneHistory.size)
+        assertEquals(history.takeLast(12), state.snapshot.phoneHistory)
+    }
+
+    @Test
     fun phoneNavigationBuildsBoundedBackHistory() {
         val state = WorkspaceNavigationState()
         state.navigatePhone(WorkspaceDestination.FILES)
