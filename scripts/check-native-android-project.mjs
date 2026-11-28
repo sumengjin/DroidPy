@@ -44,7 +44,7 @@ assert.ok(activity.includes('CookieManager.getInstance().getCookie'));
 assert.ok(activity.includes('crawlerWebView'));
 assert.ok(activity.includes('ComposeView(this)'));
 assert.ok(activity.includes('ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed'));
-assert.ok(activity.includes('DroidPyTheme {'));
+assert.ok(activity.includes('DroidPyTheme(themeId = nativeSettingsPreferences.value.theme) {'), 'Native Compose settings must receive the selected theme');
 assert.ok(activity.includes('AndroidView('));
 assert.ok(activity.includes('factory = { webView }'));
 assert.ok(!activity.includes('rootContainer.addView(webView'), 'Primary WebView must be hosted by Compose, not attached beside it');
