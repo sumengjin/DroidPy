@@ -276,6 +276,20 @@
   box-shadow: none;
 }
 
+/* The log dialog is mounted at document.body so it cannot inherit workspace
+   clipping or stacking contexts. Size it from the measured Android viewport. */
+.dp-log-dialog {
+  height: min(88vh, calc(var(--droidpy-viewport-height, 100vh) - 24px));
+  max-height: calc(var(--droidpy-viewport-height, 100vh) - 24px);
+  min-height: 280px;
+  flex: 0 0 auto;
+}
+@media (min-width: 640px) {
+  .dp-log-dialog {
+    height: min(82vh, calc(var(--droidpy-viewport-height, 100vh) - 32px));
+  }
+}
+
 .selectable-text,
 .terminal-selectable,
 .terminal-selectable * {
@@ -736,12 +750,14 @@ button.dp-execution-control::after {
    Cover the entire editor pane in both cases so the dialog always centers. */
 .dp-code-editor-container .cm-editor > .cm-panels-top,
 .dp-code-editor-container .cm-editor > .cm-panels-bottom {
-  position: absolute !important;
+  /* Keep search/replace above the full workspace instead of clipping it to
+     the editor pane or tablet split-pane bounds. */
+  position: fixed !important;
   inset: 0 !important;
   display: grid !important;
   place-items: center !important;
   box-sizing: border-box !important;
-  padding: 16px !important;
+  padding: max(16px, env(safe-area-inset-top, 0px)) 16px max(16px, env(safe-area-inset-bottom, 0px)) !important;
   background: transparent !important;
   border: 0 !important;
   pointer-events: none !important;
@@ -758,7 +774,7 @@ button.dp-execution-control::after {
   gap: 7px;
   width: min(420px, 100%);
   max-width: 100%;
-  max-height: 70vh;
+  max-height: calc(var(--droidpy-viewport-height, 100vh) - 32px);
   overflow-y: auto;
   box-sizing: border-box;
   padding: 12px;
