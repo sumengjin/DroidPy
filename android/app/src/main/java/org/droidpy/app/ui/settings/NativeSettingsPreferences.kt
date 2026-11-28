@@ -73,7 +73,7 @@ fun NativeSettingsCategoryContent(
                 }
             }
             NativeSettingsCategory.EDITOR -> {
-                PreferenceSectionTitle(strings.get("font_size"), "目前 " + preferences.fontSize + " sp")
+                PreferenceSectionTitle(strings.get("font_size"), strings.get("current") + " " + preferences.fontSize + " sp")
                 SliderPreference(
                     value = preferences.fontSize.toFloat(),
                     valueRange = 11f..22f,
@@ -111,7 +111,7 @@ fun NativeSettingsCategoryContent(
                     checked = preferences.enable3dBg,
                     onCheckedChange = { onPreferencesChange(preferences.copy(enable3dBg = it)) }
                 )
-                PreferenceSectionTitle(strings.get("transparency"), "目前 " + preferences.workspaceTransparency.coerceIn(0, 100) + "%")
+                PreferenceSectionTitle(strings.get("transparency"), strings.get("current") + " " + preferences.workspaceTransparency.coerceIn(0, 100) + "%")
                 SliderPreference(
                     value = preferences.workspaceTransparency.coerceIn(0, 100).toFloat(),
                     valueRange = 0f..100f,
@@ -124,8 +124,8 @@ fun NativeSettingsCategoryContent(
                 PreferenceSectionTitle(strings.get("background_effects"), strings.get("background_effects_summary"))
                 listOf("auto", "petals", "snow", "rain", "starlight").forEach { key ->
                     RadioPreference(
-                        title = strings.get(option.labelKey),
-                        selected = preferences.atmosphere3dMode == option.id,
+                        title = strings.get(key),
+                        selected = preferences.atmosphere3dMode == key,
                         enabled = preferences.enable3dBg,
                         onClick = { onPreferencesChange(preferences.copy(atmosphere3dMode = key)) }
                     )
@@ -142,7 +142,7 @@ fun NativeSettingsCategoryContent(
                 PreferenceInfoRow("PyPI / pip", strings.get("pypi_summary"))
             }
             NativeSettingsCategory.STORAGE -> {
-                PreferenceSectionTitle("檔案與儲存", strings.get("storage_summary_detail"))
+                PreferenceSectionTitle(strings.get("storage"), strings.get("storage_summary_detail"))
             }
             NativeSettingsCategory.LANGUAGE -> {
                 PreferenceSectionTitle(strings.get("interface_language"), strings.get("language_summary_detail"))
@@ -153,7 +153,7 @@ fun NativeSettingsCategoryContent(
                     NativeChoice("ja", "japanese")
                 ).forEach { option ->
                     RadioPreference(
-                        title = option.label,
+                        title = strings.get(option.labelKey),
                         selected = preferences.locale == option.id,
                         onClick = { onPreferencesChange(preferences.copy(locale = option.id)) }
                     )
