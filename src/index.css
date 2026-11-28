@@ -1,6 +1,31 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* DroidPy design-system primitives: theme colors remain in --ide-*; geometry,
+   motion, touch and elevation stay consistent across every theme. */
+:root {
+  --dp-space-1: 4px;
+  --dp-space-2: 8px;
+  --dp-space-3: 12px;
+  --dp-space-4: 16px;
+  --dp-space-5: 20px;
+  --dp-space-6: 24px;
+  --dp-radius-control: 10px;
+  --dp-radius-surface: 16px;
+  --dp-radius-overlay: 20px;
+  --dp-touch-target: 44px;
+  --dp-touch-target-comfortable: 48px;
+  --dp-motion-fast: 140ms;
+  --dp-motion-standard: 220ms;
+  --dp-motion-emphasis: 320ms;
+  --dp-elevation-overlay: 0 18px 48px rgba(0, 0, 0, 0.22);
+  --dp-focus-ring: 2px solid var(--ide-accent);
+  --dp-z-workspace: 10;
+  --dp-z-navigation: 30;
+  --dp-z-overlay: 100;
+  --dp-z-system-dialog: 1000;
+}
+
 @layer base {
   :root,
   html[data-theme="light"] {
