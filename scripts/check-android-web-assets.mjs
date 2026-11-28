@@ -10,7 +10,7 @@ const visit = (dir) => {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) visit(fullPath);
-    else files.push(path.relative(outputDir, fullPath).replaceAll('\\\\', '/'));
+    else files.push(path.relative(outputDir, fullPath).split(path.sep).join('/'));
   }
 };
 visit(outputDir);
