@@ -21,7 +21,7 @@ export const GESTURE_POLICY = Object.freeze({
   longPressDelayMs: 480,
   doubleTapDelayMs: 300,
   edgeBackWidth: 24,
-  minimumTouchTarget: 44,
+  minimumTouchTarget: 48,
 });
 
 const GESTURE_PRIORITY: Record<GestureOwner, number> = {
