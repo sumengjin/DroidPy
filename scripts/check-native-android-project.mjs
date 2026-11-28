@@ -17,6 +17,8 @@ const requiredFiles = [
   'android/app/src/main/java/org/droidpy/app/ui/interaction/GestureCoordinator.kt',
   'android/app/src/test/java/org/droidpy/app/ui/interaction/GestureCoordinatorTest.kt',
   'scripts/prepare-android.mjs',
+  'src/services/pwaRegisterStub.ts',
+  'scripts/check-android-web-assets.mjs',
 ];
 for (const file of requiredFiles) {
   assert.ok(fs.existsSync(file), `Missing canonical Android source: ${file}`);
@@ -59,6 +61,18 @@ assert.ok(prepare.includes('拒絕從 TypeScript 模板自動生成 APK 專案')
 
 const workflow = read('.github/workflows/droidpy.yml');
 assert.ok(workflow.includes('node scripts/prepare-android.mjs'));
+assert.ok(workflow.includes('DROIDPY_ANDROID_BUILD: "true"'));
+assert.ok(workflow.includes('node scripts/check-android-web-assets.mjs dist-android'));
+assert.ok(!workflow.includes('droidpy-web-dist'), 'Android APK must not reuse browser PWA build artifacts');
+
+const vite = read('vite.config.ts');
+assert.ok(vite.includes("process.env.DROIDPY_ANDROID_BUILD === 'true'"));
+assert.ok(vite.includes("outDir: outputDir"));
+assert.ok(vite.includes("'virtual:pwa-register'"));
+assert.ok(vite.includes('dist-android'));
+const pwaStub = read('src/services/pwaRegisterStub.ts');
+assert.ok(pwaStub.includes('export function registerSW'));
+
 assert.ok(!/^\\s*rm -rf android\\s*$/m.test(workflow), 'CI must not delete the canonical Android project');
 assert.ok(workflow.includes('gradle assembleDebug --no-daemon'));
 
