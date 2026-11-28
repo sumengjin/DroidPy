@@ -148,7 +148,7 @@ class MainActivity : AppCompatActivity() {
             val resolver = contentResolver
             val relativePath = Environment.DIRECTORY_DOWNLOADS + "/DroidPy/"
             val projection = arrayOf(MediaStore.MediaColumns._ID)
-            val selection = "\${MediaStore.MediaColumns.DISPLAY_NAME}=? AND \${MediaStore.MediaColumns.RELATIVE_PATH}=?"
+            val selection = "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?"
             val args = arrayOf("droidpy-startup.log", relativePath)
             val existing = resolver.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, projection, selection, args, null)
                 ?.use { cursor ->
@@ -168,7 +168,11 @@ class MainActivity : AppCompatActivity() {
             sharedDiagnosticLogUri = uri
             uri
         } catch (error: Exception) {
-            android.util.Log.w("DroidPy", "Unable to prepare shared diagnostic log", error)
+            val detail = "Unable to prepare shared diagnostic log: ${error.javaClass.simpleName}: ${error.message}"
+            android.util.Log.e("DroidPy", detail, error)
+            try {
+                File(filesDir, "droidpy_native.log").appendText("[${System.currentTimeMillis()}] [Storage] $detail\\n", Charsets.UTF_8)
+            } catch (_: Exception) { }
             null
         }
     }
@@ -177,7 +181,7 @@ class MainActivity : AppCompatActivity() {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val uri = getSharedDiagnosticLogUri() ?: return
-                contentResolver.openOutputStream(uri, if (reset) "wt" else "wa")?.bufferedWriter(Charsets.UTF_8)?.use {
+                contentResolver.openOutputStream(uri, if (reset) "rwt" else "wa")?.bufferedWriter(Charsets.UTF_8)?.use {
                     if (line.isNotEmpty()) it.append(line)
                     if (line.isNotEmpty() && !line.endsWith("\n")) it.newLine()
                 }
@@ -189,7 +193,11 @@ class MainActivity : AppCompatActivity() {
                 else if (line.isNotEmpty()) target.appendText(line + if (line.endsWith("\n")) "" else "\n", Charsets.UTF_8)
             }
         } catch (error: Exception) {
-            android.util.Log.w("DroidPy", "Unable to write shared diagnostic log", error)
+            val detail = "Unable to write shared diagnostic log: ${error.javaClass.simpleName}: ${error.message}"
+            android.util.Log.e("DroidPy", detail, error)
+            try {
+                File(filesDir, "droidpy_native.log").appendText("[${System.currentTimeMillis()}] [Storage] $detail\\n", Charsets.UTF_8)
+            } catch (_: Exception) { }
         }
     }
 
