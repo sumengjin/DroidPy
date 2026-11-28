@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.viewinterop.AndroidView
 import org.droidpy.app.ui.navigation.WorkspaceNavigationState
+import org.droidpy.app.ui.navigation.WorkspaceNavigationSnapshot
 import org.droidpy.app.ui.navigation.WorkspaceDestination
 import org.droidpy.app.ui.navigation.WorkspaceProfile
 import org.droidpy.app.ui.navigation.WorkspaceOverlay
@@ -65,6 +66,14 @@ class MainActivity : AppCompatActivity() {
     companion object {
         @Volatile private var retainedBridge: EmbeddedTermuxBridge? = null
         @Volatile private var crashDiagnosticsInstalled = false
+
+        private const val STATE_PROFILE = "workspace.profile"
+        private const val STATE_PHONE_DESTINATION = "workspace.phone_destination"
+        private const val STATE_TABLET_DESTINATION = "workspace.tablet_destination"
+        private const val STATE_SPLIT_ENABLED = "workspace.split_enabled"
+        private const val STATE_SPLIT_RATIO = "workspace.split_ratio"
+        private const val STATE_OVERLAY = "workspace.overlay"
+        private const val STATE_PHONE_HISTORY = "workspace.phone_history"
     }
 
     private lateinit var webView: WebView
@@ -79,6 +88,46 @@ class MainActivity : AppCompatActivity() {
     private var trustedLocalWebPath: String? = null
     private var lastBackPressedAt: Long = 0L
     private val workspaceNavigationState by lazy { WorkspaceNavigationState() }
+
+    private fun restoreWorkspaceNavigationState(savedState: Bundle?) {
+        if (savedState == null) return
+
+        fun <T : Enum<T>> enumOrDefault(type: Class<T>, key: String, fallback: T): T {
+            val value = savedState.getString(key) ?: return fallback
+            return try { java.lang.Enum.valueOf(type, value) } catch (_: Exception) { fallback }
+        }
+
+        val defaults = WorkspaceNavigationSnapshot()
+        val history = savedState.getStringArrayList(STATE_PHONE_HISTORY)
+            ?.mapNotNull { value ->
+                try { WorkspaceDestination.valueOf(value) } catch (_: Exception) { null }
+            }
+            .orEmpty()
+        workspaceNavigationState.restore(
+            WorkspaceNavigationSnapshot(
+                profile = enumOrDefault(WorkspaceProfile::class.java, STATE_PROFILE, defaults.profile),
+                phoneDestination = enumOrDefault(WorkspaceDestination::class.java, STATE_PHONE_DESTINATION, defaults.phoneDestination),
+                tabletDestination = enumOrDefault(WorkspaceDestination::class.java, STATE_TABLET_DESTINATION, defaults.tabletDestination),
+                splitEnabled = savedState.getBoolean(STATE_SPLIT_ENABLED, defaults.splitEnabled),
+                splitRatio = savedState.getFloat(STATE_SPLIT_RATIO, defaults.splitRatio),
+                overlay = enumOrDefault(WorkspaceOverlay::class.java, STATE_OVERLAY, defaults.overlay),
+                phoneHistory = history
+            )
+        )
+        appendActivityLog("Navigation", "Restored native workspace snapshot after Activity recreation")
+    }
+
+    private fun saveWorkspaceNavigationState(outState: Bundle) {
+        val state = workspaceNavigationState.snapshot
+        outState.putString(STATE_PROFILE, state.profile.name)
+        outState.putString(STATE_PHONE_DESTINATION, state.phoneDestination.name)
+        outState.putString(STATE_TABLET_DESTINATION, state.tabletDestination.name)
+        outState.putBoolean(STATE_SPLIT_ENABLED, state.splitEnabled)
+        outState.putFloat(STATE_SPLIT_RATIO, state.splitRatio)
+        outState.putString(STATE_OVERLAY, state.overlay.name)
+        outState.putStringArrayList(STATE_PHONE_HISTORY, ArrayList(state.phoneHistory.map { it.name }))
+    }
+
     private var exitToast: Toast? = null
     private val stateIoExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val updatePrefs by lazy { getSharedPreferences("droidpy_update_flow", Context.MODE_PRIVATE) }
@@ -940,6 +989,7 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        restoreWorkspaceNavigationState(savedInstanceState)
         installCrashDiagnostics()
         // A new Activity process session starts with an empty native diagnostic file.
         // This does not touch user workspace, Termux prefix, or package backups.
@@ -1596,6 +1646,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        saveWorkspaceNavigationState(outState)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onLowMemory() {
