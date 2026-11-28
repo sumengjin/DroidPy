@@ -42,6 +42,19 @@ class WorkspaceNavigationStateTest {
     }
 
     @Test
+    fun rotationSynchronizationDoesNotPolluteBackHistory() {
+        val state = WorkspaceNavigationState()
+        state.navigatePhone(WorkspaceDestination.FILES)
+        state.setProfile(WorkspaceProfile.TABLET_LANDSCAPE)
+        state.synchronizePhone(WorkspaceDestination.FILES)
+
+        assertEquals(listOf(WorkspaceDestination.EDITOR), state.snapshot.phoneHistory)
+        assertEquals(BackDisposition.NOT_HANDLED, state.handleBack().takeIf {
+            state.snapshot.profile == WorkspaceProfile.TABLET_LANDSCAPE
+        })
+    }
+
+    @Test
     fun splitRatioIsClampedToUsableRange() {
         val state = WorkspaceNavigationState()
         state.setSplitRatio(0.99f)
