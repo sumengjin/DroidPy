@@ -1,5 +1,6 @@
 import { Children, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { claimPointerGesture, ownsPointerGesture, releasePointerGesture } from '../services/gestureSystem';
 
 interface TabletSplitLayoutProps {
   split: boolean;
@@ -104,20 +105,27 @@ export function TabletSplitLayout({ split, orientation, children }: TabletSplitL
       aria-valuenow={Math.round(primaryPercent)}
       tabIndex={0}
       onPointerDown={(event) => {
+        if (!claimPointerGesture(event.pointerId, 'tablet-divider')) return;
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
         setIsDragging(true);
         updateFromPointer(event);
       }}
       onPointerMove={(event) => {
-        if (event.currentTarget.hasPointerCapture(event.pointerId)) updateFromPointer(event);
+        if (ownsPointerGesture(event.pointerId, 'tablet-divider') && event.currentTarget.hasPointerCapture(event.pointerId)) updateFromPointer(event);
       }}
       onPointerUp={(event) => {
         if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+        releasePointerGesture(event.pointerId, 'tablet-divider');
         setIsDragging(false);
       }}
       onPointerCancel={(event) => {
         if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+        releasePointerGesture(event.pointerId, 'tablet-divider');
+        setIsDragging(false);
+      }}
+      onLostPointerCapture={(event) => {
+        releasePointerGesture(event.pointerId, 'tablet-divider');
         setIsDragging(false);
       }}
       onKeyDown={handleKeyDown}
