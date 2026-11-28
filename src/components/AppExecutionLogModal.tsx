@@ -188,7 +188,7 @@ export const AppExecutionLogModal: React.FC<AppExecutionLogModalProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[1000] flex items-end sm:items-center justify-center bg-black/65 p-0 sm:p-4"
+      className="dp-log-backdrop fixed inset-0 z-[1000] flex items-center justify-center bg-black/65"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -196,7 +196,7 @@ export const AppExecutionLogModal: React.FC<AppExecutionLogModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="dp-log-dialog w-full sm:max-w-3xl dp-sheet rounded-b-none sm:rounded-b-[1.75rem] text-[var(--ide-text)] flex flex-col overflow-hidden"
+        className="dp-log-dialog dp-sheet rounded-[1.25rem] text-[var(--ide-text)] flex flex-col overflow-hidden"
       >
         <div className="w-10 h-1 bg-[var(--ide-border)] rounded-full mx-auto mt-2.5 sm:hidden shrink-0" />
         {/* Header */}
