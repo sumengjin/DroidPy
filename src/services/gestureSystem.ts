@@ -24,11 +24,29 @@ export const GESTURE_POLICY = Object.freeze({
   minimumTouchTarget: 44,
 });
 
+const GESTURE_PRIORITY: Record<GestureOwner, number> = {
+  'workspace-navigation': 10,
+  'terminal-content': 40,
+  'editor-content': 40,
+  'editor-symbol-strip': 70,
+  'tablet-divider': 70,
+  overlay: 100,
+};
+
 const pointerOwners = new Map<number, GestureOwner>();
 
-/** Claim a pointer for one gesture surface. Never silently steal ownership. */
+/**
+ * Claim a pointer using explicit priority. A higher-priority surface may preempt
+ * a lower-priority one; a lower-priority surface can never steal an active gesture.
+ */
 export function claimPointerGesture(pointerId: number, owner: GestureOwner): boolean {
-  if (pointerOwners.has(pointerId)) return pointerOwners.get(pointerId) === owner;
+  const current = pointerOwners.get(pointerId);
+  if (!current) {
+    pointerOwners.set(pointerId, owner);
+    return true;
+  }
+  if (current === owner) return true;
+  if (GESTURE_PRIORITY[owner] <= GESTURE_PRIORITY[current]) return false;
   pointerOwners.set(pointerId, owner);
   return true;
 }
@@ -60,4 +78,15 @@ export function resolveGestureAxis(
   if (Math.max(x, y) < threshold) return 'undetermined';
   if (x === y) return 'undetermined';
   return x > y ? 'horizontal' : 'vertical';
+}
+
+
+// Never retain a pointer claim after Android interrupts the WebView or the app
+// moves to the background. Pointer-specific cancel/lost-capture handlers remain
+// the normal cleanup path.
+if (typeof window !== 'undefined') {
+  window.addEventListener('blur', cancelAllPointerGestures);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') cancelAllPointerGestures();
+  });
 }
