@@ -4,7 +4,10 @@ import { readFile } from 'node:fs/promises';
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 const [pythonBridge, androidBuilder, app, translations] = await Promise.all([
   read('../src/services/termuxBridge.ts'),
-  read('../src/services/androidApkBuilder.ts'),
+  Promise.all([
+    read('../android/app/src/main/java/org/droidpy/app/MainActivity.kt'),
+    read('../android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt'),
+  ]).then(([mainActivity, termuxBridge]) => `${mainActivity}\n${termuxBridge}`),
   read('../src/App.tsx'),
   read('../src/services/i18n.tsx'),
 ]);
