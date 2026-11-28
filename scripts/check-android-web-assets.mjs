@@ -16,7 +16,7 @@ const visit = (dir) => {
 visit(outputDir);
 
 const forbidden = files.filter((file) =>
-  /(^|\/)(sw\.js|service-worker\.js|manifest\.webmanifest|workbox-[^/]+\.js)$/i.test(file)
+  /(^|\/)(sw\.js|service-worker\.js|manifest\.webmanifest|workbox-[^/]+\.js|pwa-[^/]+\.png|apple-touch-icon\.png)$/i.test(file)
 );
 assert.deepEqual(forbidden, [], `Android assets must not contain PWA files: ${forbidden.join(', ')}`);
 
