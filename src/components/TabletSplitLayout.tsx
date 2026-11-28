@@ -115,16 +115,19 @@ export function TabletSplitLayout({ split, orientation, children }: TabletSplitL
         if (ownsPointerGesture(event.pointerId, 'tablet-divider') && event.currentTarget.hasPointerCapture(event.pointerId)) updateFromPointer(event);
       }}
       onPointerUp={(event) => {
+        if (!ownsPointerGesture(event.pointerId, 'tablet-divider')) return;
         if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
         releasePointerGesture(event.pointerId, 'tablet-divider');
         setIsDragging(false);
       }}
       onPointerCancel={(event) => {
+        if (!ownsPointerGesture(event.pointerId, 'tablet-divider')) return;
         if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
         releasePointerGesture(event.pointerId, 'tablet-divider');
         setIsDragging(false);
       }}
       onLostPointerCapture={(event) => {
+        if (!ownsPointerGesture(event.pointerId, 'tablet-divider')) return;
         releasePointerGesture(event.pointerId, 'tablet-divider');
         setIsDragging(false);
       }}
