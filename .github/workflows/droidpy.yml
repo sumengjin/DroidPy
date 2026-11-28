@@ -75,12 +75,6 @@ jobs:
           npm run check:native-android
           npm run build
 
-      - name: 上傳離線前端建置產物
-        uses: actions/upload-artifact@v4
-        with:
-          name: droidpy-web-dist
-          path: dist/
-
   build-apk:
     name: 打包 Android APK (ARM64)
     needs: test
@@ -96,28 +90,24 @@ jobs:
       - name: 檢出程式碼
         uses: actions/checkout@v5
 
-      - name: 下載前端建置產物
-        uses: actions/download-artifact@v4
-        with:
-          name: droidpy-web-dist
-          path: dist
-
       - name: 設定 Node.js 20
         uses: actions/setup-node@v5
         with:
           node-version: "20"
 
-      - name: 安裝依賴並產生 Android Gradle 專案與離線資源
+      - name: 建置不含 PWA 的 Android WebView 過渡資產
+        env:
+          VITE_GITHUB_REPO: ${{ github.repository }}
+          DROIDPY_ANDROID_BUILD: "true"
         run: |
           if [ -f "package-lock.json" ]; then
             npm ci || npm install --legacy-peer-deps --no-audit --no-fund
           else
             npm install --legacy-peer-deps --no-audit --no-fund
           fi
+          npm run build
+          node scripts/check-android-web-assets.mjs dist-android
           node scripts/prepare-android.mjs
-          rm -rf android/app/src/main/assets/www
-          mkdir -p android/app/src/main/assets/www
-          cp -r dist/* android/app/src/main/assets/www/
 
       - name: 下載內嵌 Termux ARM64 Bootstrap
         run: |
