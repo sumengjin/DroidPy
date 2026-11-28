@@ -57,6 +57,12 @@ export const AndroidSymbolBar: React.FC<AndroidSymbolBarProps> = ({
   const lastTouchAtRef = React.useRef(0);
   const [activeSymbolIndex, setActiveSymbolIndex] = React.useState<number | null>(null);
 
+  React.useEffect(() => () => {
+    const swipe = swipeRef.current;
+    if (swipe) releasePointerGesture(swipe.pointerId, 'editor-symbol-strip');
+    swipeRef.current = null;
+  }, []);
+
   const findSymbolAtX = (container: HTMLDivElement, clientX: number): number | null => {
     const buttons = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-symbol-index]'));
     if (!buttons.length) return null;
