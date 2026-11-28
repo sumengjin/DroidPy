@@ -212,6 +212,16 @@ Phase 1 的第一個工程交付不是重寫畫面，而是把目前藏在 `src/
 - Python、Termux、APT/PyPI、必要的 Python/JS/WASM 執行時與瀏覽器相容層，按實際責任保留；不得將「移除 TS/React UI」誤解成移除 Python 或爬蟲能力。
 - 下一個工程切片採垂直遷移：先建立完整模組/依賴矩陣和資料遷移驗收，再選一個功能完成 Kotlin UI、狀態/儲存橋接、回歸測試後，才移除該功能對應的 React UI。
 
+## Android APK 排除 PWA 資產（2026-11-28）
+
+- Vite 增加獨立 Android build mode：DROIDPY_ANDROID_BUILD=true，輸出至 dist-android，不覆蓋瀏覽器版 dist。
+- Android build mode 不載入 VitePWA plugin，並將 virtual:pwa-register 指向 no-op stub；瀏覽器版仍使用原本 PWA plugin 和 Pyodide 離線快取。
+- Android build mode 會排除 PWA manifest、Service Worker、Workbox 與 PWA 專用圖示，避免這些資產被打包進 APK。
+- CI 的 APK job 不再下載/複製瀏覽器版 PWA artifact，而是獨立建置 Android WebView 過渡資產，再由 prepare-android.mjs 同步到 assets/www。
+- 新增 Android bundle 檢查，拒絕 manifest.webmanifest、sw.js、service-worker.js、workbox、PWA 圖示與 HTML manifest link/Service Worker 註冊。
+- 這一步只清除 Android 不需要的 PWA 產物；React UI 仍是過渡主介面，尚未完成 Compose 原生替換。
+- 驗證狀態：最新 PR CI run #1245 正在執行；在該 run 完成前，不宣稱 Android PWA 隔離已通過 CI。
+
 ## 啟動空白畫面診斷與保護（2026-11-28）
 
 - 在 React 根入口加入 AppStartupBoundary；首次渲染的子樹若拋出例外，顯示可讀錯誤與重新載入入口，不再只留下背景畫布。
