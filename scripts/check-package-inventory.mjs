@@ -518,9 +518,9 @@ assert.doesNotMatch(bridgeSource, /def _scikit_learn_source_install_command/);
 
 // Android Back is decided by the native Kotlin workspace stack; React only
 // applies the returned destination while the rendered UI is being migrated.
-assert.match(appSource, /window\\.DroidPyNative\\?\\.handleWorkspaceBack\\?\\.\\(\\)/, 'Android Back must consult the native workspace navigation state');
-assert.match(appSource, /nativeBack\\.disposition === 'POP_PHONE_HISTORY'/, 'native Back must pop the previously visited phone workspace');
-assert.match(appSource, /nativeBack\\.disposition === 'RETURN_TO_EDITOR'/, 'native Back must return to the editor when the phone history is empty');
+assert.match(appSource, /window\.DroidPyNative\?\.handleWorkspaceBack\?\.\(\)/, 'Android Back must consult the native workspace navigation state');
+assert.match(appSource, /nativeBack\.disposition === 'POP_PHONE_HISTORY'/, 'native Back must pop the previously visited phone workspace');
+assert.match(appSource, /nativeBack\.disposition === 'RETURN_TO_EDITOR'/, 'native Back must return to the editor when the phone history is empty');
 assert.match(appSource, /setMobileTab\\(nextTab\\)/, 'React must apply the destination returned by native navigation');
 assert.match(appSource, /suppressMobileTabHistoryRef/, 'applying a native Back transition must not re-add the destination to history');
 assert.match(source, /fun handleWorkspaceBack\\(\\)[\\s\\S]*?workspaceNavigationState\\.handleBack\\(\\)/, 'native Activity bridge must delegate Back decisions to Kotlin navigation state');
