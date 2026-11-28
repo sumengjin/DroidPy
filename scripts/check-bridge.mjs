@@ -183,7 +183,7 @@ assert.ok(generated.includes('return re.sub(r"^(\\s*pkg\\s+install\\b)", r"\\1 -
 assert.ok(generated.includes('BoundedThreadingHTTPServer(("127.0.0.1", 8765), DroidPyBridgeHandler)'));
 
 // Android edge-to-edge system bars must stay transparent while app content respects insets.
-const edgeToEdgeBuilder = await readFile('src/services/androidApkBuilder.ts', 'utf8');
+const edgeToEdgeBuilder = await readFile('android/app/src/main/java/org/droidpy/app/MainActivity.kt', 'utf8');
 assert.ok(edgeToEdgeBuilder.includes('WindowCompat.setDecorFitsSystemWindows(window, false)'));
 assert.ok(edgeToEdgeBuilder.includes('window.statusBarColor = Color.TRANSPARENT'));
 assert.ok(edgeToEdgeBuilder.includes('window.navigationBarColor = Color.TRANSPARENT'));
@@ -201,7 +201,9 @@ assert.ok(systemBarCss.includes('var(--droidpy-statusbar-inset, 0px)'));
 assert.ok(systemBarCss.includes('var(--droidpy-navigationbar-inset, 0px)'));
 
 const termuxBridgeSource = await readFile('src/services/termuxBridge.ts', 'utf8');
-const androidBuilder = await readFile('src/services/androidApkBuilder.ts', 'utf8');
+const androidMainActivity = await readFile('android/app/src/main/java/org/droidpy/app/MainActivity.kt', 'utf8');
+const androidNativeBridge = await readFile('android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt', 'utf8');
+const androidBuilder = `${androidMainActivity}\n${androidNativeBridge}`;
 
 // Native and external Termux bridges emit NDJSON records terminated by real LF bytes.
 // The client must split on an actual newline, not the two-character backslash+n sequence.
