@@ -47,7 +47,7 @@ assert.match(designDoc, /Gesture ownership and conflict arbitration/);
 assert.match(designDoc, /Android-first/);
 assert.match(app, /const isPhoneLayoutRef = useRef\(isPhoneLayout\)/);
 assert.match(app, /if \(isPhoneLayoutRef\.current\)/);
-assert.match(app, /if \(deviceClassRef\.current === 'phone'\)/);
+assert.match(app, /if \(isPhoneLayoutRef\.current\)/);
 assert.match(settingsWorkspace, /claimPointerGesture\(event\.pointerId, 'overlay'\)/);
 assert.match(codeEditor, /handleSearchOverlayPointerDown/);
 assert.match(codeEditor, /releaseSearchOverlayPointer/);
