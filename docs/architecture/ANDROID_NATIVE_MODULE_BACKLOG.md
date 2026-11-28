@@ -129,3 +129,11 @@
 - 寬屏使用左側分類、右側內容，不增加導航深度。
 - 這是 Compose 導航骨架，**尚未接入 MainActivity/設定資料，也尚未替換 React SettingsWorkspace**。下一步需先建立既有設定 key/default/effect 的對照表，實作 SettingsRepository 和第一批真正可用的原生偏好列，再接入原生入口。
 - 不得將此骨架標記為設定中心已完成；實機和 CI 驗證仍待完成。
+
+
+### N1 原生偏好列進度（2026-11-28）
+- 新增 `ui/settings/NativeSettingsPreferences.kt`，以 Android Material 3 原生元件呈現已核實的既有偏好欄位。
+- 已整理主題（14 種）、介面語言（繁中／簡中／英文／日文）、字體大小（11–22sp）、縮排（2／4）、自動換行、符號快捷列、3D 背景開關、背景效果（auto／petals／snow／rain／starlight）、工作區透明度（0–100%）。
+- 預設值與 `src/App.tsx` 的 `DEFAULT_SETTINGS` 對齊：14sp、Tab 4、換行開啟、符號列開啟、dark、zh-TW、3D 背景開啟、auto、透明度 35。
+- 本階段仍是可組合的原生偏好 UI 與明確資料模型；尚未接入現有 snapshot/localStorage 寫入與 React 狀態同步，禁止宣稱設定已可持久化或已正式取代舊設定中心。
+- 下一階段：以既有 snapshot 為唯一過渡資料來源建立 Kotlin/JS 設定同步契約，完成讀取、寫回、狀態更新和重啟恢復測試後，再將原生設定頁接入主 Activity。
