@@ -246,8 +246,15 @@ class MainActivity : AppCompatActivity() {
             val nextOverlay = enumOrDefault(
                 WorkspaceOverlay::class.java, overlay, WorkspaceOverlay.NONE
             )
+            val profileChanged = workspaceNavigationState.snapshot.profile != nextProfile
             workspaceNavigationState.setProfile(nextProfile)
-            workspaceNavigationState.navigatePhone(nextPhone)
+            if (profileChanged) {
+                // Rotation/profile adaptation restores the matching pane; it is
+                // not a user navigation and must not pollute the Back history.
+                workspaceNavigationState.synchronizePhone(nextPhone)
+            } else {
+                workspaceNavigationState.navigatePhone(nextPhone)
+            }
             workspaceNavigationState.navigateTablet(nextTablet)
             workspaceNavigationState.setSplitEnabled(splitEnabled)
             workspaceNavigationState.showOverlay(nextOverlay)
