@@ -202,3 +202,10 @@ Phase 1 的第一個工程交付不是重寫畫面，而是把目前藏在 `src/
 抽離時先保存生成器輸出的基準快照，逐項比較 package、manifest、Kotlin source、Gradle dependencies、權限、assets、Bridge endpoints 和簽名設定。比對完成後才讓 CI 改為直接建置；舊生成器/匯出流程在相容性確認前不能刪除。
 
 **目前狀態：** Phase 1 原生來源抽離及 Phase 2 Compose 基礎已建立。Compose 根容器已接入 `MainActivity`，目前以 AndroidView 安全承載既有主 WebView，並保留獨立 Crawler WebView overlay；這是原生宿主接線，不代表 React UI 已被替換。新增純 Kotlin `WorkspaceNavigationState` reducer、八項 JVM 測試，並透過 `DroidPyNative.syncWorkspaceNavigation` 接入 MainActivity：React 的工作區目的地、裝置 profile、split 開關與主要覆蓋層會同步到 Kotlin；方向切換採無歷史污染的恢復路徑。目前仍是 Kotlin 狀態鏡像，React 仍負責可見 UI 與 Back 決策，Compose 尚未接管導航渲染。最近已完成的 CI run `46174188713` 中，前端/Python 檢查與 ARM64 Debug APK 打包均成功，Release job 因 Draft PR 條件 skipped；該 run 發生於本次 Activity 狀態保存變更之前，因此本次新增程式碼仍須等待新 CI 驗證。手機/平板實機驗收及完整舊新 APK metadata 等價性比對仍未完成。
+
+## 啟動空白畫面診斷與保護（2026-11-28）
+
+- 在 React 根入口加入 AppStartupBoundary；首次渲染的子樹若拋出例外，顯示可讀錯誤與重新載入入口，不再只留下背景畫布。
+- Android 主 WebView 現在記錄 JavaScript console 訊息、主文件載入起訖、主框架資源錯誤與 HTTP 錯誤。
+- 頁面載入完成後記錄 root 子節點、文字長度、首層節點尺寸與可見性，方便區分 React 未掛載、載入失敗及版面尺寸問題。
+- 本次是啟動故障的可觀測性與錯誤恢復保護；尚未取得使用者裝置的實際日誌，不能先宣稱已定位最終根因。
