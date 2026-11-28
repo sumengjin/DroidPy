@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const source = await readFile(new URL('../src/services/androidApkBuilder.ts', import.meta.url), 'utf8');
+const [mainActivity, termuxBridge] = await Promise.all([
+  readFile(new URL('../android/app/src/main/java/org/droidpy/app/MainActivity.kt', import.meta.url), 'utf8'),
+  readFile(new URL('../android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt', import.meta.url), 'utf8'),
+]);
+const source = `${mainActivity}\n${termuxBridge}`;
 const aptConfigStart = source.indexOf('val aptConfLines = mutableListOf(');
 const aptConfigEnd = source.indexOf('val aptConfFile = File(usrDir, "etc/apt/apt.conf")', aptConfigStart);
 assert.notEqual(aptConfigStart, -1, 'APT config generator must exist');
