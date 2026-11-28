@@ -1,5 +1,6 @@
 import React from 'react';
 import { Undo2, Redo2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { claimPointerGesture, GESTURE_POLICY, ownsPointerGesture, releasePointerGesture } from '../services/gestureSystem';
 
 interface AndroidSymbolBarProps {
   tabSize: number;
@@ -81,6 +82,7 @@ export const AndroidSymbolBar: React.FC<AndroidSymbolBarProps> = ({
     if (!target) return;
     const index = Number(target.dataset.symbolIndex);
     if (!Number.isInteger(index) || index < 0 || index >= symbols.length) return;
+    if (!claimPointerGesture(e.pointerId, 'editor-symbol-strip')) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     lastTouchAtRef.current = Date.now();
@@ -97,10 +99,10 @@ export const AndroidSymbolBar: React.FC<AndroidSymbolBarProps> = ({
 
   const handleStripPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const swipe = swipeRef.current;
-    if (!swipe || swipe.pointerId !== e.pointerId) return;
+    if (!swipe || swipe.pointerId !== e.pointerId || !ownsPointerGesture(e.pointerId, 'editor-symbol-strip')) return;
     e.preventDefault();
     const deltaX = e.clientX - swipe.startX;
-    if (Math.abs(deltaX) > 6 || Math.abs(e.clientY - swipe.startY) > 6) swipe.moved = true;
+    if (Math.abs(deltaX) > GESTURE_POLICY.tapSlop || Math.abs(e.clientY - swipe.startY) > GESTURE_POLICY.tapSlop) swipe.moved = true;
     if (swipe.moved) {
       const maxScroll = Math.max(0, e.currentTarget.scrollWidth - e.currentTarget.clientWidth);
       e.currentTarget.scrollLeft = Math.max(0, Math.min(maxScroll, swipe.startScrollLeft - deltaX));
@@ -114,18 +116,20 @@ export const AndroidSymbolBar: React.FC<AndroidSymbolBarProps> = ({
 
   const finishStripPointer = (e: React.PointerEvent<HTMLDivElement>) => {
     const swipe = swipeRef.current;
-    if (!swipe || swipe.pointerId !== e.pointerId) return;
+    if (!swipe || swipe.pointerId !== e.pointerId || !ownsPointerGesture(e.pointerId, 'editor-symbol-strip')) return;
     e.preventDefault();
     const selected = symbols[swipe.selectedIndex];
     swipeRef.current = null;
     setActiveSymbolIndex(null);
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    releasePointerGesture(e.pointerId, 'editor-symbol-strip');
     // A tap inserts; a drag is navigation/selection only and must never type on release.
     if (selected && !swipe.moved) onInsert(selected.insert, selected.offset ?? 0);
   };
 
   const cancelStripPointer = (e: React.PointerEvent<HTMLDivElement>) => {
     if (swipeRef.current?.pointerId !== e.pointerId) return;
+    releasePointerGesture(e.pointerId, 'editor-symbol-strip');
     swipeRef.current = null;
     setActiveSymbolIndex(null);
   };
@@ -152,7 +156,7 @@ export const AndroidSymbolBar: React.FC<AndroidSymbolBarProps> = ({
       onPointerCancel={cancelStripPointer}
       onLostPointerCapture={cancelStripPointer}
       onContextMenu={(e) => e.preventDefault()}
-      className="android-symbol-bar relative z-50 shrink-0 w-full self-stretch flex items-center gap-1.5 overflow-x-auto no-scrollbar px-2 py-1.5 bg-transparent select-none [touch-action:none] [-webkit-touch-callout:none] [-webkit-user-select:none]"
+      className="android-symbol-bar relative z-50 shrink-0 w-full self-stretch flex items-center gap-1.5 overflow-x-auto no-scrollbar px-2 py-1.5 bg-transparent select-none [touch-action:pan-y] [-webkit-touch-callout:none] [-webkit-user-select:none]"
       role="toolbar"
       aria-label="Android 觸控符號列"
     >
