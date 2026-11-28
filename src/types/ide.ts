@@ -205,6 +205,7 @@ export interface DroidPyNativeBridge {
   syncWorkspaceNavigation?: (profile: string, phoneDestination: string, tabletDestination: string, overlay: string, splitEnabled: boolean) => string;
   getWorkspaceNavigationState?: () => string;
   handleWorkspaceBack?: () => string;
+  openNativeSettings?: (settingsJson: string) => void;
 }
 
 declare global {
