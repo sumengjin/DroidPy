@@ -40,6 +40,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.viewinterop.AndroidView
+import org.droidpy.app.ui.navigation.WorkspaceNavigationState
+import org.droidpy.app.ui.navigation.WorkspaceDestination
+import org.droidpy.app.ui.navigation.WorkspaceProfile
+import org.droidpy.app.ui.navigation.WorkspaceOverlay
 import org.droidpy.app.ui.theme.DroidPyTheme
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -74,6 +78,7 @@ class MainActivity : AppCompatActivity() {
     private var trustedAppOrigin: String? = null
     private var trustedLocalWebPath: String? = null
     private var lastBackPressedAt: Long = 0L
+    private val workspaceNavigationState by lazy { WorkspaceNavigationState() }
     private var exitToast: Toast? = null
     private val stateIoExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val updatePrefs by lazy { getSharedPreferences("droidpy_update_flow", Context.MODE_PRIVATE) }
@@ -212,6 +217,65 @@ class MainActivity : AppCompatActivity() {
                     isAppearanceLightNavigationBars = !isDark
                 }
             }
+        }
+
+        /**
+         * Transitional mirror of the React workspace state. React remains the
+         * visible UI owner until native Compose navigation is wired end-to-end.
+         */
+        @JavascriptInterface
+        fun syncWorkspaceNavigation(
+            profile: String,
+            phoneDestination: String,
+            tabletDestination: String,
+            overlay: String,
+            splitEnabled: Boolean
+        ): String {
+            fun <T : Enum<T>> enumOrDefault(type: Class<T>, value: String, fallback: T): T =
+                try { java.lang.Enum.valueOf(type, value.uppercase()) } catch (_: Exception) { fallback }
+
+            val nextProfile = enumOrDefault(
+                WorkspaceProfile::class.java, profile, WorkspaceProfile.PHONE_SINGLE
+            )
+            val nextPhone = enumOrDefault(
+                WorkspaceDestination::class.java, phoneDestination, WorkspaceDestination.EDITOR
+            )
+            val nextTablet = enumOrDefault(
+                WorkspaceDestination::class.java, tabletDestination, WorkspaceDestination.EDITOR
+            )
+            val nextOverlay = enumOrDefault(
+                WorkspaceOverlay::class.java, overlay, WorkspaceOverlay.NONE
+            )
+            workspaceNavigationState.setProfile(nextProfile)
+            workspaceNavigationState.navigatePhone(nextPhone)
+            workspaceNavigationState.navigateTablet(nextTablet)
+            workspaceNavigationState.setSplitEnabled(splitEnabled)
+            workspaceNavigationState.showOverlay(nextOverlay)
+
+            val state = workspaceNavigationState.snapshot
+            return JSONObject()
+                .put("profile", state.profile.name)
+                .put("phoneDestination", state.phoneDestination.name)
+                .put("tabletDestination", state.tabletDestination.name)
+                .put("overlay", state.overlay.name)
+                .put("splitEnabled", state.splitEnabled)
+                .put("splitRatio", state.splitRatio.toDouble())
+                .put("phoneHistory", org.json.JSONArray(state.phoneHistory.map { it.name }))
+                .toString()
+        }
+
+        @JavascriptInterface
+        fun getWorkspaceNavigationState(): String {
+            val state = workspaceNavigationState.snapshot
+            return JSONObject()
+                .put("profile", state.profile.name)
+                .put("phoneDestination", state.phoneDestination.name)
+                .put("tabletDestination", state.tabletDestination.name)
+                .put("overlay", state.overlay.name)
+                .put("splitEnabled", state.splitEnabled)
+                .put("splitRatio", state.splitRatio.toDouble())
+                .put("phoneHistory", org.json.JSONArray(state.phoneHistory.map { it.name }))
+                .toString()
         }
 
         @JavascriptInterface
