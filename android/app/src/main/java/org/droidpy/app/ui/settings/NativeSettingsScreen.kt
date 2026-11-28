@@ -42,18 +42,11 @@ import androidx.compose.ui.unit.dp
  * must not create further destinations. Complex managers may be hosted inside
  * a category, but should not introduce arbitrary nested settings routes.
  */
-enum class NativeSettingsCategory(
-    val title: String,
-    val summary: String
-) {
-    APPEARANCE("外觀與背景", "主題、動態背景與透明度"),
-    EDITOR("編輯器", "字體、縮排、換行與編輯輔助"),
-    WORKSPACE("工作區與操作", "工作區布局、手勢與操作方式"),
-    PYTHON("Python 與執行環境", "執行引擎與 Python 環境"),
-    PACKAGES("套件管理", "Termux APT 與 Python PyPI 套件"),
-    STORAGE("檔案與儲存", "工作檔案、備份與外部儲存"),
-    LANGUAGE("語言與一般", "介面語言及一般偏好"),
-    ABOUT("關於 DroidPy", "版本、更新與應用資訊")
+enum class NativeSettingsCategory(val titleKey: String, val summaryKey: String) {
+    APPEARANCE("appearance", "appearance_summary"), EDITOR("editor", "editor_summary"),
+    WORKSPACE("workspace", "workspace_summary"), PYTHON("python", "python_summary"),
+    PACKAGES("packages", "packages_summary"), STORAGE("storage", "storage_summary"),
+    LANGUAGE("language", "language_summary"), ABOUT("about", "about_summary")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,8 +54,10 @@ enum class NativeSettingsCategory(
 fun NativeSettingsScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    locale: String = "zh-TW",
     content: @Composable (NativeSettingsCategory) -> Unit
 ) {
+    val strings = NativeSettingsStrings(locale)
     var selectedCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedCategory = NativeSettingsCategory.values()
         .firstOrNull { it.name == selectedCategoryName }
@@ -78,10 +73,10 @@ fun NativeSettingsScreen(
             TopAppBar(
                 title = {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(selectedCategory?.title ?: "設定")
+                        Text(selectedCategory?.let { strings.get(it.titleKey) } ?: strings.get("settings"))
                         if (selectedCategory == null) {
                             Text(
-                                "依 Android 使用習慣整理設定",
+                                strings.get("settings_summary"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -91,11 +86,11 @@ fun NativeSettingsScreen(
                 navigationIcon = {
                     if (selectedCategory != null) {
                         TextButton(onClick = { selectedCategoryName = null }) {
-                            Text("‹ 返回")
+                            Text(strings.get("back"))
                         }
                     } else {
                         TextButton(onClick = onClose) {
-                            Text("完成")
+                            Text(strings.get("done"))
                         }
                     }
                 }
@@ -109,6 +104,7 @@ fun NativeSettingsScreen(
                         Row(Modifier.fillMaxSize()) {
                             CategoryList(
                                 selected = selectedCategory,
+                                locale = locale,
                                 onSelect = { selectedCategoryName = it.name },
                                 modifier = Modifier.width(300.dp).fillMaxHeight()
                             )
@@ -121,7 +117,7 @@ fun NativeSettingsScreen(
                             ) {
                                 if (selectedCategory == null) {
                                     Text(
-                                        "選擇左側分類以查看設定",
+                                        strings.get("choose_category"),
                                         modifier = Modifier.align(Alignment.Center),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -133,6 +129,7 @@ fun NativeSettingsScreen(
                     } else if (selectedCategory == null) {
                         CategoryList(
                             selected = null,
+                            locale = locale,
                             onSelect = { selectedCategoryName = it.name },
                             modifier = Modifier.fillMaxSize()
                         )
@@ -150,9 +147,11 @@ fun NativeSettingsScreen(
 @Composable
 private fun CategoryList(
     selected: NativeSettingsCategory?,
+    locale: String,
     onSelect: (NativeSettingsCategory) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = NativeSettingsStrings(locale)
     LazyColumn(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -170,13 +169,13 @@ private fun CategoryList(
                 ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
-                            category.title,
+                            strings.get(category.titleKey),
                             style = MaterialTheme.typography.titleMedium,
                             color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
                                 else MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            category.summary,
+                            strings.get(category.summaryKey),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
