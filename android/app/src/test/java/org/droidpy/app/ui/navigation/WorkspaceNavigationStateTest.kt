@@ -49,9 +49,7 @@ class WorkspaceNavigationStateTest {
         state.synchronizePhone(WorkspaceDestination.FILES)
 
         assertEquals(listOf(WorkspaceDestination.EDITOR), state.snapshot.phoneHistory)
-        assertEquals(BackDisposition.NOT_HANDLED, state.handleBack().takeIf {
-            state.snapshot.profile == WorkspaceProfile.TABLET_LANDSCAPE
-        })
+        assertEquals(BackDisposition.NOT_HANDLED, state.handleBack())
     }
 
     @Test
