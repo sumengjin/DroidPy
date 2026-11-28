@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [policy, divider, symbols, styles, designDoc, app, settingsWorkspace, codeEditor] = await Promise.all([
+const [policy, divider, symbols, styles, designDoc, app, settingsWorkspace, codeEditor, fileExplorer] = await Promise.all([
   readFile(new URL('../src/services/gestureSystem.ts', import.meta.url), 'utf8'),
   readFile(new URL('../src/components/TabletSplitLayout.tsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/components/AndroidSymbolBar.tsx', import.meta.url), 'utf8'),
@@ -10,6 +10,7 @@ const [policy, divider, symbols, styles, designDoc, app, settingsWorkspace, code
   readFile(new URL('../src/App.tsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/components/SettingsWorkspace.tsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/components/CodeEditor.tsx', import.meta.url), 'utf8'),
+  readFile(new URL('../src/components/FileExplorer.tsx', import.meta.url), 'utf8'),
 ]);
 
 assert.match(policy, /claimPointerGesture/);
@@ -24,6 +25,10 @@ assert.match(divider, /releasePointerGesture/);
 assert.match(symbols, /claimPointerGesture/);
 assert.match(symbols, /ownsPointerGesture/);
 assert.match(symbols, /releasePointerGesture/);
+assert.doesNotMatch(symbols, /onPointerDown=\{handleTouchSafe/);
+assert.match(symbols, /onClick=\{onUndo\}/);
+assert.match(symbols, /onClick=\{onRedo\}/);
+assert.doesNotMatch(fileExplorer, /onMouseDown=/);
 assert.match(styles, /--dp-touch-target/);
 assert.match(styles, /--dp-motion-fast/);
 assert.match(styles, /\.android-symbol-bar button \{\s*min-width: var\(--dp-touch-target\);\s*min-height: var\(--dp-touch-target\);/);
