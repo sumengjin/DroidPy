@@ -427,6 +427,27 @@ export default function App() {
     setMobileTab(destination === 'terminal' ? 'console' : destination);
   }, []);
   const tabletWorkspace = useTabletWorkspace();
+  // Transitional state mirror: native Kotlin now receives every workspace
+  // destination/profile transition, while React remains the rendered UI owner.
+  // This lets us validate native navigation state before switching authority.
+  useEffect(() => {
+    const profile = deviceClass === 'tablet'
+      ? (isLandscape ? 'TABLET_LANDSCAPE' : 'TABLET_PORTRAIT')
+      : 'PHONE_SINGLE';
+    const phoneDestination = mobileTab === 'console' ? 'TERMINAL' : mobileTab.toUpperCase();
+    const tabletDestination = tabletPaneTab.toUpperCase();
+    try {
+      window.DroidPyNative?.syncWorkspaceNavigation?.(
+        profile,
+        phoneDestination,
+        tabletDestination,
+        'NONE',
+        tabletSplit
+      );
+    } catch {
+      // The browser/PWA build has no native bridge; React remains functional.
+    }
+  }, [deviceClass, isLandscape, mobileTab, tabletPaneTab, tabletSplit]);
   const tabletSplit = tabletWorkspace.split;
   const tabletPaneTab = tabletWorkspace.activePane;
   const setTabletPaneTab = tabletWorkspace.setActivePane;
