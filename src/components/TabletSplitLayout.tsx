@@ -25,10 +25,25 @@ export function TabletSplitLayout({ split, orientation, children }: TabletSplitL
   const containerRef = useRef<HTMLDivElement>(null);
   const activePointerIdRef = useRef<number | null>(null);
 
-  useEffect(() => () => {
-    const pointerId = activePointerIdRef.current;
-    if (pointerId !== null) releasePointerGesture(pointerId, 'tablet-divider');
-    activePointerIdRef.current = null;
+  useEffect(() => {
+    const cancelActivePointer = () => {
+      const pointerId = activePointerIdRef.current;
+      if (pointerId !== null) releasePointerGesture(pointerId, 'tablet-divider');
+      activePointerIdRef.current = null;
+      setIsDragging(false);
+    };
+    const cancelWhenHidden = () => {
+      if (document.visibilityState === 'hidden') cancelActivePointer();
+    };
+    window.addEventListener('blur', cancelActivePointer);
+    document.addEventListener('visibilitychange', cancelWhenHidden);
+    return () => {
+      window.removeEventListener('blur', cancelActivePointer);
+      document.removeEventListener('visibilitychange', cancelWhenHidden);
+      const pointerId = activePointerIdRef.current;
+      if (pointerId !== null) releasePointerGesture(pointerId, 'tablet-divider');
+      activePointerIdRef.current = null;
+    };
   }, []);
   const [primaryPercent, setPrimaryPercent] = useState(58);
   const [isDragging, setIsDragging] = useState(false);
