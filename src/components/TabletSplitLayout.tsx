@@ -1,4 +1,4 @@
-import { Children, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode, type KeyboardEvent } from 'react';
+import { Children, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { claimPointerGesture, ownsPointerGesture, releasePointerGesture } from '../services/gestureSystem';
 
@@ -24,6 +24,12 @@ export function TabletSplitLayout({ split, orientation, children }: TabletSplitL
   const panes = Children.toArray(children).filter(Boolean);
   const containerRef = useRef<HTMLDivElement>(null);
   const activePointerIdRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    const pointerId = activePointerIdRef.current;
+    if (pointerId !== null) releasePointerGesture(pointerId, 'tablet-divider');
+    activePointerIdRef.current = null;
+  }, []);
   const [primaryPercent, setPrimaryPercent] = useState(58);
   const [isDragging, setIsDragging] = useState(false);
   const [bounds, setBounds] = useState<ContainerBounds>({ left: 0, top: 0, width: 0, height: 0 });
