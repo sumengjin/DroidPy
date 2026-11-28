@@ -830,41 +830,59 @@ export default function App() {
       if (window.__droidpyCloseSearch?.()) return true;
 
       const ov = overlayStateRef.current;
-      if (ov.showUpdateModal) {
-        setShowUpdateModal(false);
-        return true;
+      if (ov.settingsWorkspaceOpen && window.__droidpySettingsBack?.()) return true;
+
+      // Kotlin owns the workspace Back stack. React only applies the returned
+      // transition to its still-legacy rendered surfaces during migration.
+      try {
+        const raw = window.DroidPyNative?.handleWorkspaceBack?.();
+        if (raw) {
+          const nativeBack = JSON.parse(raw) as {
+            disposition?: string;
+            phoneDestination?: string;
+          };
+          if (nativeBack.disposition === 'CLOSE_OVERLAY') {
+            if (ov.showUpdateModal) setShowUpdateModal(false);
+            else if (ov.showLogsModal) setShowLogsModal(false);
+            else if (ov.showHelpModal) setShowHelpModal(false);
+            else if (ov.scriptExamplesVisible) setScriptExamplesVisible(false);
+            else if (ov.settingsWorkspaceOpen) {
+              setSettingsWorkspaceOpen(false);
+              if (mobileTabRef.current === 'packages') setMobileTab(packageReturnTabRef.current);
+            }
+            return true;
+          }
+          if (nativeBack.disposition === 'POP_PHONE_HISTORY' ||
+              nativeBack.disposition === 'RETURN_TO_EDITOR') {
+            const destination = nativeBack.phoneDestination;
+            const nextTab: MobileTab = destination === 'TERMINAL' ? 'console'
+              : destination === 'FILES' ? 'files'
+              : destination === 'BROWSER' ? 'browser' : 'editor';
+            suppressMobileTabHistoryRef.current = true;
+            setMobileTab(nextTab);
+            return true;
+          }
+          if (nativeBack.disposition === 'NOT_HANDLED') return false;
+        }
+      } catch {
+        // Browser/PWA and older bridge versions retain the compatibility path.
       }
-      if (ov.showLogsModal) {
-        setShowLogsModal(false);
-        return true;
-      }
-      if (ov.showHelpModal) {
-        setShowHelpModal(false);
-        return true;
-      }
-      if (ov.scriptExamplesVisible) {
-        setScriptExamplesVisible(false);
-        return true;
-      }
+
+      // Compatibility fallback for PWA builds and older native APKs.
+      if (ov.showUpdateModal) { setShowUpdateModal(false); return true; }
+      if (ov.showLogsModal) { setShowLogsModal(false); return true; }
+      if (ov.showHelpModal) { setShowHelpModal(false); return true; }
+      if (ov.scriptExamplesVisible) { setScriptExamplesVisible(false); return true; }
       if (ov.settingsWorkspaceOpen) {
-        if (window.__droidpySettingsBack?.()) return true;
         setSettingsWorkspaceOpen(false);
         if (mobileTabRef.current === 'packages') setMobileTab(packageReturnTabRef.current);
         return true;
       }
-      if (isPhoneLayoutRef.current) {
-        const previousTab = mobileTabHistoryRef.current.pop();
-        if (previousTab && previousTab !== mobileTabRef.current) {
-          suppressMobileTabHistoryRef.current = true;
-          setMobileTab(previousTab);
-          return true;
-        }
-        if (mobileTabRef.current !== 'editor') {
-          mobileTabHistoryRef.current = [];
-          suppressMobileTabHistoryRef.current = true;
-          setMobileTab('editor');
-          return true;
-        }
+      if (isPhoneLayoutRef.current && mobileTabRef.current !== 'editor') {
+        mobileTabHistoryRef.current = [];
+        suppressMobileTabHistoryRef.current = true;
+        setMobileTab('editor');
+        return true;
       }
       return false;
     };
