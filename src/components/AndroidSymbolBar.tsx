@@ -57,10 +57,25 @@ export const AndroidSymbolBar: React.FC<AndroidSymbolBarProps> = ({
   const lastTouchAtRef = React.useRef(0);
   const [activeSymbolIndex, setActiveSymbolIndex] = React.useState<number | null>(null);
 
-  React.useEffect(() => () => {
-    const swipe = swipeRef.current;
-    if (swipe) releasePointerGesture(swipe.pointerId, 'editor-symbol-strip');
-    swipeRef.current = null;
+  React.useEffect(() => {
+    const cancelActiveSwipe = () => {
+      const swipe = swipeRef.current;
+      if (swipe) releasePointerGesture(swipe.pointerId, 'editor-symbol-strip');
+      swipeRef.current = null;
+      setActiveSymbolIndex(null);
+    };
+    const cancelWhenHidden = () => {
+      if (document.visibilityState === 'hidden') cancelActiveSwipe();
+    };
+    window.addEventListener('blur', cancelActiveSwipe);
+    document.addEventListener('visibilitychange', cancelWhenHidden);
+    return () => {
+      window.removeEventListener('blur', cancelActiveSwipe);
+      document.removeEventListener('visibilitychange', cancelWhenHidden);
+      const swipe = swipeRef.current;
+      if (swipe) releasePointerGesture(swipe.pointerId, 'editor-symbol-strip');
+      swipeRef.current = null;
+    };
   }, []);
 
   const findSymbolAtX = (container: HTMLDivElement, clientX: number): number | null => {
