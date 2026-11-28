@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [policy, divider, symbols, styles, designDoc, app] = await Promise.all([
+const [policy, divider, symbols, styles, designDoc, app, settingsWorkspace, codeEditor] = await Promise.all([
   readFile(new URL('../src/services/gestureSystem.ts', import.meta.url), 'utf8'),
   readFile(new URL('../src/components/TabletSplitLayout.tsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/components/AndroidSymbolBar.tsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/index.css', import.meta.url), 'utf8'),
   readFile(new URL('../docs/WORKSPACE_DESIGN.md', import.meta.url), 'utf8'),
-  readFile(new URL('../src/App.tsx', import.meta.url), 'utf8'),
+  readFile(new URL('../src/App.tsx', import.meta.url), 'utf8'),\n  readFile(new URL('../src/components/SettingsWorkspace.tsx', import.meta.url), 'utf8'),\n  readFile(new URL('../src/components/CodeEditor.tsx', import.meta.url), 'utf8'),
 ]);
 
 assert.match(policy, /claimPointerGesture/);
