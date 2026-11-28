@@ -384,6 +384,7 @@
 
 .dp-phone-nav-item {
   position: relative;
+  min-height: 56px;
   border: 0;
   transition: color var(--dp-motion-fast) ease, opacity var(--dp-motion-fast) ease;
   -webkit-tap-highlight-color: transparent;
