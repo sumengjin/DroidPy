@@ -72,6 +72,7 @@ jobs:
           npm run check:package-inventory
           npm run check:apt-security
           npm run check:interaction-system
+          npm run check:native-android
           npm run build
 
       - name: 上傳離線前端建置產物
