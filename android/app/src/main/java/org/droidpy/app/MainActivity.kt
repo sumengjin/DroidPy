@@ -171,7 +171,7 @@ class MainActivity : AppCompatActivity() {
             val detail = "Unable to prepare shared diagnostic log: ${error.javaClass.simpleName}: ${error.message}"
             android.util.Log.e("DroidPy", detail, error)
             try {
-                File(filesDir, "droidpy_native.log").appendText("[${System.currentTimeMillis()}] [Storage] $detail\\n", Charsets.UTF_8)
+                File(filesDir, "droidpy_native.log").appendText("[${System.currentTimeMillis()}] [Storage] $detail\n", Charsets.UTF_8)
             } catch (_: Exception) { }
             null
         }
@@ -181,7 +181,9 @@ class MainActivity : AppCompatActivity() {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val uri = getSharedDiagnosticLogUri() ?: return
-                contentResolver.openOutputStream(uri, if (reset) "rwt" else "wa")?.bufferedWriter(Charsets.UTF_8)?.use {
+                val output = contentResolver.openOutputStream(uri, if (reset) "rwt" else "wa")
+                    ?: throw IllegalStateException("ContentResolver returned no output stream for $uri")
+                output.bufferedWriter(Charsets.UTF_8).use {
                     if (line.isNotEmpty()) it.append(line)
                     if (line.isNotEmpty() && !line.endsWith("\n")) it.newLine()
                 }
@@ -196,7 +198,7 @@ class MainActivity : AppCompatActivity() {
             val detail = "Unable to write shared diagnostic log: ${error.javaClass.simpleName}: ${error.message}"
             android.util.Log.e("DroidPy", detail, error)
             try {
-                File(filesDir, "droidpy_native.log").appendText("[${System.currentTimeMillis()}] [Storage] $detail\\n", Charsets.UTF_8)
+                File(filesDir, "droidpy_native.log").appendText("[${System.currentTimeMillis()}] [Storage] $detail\n", Charsets.UTF_8)
             } catch (_: Exception) { }
         }
     }
