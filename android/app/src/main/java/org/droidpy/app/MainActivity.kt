@@ -37,7 +37,9 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.viewinterop.AndroidView
@@ -47,6 +49,9 @@ import org.droidpy.app.ui.navigation.WorkspaceDestination
 import org.droidpy.app.ui.navigation.WorkspaceProfile
 import org.droidpy.app.ui.navigation.WorkspaceOverlay
 import org.droidpy.app.ui.theme.DroidPyTheme
+import org.droidpy.app.ui.settings.NativeEditorPreferences
+import org.droidpy.app.ui.settings.NativeSettingsScreen
+import org.droidpy.app.ui.settings.NativeSettingsCategoryContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -89,6 +94,8 @@ class MainActivity : AppCompatActivity() {
     private var trustedLocalWebPath: String? = null
     private var lastBackPressedAt: Long = 0L
     private val workspaceNavigationState by lazy { WorkspaceNavigationState() }
+    private val nativeSettingsOpen = mutableStateOf(false)
+    private val nativeSettingsPreferences = mutableStateOf(NativeEditorPreferences())
 
     private fun restoreWorkspaceNavigationState(savedState: Bundle?) {
         if (savedState == null) return
@@ -418,6 +425,26 @@ class MainActivity : AppCompatActivity() {
                 .put("splitRatio", state.splitRatio.toDouble())
                 .put("phoneHistory", org.json.JSONArray(state.phoneHistory.map { it.name }))
                 .toString()
+        }
+
+        @JavascriptInterface
+        fun openNativeSettings(settingsJson: String) {
+            val incoming = try { JSONObject(settingsJson) } catch (_: Exception) { JSONObject() }
+            val next = NativeEditorPreferences(
+                fontSize = incoming.optInt("fontSize", 14).coerceIn(11, 22),
+                tabSize = incoming.optInt("tabSize", 4).let { if (it == 2) 2 else 4 },
+                wordWrap = incoming.optBoolean("wordWrap", true),
+                showSymbolBar = incoming.optBoolean("showSymbolBar", true),
+                theme = incoming.optString("theme", "dark"),
+                locale = incoming.optString("locale", "zh-TW"),
+                enable3dBg = incoming.optBoolean("enable3dBg", true),
+                atmosphere3dMode = incoming.optString("atmosphere3dMode", "auto"),
+                workspaceTransparency = incoming.optInt("workspaceTransparency", 35).coerceIn(0, 100)
+            )
+            runOnUiThread {
+                nativeSettingsPreferences.value = next
+                nativeSettingsOpen.value = true
+            }
         }
 
         @JavascriptInterface
@@ -1112,10 +1139,42 @@ class MainActivity : AppCompatActivity() {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 DroidPyTheme {
-                    AndroidView(
-                        factory = { webView },
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    Box(Modifier.fillMaxSize()) {
+                        AndroidView(
+                            factory = { webView },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        if (nativeSettingsOpen.value) {
+                            NativeSettingsScreen(
+                                onClose = { nativeSettingsOpen.value = false },
+                                modifier = Modifier.fillMaxSize()
+                            ) { category ->
+                                NativeSettingsCategoryContent(
+                                    category = category,
+                                    preferences = nativeSettingsPreferences.value,
+                                    onPreferencesChange = { next ->
+                                        nativeSettingsPreferences.value = next
+                                        val payload = JSONObject()
+                                            .put("fontSize", next.fontSize)
+                                            .put("tabSize", next.tabSize)
+                                            .put("wordWrap", next.wordWrap)
+                                            .put("showSymbolBar", next.showSymbolBar)
+                                            .put("theme", next.theme)
+                                            .put("locale", next.locale)
+                                            .put("enable3dBg", next.enable3dBg)
+                                            .put("atmosphere3dMode", next.atmosphere3dMode)
+                                            .put("workspaceTransparency", next.workspaceTransparency)
+                                            .toString()
+                                        webView.evaluateJavascript(
+                                            "window.__droidpyApplyNativeSettings?.(${JSONObject.quote(payload)})",
+                                            null
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
