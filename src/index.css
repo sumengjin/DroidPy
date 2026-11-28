@@ -831,9 +831,15 @@ button.dp-execution-control::after {
   grid-row: 4;
 }
 
-:is(.cm-panels-top, .cm-panels-bottom) .cm-search > button[name="replace"],
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > button[name="replace"] {
+  grid-row: 5;
+  grid-column: 1;
+  width: 100%;
+}
+
 :is(.cm-panels-top, .cm-panels-bottom) .cm-search > button[name="replaceAll"] {
   grid-row: 5;
+  grid-column: 3;
   width: 100%;
 }
 
