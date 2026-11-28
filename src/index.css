@@ -672,7 +672,8 @@ button.dp-execution-control::after {
   max-width: none;
   box-sizing: border-box;
   margin-inline: 0;
-  touch-action: none;
+  /* Keep vertical scrolling native; the component only claims horizontal drags. */
+  touch-action: pan-y;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
