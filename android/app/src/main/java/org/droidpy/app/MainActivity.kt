@@ -1225,8 +1225,8 @@ class MainActivity : AppCompatActivity() {
                                 };
                               };
                               const selectors = {
-                                main: 'main', header: 'header', nav: 'nav',
-                                buttons: 'button', editor: '.cm-editor',
+                                shell: '#root > div', main: 'main', header: 'header', nav: 'nav',
+                                buttons: 'button', editor: '.cm-editor', editorText: '.cm-content',
                                 terminal: '.terminal-console-surface',
                                 workspace: '[data-active-workspace]',
                                 alert: '[role="alert"]'
@@ -1238,22 +1238,64 @@ class MainActivity : AppCompatActivity() {
                                 counts[key] = found.length;
                                 first[key] = describe(found.find(visible) || found[0]);
                               }
+                              const styleOf = (el) => {
+                                if (!el) return null;
+                                const s = getComputedStyle(el);
+                                return {
+                                  color: s.color, backgroundColor: s.backgroundColor,
+                                  backgroundImage: s.backgroundImage,
+                                  fontSize: s.fontSize, lineHeight: s.lineHeight,
+                                  position: s.position, overflow: s.overflow,
+                                  height: s.height, minHeight: s.minHeight
+                                };
+                              };
+                              const hit = (x, y) => describe(document.elementFromPoint(x, y));
+                              const editorText = document.querySelector('.cm-content');
+                              const terminalText = document.querySelector('.terminal-console-surface');
+                              const shell = document.querySelector('#root > div');
                               return JSON.stringify({
                                 readyState: document.readyState,
+                                viewport: {
+                                  innerWidth: window.innerWidth, innerHeight: window.innerHeight,
+                                  clientWidth: document.documentElement.clientWidth,
+                                  clientHeight: document.documentElement.clientHeight,
+                                  visualWidth: window.visualViewport?.width ?? null,
+                                  visualHeight: window.visualViewport?.height ?? null,
+                                  visualScale: window.visualViewport?.scale ?? null,
+                                  dpr: window.devicePixelRatio
+                                },
                                 rootFound: !!root,
                                 rootChildren: root ? root.childElementCount : -1,
                                 elementCount: document.querySelectorAll('*').length,
-                                rootTextLength: root ? (root.innerText || '').trim().length : -1,
+                                rootText: root ? (root.innerText || '').trim().slice(0, 420) : '',
                                 counts, first,
+                                html: describe(document.documentElement),
                                 body: describe(document.body),
                                 root: describe(root),
-                                canvases: document.querySelectorAll('canvas').length,
-                                webglCanvases: document.querySelectorAll('canvas').length
+                                shell: describe(shell),
+                                styles: {
+                                  html: styleOf(document.documentElement),
+                                  body: styleOf(document.body),
+                                  root: styleOf(root),
+                                  shell: styleOf(shell),
+                                  main: styleOf(document.querySelector('main')),
+                                  header: styleOf(document.querySelector('header')),
+                                  editor: styleOf(document.querySelector('.cm-editor')),
+                                  editorText: styleOf(editorText),
+                                  terminal: styleOf(terminalText)
+                                },
+                                hitTests: {
+                                  topLeft: hit(12, 12),
+                                  headerCenter: hit(window.innerWidth / 2, 40),
+                                  editorCenter: hit(window.innerWidth * 0.28, window.innerHeight * 0.55),
+                                  terminalCenter: hit(window.innerWidth * 0.78, window.innerHeight * 0.55)
+                                },
+                                canvases: document.querySelectorAll('canvas').length
                               });
                             })();
                             """.trimIndent()
                         ) { result ->
-                            appendActivityLog("WebView", "Delayed DOM probe +${delayMs}ms: $nativeSize; $result")
+                            appendActivityLog("WebView", "Delayed DOM probe +${delayMs}ms: $nativeSize; crawlerOverlayVisible=${crawlerOverlay.visibility == View.VISIBLE}; $result")
                         }
                     }, delayMs)
                 }
