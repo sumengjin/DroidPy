@@ -1,0 +1,61 @@
+package org.droidpy.app.ui.navigation
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WorkspaceNavigationStateTest {
+    @Test
+    fun phoneNavigationBuildsBoundedBackHistory() {
+        val state = WorkspaceNavigationState()
+        state.navigatePhone(WorkspaceDestination.FILES)
+        state.navigatePhone(WorkspaceDestination.BROWSER)
+
+        assertEquals(WorkspaceDestination.BROWSER, state.snapshot.phoneDestination)
+        assertEquals(listOf(WorkspaceDestination.EDITOR, WorkspaceDestination.FILES), state.snapshot.phoneHistory)
+        assertEquals(BackDisposition.POP_PHONE_HISTORY, state.handleBack())
+        assertEquals(WorkspaceDestination.FILES, state.snapshot.phoneDestination)
+    }
+
+    @Test
+    fun overlayConsumesBackBeforeWorkspaceHistory() {
+        val state = WorkspaceNavigationState()
+        state.navigatePhone(WorkspaceDestination.FILES)
+        state.showOverlay(WorkspaceOverlay.SETTINGS)
+
+        assertEquals(BackDisposition.CLOSE_OVERLAY, state.handleBack())
+        assertEquals(WorkspaceOverlay.NONE, state.snapshot.overlay)
+        assertEquals(WorkspaceDestination.FILES, state.snapshot.phoneDestination)
+        assertEquals(BackDisposition.POP_PHONE_HISTORY, state.handleBack())
+    }
+
+    @Test
+    fun profileSwitchPreservesWorkspaceAcrossTabletRotation() {
+        val state = WorkspaceNavigationState()
+        state.navigatePhone(WorkspaceDestination.FILES)
+        state.setProfile(WorkspaceProfile.TABLET_LANDSCAPE)
+        assertEquals(WorkspaceDestination.FILES, state.snapshot.tabletDestination)
+
+        state.navigateTablet(WorkspaceDestination.TERMINAL)
+        state.setProfile(WorkspaceProfile.TABLET_PORTRAIT)
+        assertEquals(WorkspaceDestination.TERMINAL, state.snapshot.phoneDestination)
+    }
+
+    @Test
+    fun splitRatioIsClampedToUsableRange() {
+        val state = WorkspaceNavigationState()
+        state.setSplitRatio(0.99f)
+        assertEquals(0.72f, state.snapshot.splitRatio)
+        state.setSplitRatio(0.1f)
+        assertEquals(0.32f, state.snapshot.splitRatio)
+        assertTrue(state.snapshot.splitEnabled)
+    }
+
+    @Test
+    fun tabletLandscapeDoesNotConsumePhoneBackHistory() {
+        val state = WorkspaceNavigationState()
+        state.navigatePhone(WorkspaceDestination.FILES)
+        state.setProfile(WorkspaceProfile.TABLET_LANDSCAPE)
+        assertEquals(BackDisposition.NOT_HANDLED, state.handleBack())
+    }
+}
