@@ -14,8 +14,8 @@ const bundle = await build({
   plugins: [{
     name: 'raw-android-kotlin',
     setup(build) {
-      build.onResolve({ filter: /\\?raw$/ }, (args) => ({
-        path: path.resolve(args.resolveDir, args.path.replace(/\\?raw$/, '')),
+      build.onResolve({ filter: /\?raw$/ }, (args) => ({
+        path: path.resolve(args.resolveDir, args.path.replace(/\?raw$/, '')),
         namespace: 'raw-android-kotlin',
       }));
       build.onLoad({ filter: /.*/, namespace: 'raw-android-kotlin' }, (args) => ({
