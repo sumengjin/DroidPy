@@ -109,9 +109,9 @@ fun NativeSettingsScreen(
                                 onSelect = { selectedCategoryName = it.name },
                                 modifier = Modifier.width(300.dp).fillMaxHeight()
                             )
-                            HorizontalDivider(
-                                modifier = Modifier.fillMaxHeight().width(1.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant
+                            Box(
+                                Modifier.width(1.dp).fillMaxHeight()
+                                    .background(MaterialTheme.colorScheme.outlineVariant)
                             )
                             Box(
                                 Modifier.weight(1f).fillMaxHeight().padding(horizontal = 24.dp, vertical = 16.dp)
