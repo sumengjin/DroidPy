@@ -25,13 +25,14 @@ for (const file of defaultWorkspaceFiles) {
   }
 }
 
-const distDir = path.join(rootDir, 'dist');
+const outputDir = process.env.DROIDPY_ANDROID_BUILD === 'true' ? 'dist-android' : 'dist';
+const distDir = path.join(rootDir, outputDir);
 const wwwDir = path.join(androidDir, 'app', 'src', 'main', 'assets', 'www');
 if (fs.existsSync(distDir)) {
   fs.rmSync(wwwDir, { recursive: true, force: true });
   fs.mkdirSync(wwwDir, { recursive: true });
   fs.cpSync(distDir, wwwDir, { recursive: true, force: true });
-  console.log('已將 PWA 相容資產同步至 Android assets/www。');
+  console.log(`已將 ${outputDir} 相容資產同步至 Android assets/www。`);
 }
 
 console.log('Android 專案來源：受版本控制的 Kotlin / Gradle 原始碼。');
