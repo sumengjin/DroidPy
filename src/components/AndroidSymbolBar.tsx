@@ -116,7 +116,8 @@ export const AndroidSymbolBar: React.FC<AndroidSymbolBarProps> = ({
 
   const finishStripPointer = (e: React.PointerEvent<HTMLDivElement>) => {
     const swipe = swipeRef.current;
-    if (!swipe || swipe.pointerId !== e.pointerId || !ownsPointerGesture(e.pointerId, 'editor-symbol-strip')) return;
+    if (!swipe || swipe.pointerId !== e.pointerId) return;
+    const gestureOwned = ownsPointerGesture(e.pointerId, 'editor-symbol-strip');
     e.preventDefault();
     const selected = symbols[swipe.selectedIndex];
     swipeRef.current = null;
@@ -124,7 +125,7 @@ export const AndroidSymbolBar: React.FC<AndroidSymbolBarProps> = ({
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
     releasePointerGesture(e.pointerId, 'editor-symbol-strip');
     // A tap inserts; a drag is navigation/selection only and must never type on release.
-    if (selected && !swipe.moved) onInsert(selected.insert, selected.offset ?? 0);
+    if (gestureOwned && selected && !swipe.moved) onInsert(selected.insert, selected.offset ?? 0);
   };
 
   const cancelStripPointer = (e: React.PointerEvent<HTMLDivElement>) => {
