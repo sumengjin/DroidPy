@@ -190,6 +190,7 @@ declare global {
   interface Window {
     __droidpyHandleBack?: () => boolean;
     __droidpyCloseSearch?: () => boolean;
+    __droidpyApplyNativeSettings?: (patch: string) => void;
   }
 }
 
@@ -2432,6 +2433,18 @@ export default function App() {
     setSettings((prev) => ({ ...prev, ...patch }));
   }, []);
 
+  useEffect(() => {
+    window.__droidpyApplyNativeSettings = (rawPatch: string) => {
+      try {
+        const patch = JSON.parse(rawPatch) as Partial<EditorSettings>;
+        handleUpdateSettings(patch);
+      } catch {
+        appLog('settings', 'Rejected malformed native settings update');
+      }
+    };
+    return () => { delete window.__droidpyApplyNativeSettings; };
+  }, [handleUpdateSettings]);
+
   const handleResetWorkspace = useCallback(() => {
     setFiles(DEFAULT_FILES);
     setActiveFileId(DEFAULT_FILES[0].id);
@@ -3116,9 +3129,13 @@ export default function App() {
   const isCoreLoading = executionEngine === 'pyodide' && pyodideStatus === 'loading';
 
   const openSettingsWorkspace = useCallback((sec: SettingsWorkspaceSection = 'termux') => {
+    if (window.DroidPyNative?.isNativeApp?.() && window.DroidPyNative.openNativeSettings) {
+      window.DroidPyNative.openNativeSettings(JSON.stringify(settings));
+      return;
+    }
     setSettingsWorkspaceSection(sec);
     setSettingsWorkspaceOpen(true);
-  }, []);
+  }, [settings]);
 
   const activeThemeMeta = getThemeMeta(settings.theme);
   const is3dBgActive = settings.enable3dBg !== false;
@@ -3234,7 +3251,7 @@ export default function App() {
             setScriptExamplesVisible(false);
             tabletWorkspace.navigate(destination);
           }}
-          onOpenSettings={() => setSettingsWorkspaceOpen(true)}
+          onOpenSettings={() => openSettingsWorkspace('termux')}
           tabletSplit={tabletSplit}
           onToggleSplit={tabletWorkspace.toggleSplit}
           execution={{
