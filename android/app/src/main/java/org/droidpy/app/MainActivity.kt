@@ -1138,7 +1138,7 @@ class MainActivity : AppCompatActivity() {
         val composeRoot = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
-                DroidPyTheme {
+                DroidPyTheme(themeId = nativeSettingsPreferences.value.theme) {
                     Box(Modifier.fillMaxSize()) {
                         AndroidView(
                             factory = { webView },
