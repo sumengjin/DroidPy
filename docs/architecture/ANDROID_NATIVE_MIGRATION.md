@@ -120,7 +120,8 @@ DroidPy 的 Android 產品採用 **Kotlin-first / Android-native-first**：
 - [x] 建立 `GestureCoordinator.kt`：統一手勢所有權與優先級，覆蓋層可搶占較低優先級手勢。
 - [x] 新增 GestureCoordinator JVM 單元測試，並在 APK CI 中執行 `testDebugUnitTest`。
 - [x] 將 Compose 根介面接入 `MainActivity`：`ComposeView` + `DroidPyTheme` + `AndroidView` 承載既有主 WebView；Crawler WebView 仍是獨立原生 overlay。
-- [ ] Compose 根介面接管原生導航/工作區狀態，再逐步替換 WebView 內部 React 工作區。
+- [x] 建立純 Kotlin `WorkspaceNavigationState` 導航狀態 reducer：統一手機 Back 歷史、覆蓋層優先級、手機/平板方向切換與分割比例範圍；新增 JVM 單元測試。
+- [ ] 將 reducer 接入 MainActivity/Compose 與 WebView 過渡橋接，建立單一狀態所有權；目前 React 仍是實際 UI 狀態來源，尚未宣稱已接管。
 - [ ] 遷移 Insets、IME、Back、主題及工作區狀態；建立手機、平板橫屏、平板直屏與旋轉狀態驗收矩陣。
 - 過渡期間保留舊 Web UI 作為可回退相容層，不允許兩套導航/狀態系統互相爭奪。
 
@@ -198,4 +199,4 @@ Phase 1 的第一個工程交付不是重寫畫面，而是把目前藏在 `src/
 
 抽離時先保存生成器輸出的基準快照，逐項比較 package、manifest、Kotlin source、Gradle dependencies、權限、assets、Bridge endpoints 和簽名設定。比對完成後才讓 CI 改為直接建置；舊生成器/匯出流程在相容性確認前不能刪除。
 
-**目前狀態：** Phase 1 原生來源抽離及 Phase 2 Compose 基礎已建立。Compose 根容器已接入 `MainActivity`，目前以 AndroidView 安全承載既有主 WebView，並保留獨立 Crawler WebView overlay；這是原生宿主接線，不代表 React UI 已被替換。CI run `46172560195`（run #1187）前端檢查、Kotlin 單元測試、ARM64 Debug APK、簽名驗證與 Artifact 上傳均成功；Release job依 Draft PR 條件 skipped。手機/平板實機驗收及完整舊新 APK metadata 等價性比對仍未完成。
+**目前狀態：** Phase 1 原生來源抽離及 Phase 2 Compose 基礎已建立。Compose 根容器已接入 `MainActivity`，目前以 AndroidView 安全承載既有主 WebView，並保留獨立 Crawler WebView overlay；這是原生宿主接線，不代表 React UI 已被替換。新增純 Kotlin `WorkspaceNavigationState` reducer 與五項 JVM 測試，涵蓋手機返回歷史、覆蓋層先關閉、平板方向切換、分割比例限制及橫屏返回行為；目前 reducer 尚未接入 UI，React 仍是實際狀態來源。CI run `46172897103`（run #1188）前端/Python 檢查、Kotlin 單元測試、ARM64 Debug APK、簽名驗證與 Artifact 上傳均成功；Release job依 Draft PR 條件 skipped。手機/平板實機驗收及完整舊新 APK metadata 等價性比對仍未完成。
