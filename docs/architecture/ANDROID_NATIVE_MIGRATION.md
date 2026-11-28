@@ -198,4 +198,4 @@ Phase 1 的第一個工程交付不是重寫畫面，而是把目前藏在 `src/
 
 抽離時先保存生成器輸出的基準快照，逐項比較 package、manifest、Kotlin source、Gradle dependencies、權限、assets、Bridge endpoints 和簽名設定。比對完成後才讓 CI 改為直接建置；舊生成器/匯出流程在相容性確認前不能刪除。
 
-**目前狀態：** Phase 1 原生來源抽離及 Phase 2 Compose 基礎已建立。Compose 根容器已接入 `MainActivity`，目前以 AndroidView 安全承載既有主 WebView，並保留獨立 Crawler WebView overlay；這是原生宿主接線，不代表 React UI 已被替換。CI run `46172355777`（run #1186）前端檢查已成功，Kotlin 單元測試與 ARM64 Debug APK 正在執行，最終結果待確認。手機/平板實機驗收及完整舊新 APK metadata 等價性比對仍未完成。
+**目前狀態：** Phase 1 原生來源抽離及 Phase 2 Compose 基礎已建立。Compose 根容器已接入 `MainActivity`，目前以 AndroidView 安全承載既有主 WebView，並保留獨立 Crawler WebView overlay；這是原生宿主接線，不代表 React UI 已被替換。CI run `46172560195`（run #1187）前端檢查、Kotlin 單元測試、ARM64 Debug APK、簽名驗證與 Artifact 上傳均成功；Release job依 Draft PR 條件 skipped。手機/平板實機驗收及完整舊新 APK metadata 等價性比對仍未完成。
