@@ -391,6 +391,22 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun handleWorkspaceBack(): String {
+            val disposition = workspaceNavigationState.handleBack()
+            val state = workspaceNavigationState.snapshot
+            return JSONObject()
+                .put("disposition", disposition.name)
+                .put("profile", state.profile.name)
+                .put("phoneDestination", state.phoneDestination.name)
+                .put("tabletDestination", state.tabletDestination.name)
+                .put("overlay", state.overlay.name)
+                .put("splitEnabled", state.splitEnabled)
+                .put("splitRatio", state.splitRatio.toDouble())
+                .put("phoneHistory", org.json.JSONArray(state.phoneHistory.map { it.name }))
+                .toString()
+        }
+
+        @JavascriptInterface
         fun getWorkspaceNavigationState(): String {
             val state = workspaceNavigationState.snapshot
             return JSONObject()
