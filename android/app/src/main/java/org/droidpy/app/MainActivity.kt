@@ -137,17 +137,74 @@ class MainActivity : AppCompatActivity() {
     // Stable and Beta installations must not contend for the same localhost port.
     private val bridgePort: Int get() = if (packageName.endsWith(".beta")) 8766 else 8765
 
+    // A user-visible copy is kept in shared internal storage (Downloads/DroidPy).
+    // The private filesDir copy remains the authoritative app-local diagnostic log.
+    @Volatile private var sharedDiagnosticLogUri: Uri? = null
+
+    private fun getSharedDiagnosticLogUri(): Uri? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        sharedDiagnosticLogUri?.let { return it }
+        return try {
+            val resolver = contentResolver
+            val relativePath = Environment.DIRECTORY_DOWNLOADS + "/DroidPy/"
+            val projection = arrayOf(MediaStore.MediaColumns._ID)
+            val selection = "\${MediaStore.MediaColumns.DISPLAY_NAME}=? AND \${MediaStore.MediaColumns.RELATIVE_PATH}=?"
+            val args = arrayOf("droidpy-startup.log", relativePath)
+            val existing = resolver.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, projection, selection, args, null)
+                ?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        android.content.ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cursor.getLong(0))
+                    } else null
+                }
+            val uri = existing ?: resolver.insert(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, "droidpy-startup.log")
+                    put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                }
+            )
+            sharedDiagnosticLogUri = uri
+            uri
+        } catch (error: Exception) {
+            android.util.Log.w("DroidPy", "Unable to prepare shared diagnostic log", error)
+            null
+        }
+    }
+
+    private fun writeSharedDiagnosticLog(line: String, reset: Boolean = false) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val uri = getSharedDiagnosticLogUri() ?: return
+                contentResolver.openOutputStream(uri, if (reset) "wt" else "wa")?.bufferedWriter(Charsets.UTF_8)?.use {
+                    if (line.isNotEmpty()) it.append(line)
+                    if (line.isNotEmpty() && !line.endsWith("\n")) it.newLine()
+                }
+            } else {
+                val base = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: filesDir
+                val target = File(base, "DroidPy/droidpy-startup.log")
+                target.parentFile?.mkdirs()
+                if (reset) target.writeText("", Charsets.UTF_8)
+                else if (line.isNotEmpty()) target.appendText(line + if (line.endsWith("\n")) "" else "\n", Charsets.UTF_8)
+            }
+        } catch (error: Exception) {
+            android.util.Log.w("DroidPy", "Unable to write shared diagnostic log", error)
+        }
+    }
+
     private fun appendActivityLog(tag: String, message: String) {
         try {
             val stamp = java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.US).format(java.util.Date())
+            val line = "[$stamp] [$tag] $message"
             val target = File(filesDir, "droidpy_native.log")
             target.parentFile?.mkdirs()
-            target.appendText("[$stamp] [$tag] $message\n", Charsets.UTF_8)
+            target.appendText(line + "\n", Charsets.UTF_8)
+            writeSharedDiagnosticLog(line)
             android.util.Log.i("DroidPy", "[$tag] $message")
         } catch (_: Exception) {
         }
     }
-
     // Class-level helper: startup code invokes this throughout the initialization thread.
     // Keep it outside the thread lambda so every call is in scope before execution.
     private fun appendStartupLog(tag: String, msg: String) {
@@ -165,7 +222,9 @@ class MainActivity : AppCompatActivity() {
                     val target = File(filesDir, "droidpy_native.log")
                     target.parentFile?.mkdirs()
                     val stack = android.util.Log.getStackTraceString(error)
-                    target.appendText("\n[$stamp] [FATAL] Uncaught exception on ${thread.name}:\n$stack\n", Charsets.UTF_8)
+                    val fatalText = "[$stamp] [FATAL] Uncaught exception on ${thread.name}:\n$stack\n"
+                    target.appendText("\n" + fatalText, Charsets.UTF_8)
+                    writeSharedDiagnosticLog(fatalText)
                     android.util.Log.e("DroidPy", "[FATAL] Uncaught exception on ${thread.name}: $stack")
                 } catch (_: Exception) {
                 }
@@ -997,6 +1056,8 @@ class MainActivity : AppCompatActivity() {
             File(filesDir, "droidpy_native.log").writeText("", Charsets.UTF_8)
         } catch (_: Exception) {
         }
+        // Start a fresh visible log for each app launch; no stale previous-session entries.
+        writeSharedDiagnosticLog("", reset = true)
         appendActivityLog("Startup", "MainActivity.onCreate entered")
         restoreWorkspaceNavigationState(savedInstanceState)
 
