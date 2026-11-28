@@ -59,6 +59,10 @@ class WorkspaceNavigationState(initial: WorkspaceNavigationSnapshot = WorkspaceN
     @Synchronized
     fun setProfile(profile: WorkspaceProfile): WorkspaceNavigationSnapshot {
         val old = current
+        // Reapplying the current profile must be idempotent. The JS bridge
+        // synchronizes on UI changes, and a same-profile call must not rewrite
+        // the active phone destination from a stale tablet destination.
+        if (old.profile == profile) return old
         val next = when (profile) {
             WorkspaceProfile.TABLET_LANDSCAPE -> old.copy(
                 profile = profile,
