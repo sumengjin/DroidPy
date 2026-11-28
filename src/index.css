@@ -338,14 +338,11 @@
   html {
     width: 100%;
     min-width: 0;
-    /* Android WebView can resolve the percentage-height root chain to 0px
-       even while the visual viewport and 100dvh app shell have real height.
-       Anchor the document root to the same dynamic viewport used by the shell
-       so hit testing and percentage-height descendants share one coordinate space. */
-    min-height: 100%;
-    height: 100%;
-    min-height: 100dvh;
-    height: 100dvh;
+    /* Use the exact pixel viewport already measured by App.tsx. Older Android
+       System WebViews may resolve 100dvh to 0px; 100% then collapses the root
+       chain and causes elementFromPoint() to hit only HTML. */
+    height: var(--droidpy-viewport-height, 100vh);
+    min-height: var(--droidpy-viewport-height, 100vh);
     overflow: hidden;
     touch-action: pan-x pan-y;
     -webkit-text-size-adjust: 100%;
@@ -355,9 +352,8 @@
   #root {
     width: 100%;
     min-width: 0;
-    min-height: 100%;
-    height: 100%;
-    min-height: 100dvh;
+    height: var(--droidpy-viewport-height, 100vh);
+    min-height: var(--droidpy-viewport-height, 100vh);
     overflow: hidden;
   }
 
