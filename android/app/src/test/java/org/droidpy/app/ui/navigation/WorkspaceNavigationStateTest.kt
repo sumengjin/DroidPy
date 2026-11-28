@@ -49,6 +49,24 @@ class WorkspaceNavigationStateTest {
     }
 
     @Test
+    fun applyingSameProfileDoesNotRewritePhoneDestinationOrBackHistory() {
+        val state = WorkspaceNavigationState(
+            WorkspaceNavigationSnapshot(
+                profile = WorkspaceProfile.PHONE_SINGLE,
+                phoneDestination = WorkspaceDestination.FILES,
+                tabletDestination = WorkspaceDestination.TERMINAL,
+                phoneHistory = listOf(WorkspaceDestination.EDITOR)
+            )
+        )
+
+        val snapshot = state.setProfile(WorkspaceProfile.PHONE_SINGLE)
+
+        assertEquals(WorkspaceDestination.FILES, snapshot.phoneDestination)
+        assertEquals(listOf(WorkspaceDestination.EDITOR), snapshot.phoneHistory)
+        assertEquals(WorkspaceDestination.TERMINAL, snapshot.tabletDestination)
+    }
+
+    @Test
     fun phoneNavigationBuildsBoundedBackHistory() {
         val state = WorkspaceNavigationState()
         state.navigatePhone(WorkspaceDestination.FILES)
