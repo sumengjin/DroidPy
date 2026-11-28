@@ -203,7 +203,8 @@ export interface DroidPyNativeBridge {
   saveBase64File?: (base64Data: string, fileName: string, mimeType: string) => void;
   copyToClipboard?: (text: string) => boolean;
   syncWorkspaceNavigation?: (profile: string, phoneDestination: string, tabletDestination: string, overlay: string, splitEnabled: boolean) => string;
-  getWorkspaceNavigationState?: () => string;\n  handleWorkspaceBack?: () => string;
+  getWorkspaceNavigationState?: () => string;
+  handleWorkspaceBack?: () => string;
 }
 
 declare global {
