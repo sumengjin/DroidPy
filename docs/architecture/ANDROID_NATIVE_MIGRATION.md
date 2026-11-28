@@ -193,4 +193,4 @@ Phase 1 的第一個工程交付不是重寫畫面，而是把目前藏在 `src/
 
 抽離時先保存生成器輸出的基準快照，逐項比較 package、manifest、Kotlin source、Gradle dependencies、權限、assets、Bridge endpoints 和簽名設定。比對完成後才讓 CI 改為直接建置；舊生成器/匯出流程在相容性確認前不能刪除。
 
-**目前狀態：** Phase 1 已完成第一批原生原始碼抽離與 CI 入口切換，等待直接 Gradle/ARM64 建置驗證；Compose 原生 UI 尚未開始，舊 React/WebView UI 仍保留作為相容層。
+**目前狀態：** Phase 1 的原始碼抽離、CI 直接建置、ARM64 Debug APK 與簽名驗證已通過。最新 CI run `46169892220`（run #1179）測試/網頁建置與 ARM64 Debug APK jobs 均成功，Release job依 Draft PR 條件 skipped。尚未完成實機驗收、完整舊新 APK metadata 等價性比對；Compose 原生 UI 尚未接管主畫面，React/WebView 仍是現行 UI 相容層。
