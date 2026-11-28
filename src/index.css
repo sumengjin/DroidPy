@@ -736,6 +736,36 @@ button.dp-execution-control::after {
 .cm-editor .cm-panels,
 .cm-editor .cm-panels-top,
 .cm-editor .cm-panels-bottom,
+/* Keep CodeMirror's native panel mounted, but center it against the complete
+   editor pane. Both top and bottom panel hosts use the same full-pane frame. */
+.dp-code-editor-container {
+  position: relative !important;
+  min-width: 0;
+  min-height: 0;
+}
+
+.dp-code-editor-container .cm-editor {
+  position: relative !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+}
+
+.dp-code-editor-container .cm-editor > .cm-panels-top,
+.dp-code-editor-container .cm-editor > .cm-panels-bottom {
+  position: absolute !important;
+  inset: 0 !important;
+  display: grid !important;
+  place-items: center !important;
+  box-sizing: border-box !important;
+  padding: 12px !important;
+  background: transparent !important;
+  border: 0 !important;
+  pointer-events: none !important;
+  z-index: 40 !important;
+}
+
 /* Keep search and replace controls in deliberate, predictable groups:
    search field → navigation actions → matching options → replace field → replace actions. */
 :is(.cm-panels-top, .cm-panels-bottom) .cm-search {
