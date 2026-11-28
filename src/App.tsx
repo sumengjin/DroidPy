@@ -391,8 +391,6 @@ export default function App() {
     return DEFAULT_SETTINGS;
   });
 
-  const deviceClassRef = useRef(deviceClass);
-  deviceClassRef.current = deviceClass;
   // Back navigation follows the active information architecture, not the hardware class.
   // Tablet portrait deliberately uses the phone workspace and must share its Back stack.
   const isPhoneLayoutRef = useRef(isPhoneLayout);
