@@ -19,6 +19,7 @@ import { useI18n } from '../services/i18n';
 import { OutdatedPackageInfo } from '../services/pyodideRuntime';
 import { TermuxOutdatedPipItem } from '../services/termuxBridge';
 import { getThemeMeta } from '../services/themes';
+import { claimPointerGesture, releasePointerGesture } from '../services/gestureSystem';
 
 declare global {
   interface Window { __droidpySettingsBack?: () => boolean; __droidpyToolsBack?: () => boolean; }
@@ -178,6 +179,9 @@ export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={t('neg_title')}
+      onPointerDownCapture={(event) => { claimPointerGesture(event.pointerId, 'overlay'); }}
+      onPointerUpCapture={(event) => { releasePointerGesture(event.pointerId, 'overlay'); }}
+      onPointerCancelCapture={(event) => { releasePointerGesture(event.pointerId, 'overlay'); }}
     >
       <aside
         onClick={(e) => e.stopPropagation()}
