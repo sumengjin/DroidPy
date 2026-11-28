@@ -237,3 +237,7 @@ Phase 1 的第一個工程交付不是重寫畫面，而是把目前藏在 `src/
 - 每次新的 Activity 啟動會清空本次啟動日誌，避免混入舊工作階段；未改動 Termux prefix、使用者工作區、腳本或 Crawler WebView 資料。
 - 未捕捉的原生致命例外也會同步寫入共用日誌，便於畫面空白或啟動失敗時直接從手機檔案管理器取回。
 - 此項改動仍須通過 Android ARM64 CI 與實機檢查；若 MediaStore 寫入被系統拒絕，App 私有日誌仍會保留，且不應影響主介面啟動。
+
+
+## 設定中心的 Android 原生資訊架構要求（使用者確認）
+設定入口不得多層巢狀（使用者稱為「俄羅斯娃娃化」）。首頁採單層分類列表；常用設定直接在分類頁使用 Switch、單選、Slider 等原生控件完成；簡單選項不另開子頁。只有套件、內部儲存、Termux 環境等真正複雜的管理任務才進入專用管理頁。手機使用單欄；平板寬屏可用左側分類 + 右側內容，但不增加導航深度。所有頁面採原生 top app bar、統一 Back/手勢 Back、Material 3 / Android Preference 資訊層級；禁止卡片套卡片、Dialog 疊 Dialog、無必要 BottomSheet 疊層及網頁式卡片牆。觸控目標至少 48dp。此規範及驗收條件詳見 `ANDROID_NATIVE_MODULE_BACKLOG.md` 的 N1 設定中心章節。
