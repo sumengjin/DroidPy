@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
@@ -66,11 +69,11 @@ fun NativeSettingsScreen(
 
     // One Back press returns from a category to the category list. There is no
     // category -> subcategory -> setting-item stack for ordinary preferences.
-    BackHandler(enabled = selectedCategory != null) {
-        selectedCategoryName = null
+    BackHandler(enabled = true) {
+        if (selectedCategory != null) selectedCategoryName = null else onClose()
     }
 
-    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.fillMaxSize()) {
             TopAppBar(
                 title = {
