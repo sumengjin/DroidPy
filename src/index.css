@@ -13,8 +13,8 @@
   --dp-radius-control: 10px;
   --dp-radius-surface: 16px;
   --dp-radius-overlay: 20px;
-  --dp-touch-target: 44px;
-  --dp-touch-target-comfortable: 48px;
+  --dp-touch-target: 48px;
+  --dp-touch-target-comfortable: 52px;
   --dp-motion-fast: 140ms;
   --dp-motion-standard: 220ms;
   --dp-motion-emphasis: 320ms;
