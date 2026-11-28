@@ -114,10 +114,14 @@ DroidPy 的 Android 產品採用 **Kotlin-first / Android-native-first**：
 
 ### Phase 2 — Kotlin/Compose 原生應用殼層
 
-- 建立 Kotlin Activity + Compose 根介面與單一狀態擁有者。
-- 先遷移導航、視窗自適應、Insets、IME、Back、主題及工作區狀態。
-- 暫時保留舊 Web UI 作為可回退的 legacy surface，不允許兩套導航/狀態系統互相爭奪。
-- 手機、平板橫屏、平板直屏與旋轉狀態建立自動化和實機驗收矩陣。
+- [x] 加入 Jetpack Compose、Material 3、Activity Compose 與 Compose compiler 設定。
+- [x] 建立 `DroidPyTheme.kt`：共用色彩角色、字體、形狀、間距、觸控與動效 tokens。
+- [x] 建立 `AdaptiveWorkspaceLayout.kt`：手機/直屏單工作區、平板橫屏雙工作區與可拖曳分隔比例基礎。
+- [x] 建立 `GestureCoordinator.kt`：統一手勢所有權與優先級，覆蓋層可搶占較低優先級手勢。
+- [x] 新增 GestureCoordinator JVM 單元測試，並在 APK CI 中執行 `testDebugUnitTest`。
+- [ ] 將 Compose 根介面接入 `MainActivity`，先接管原生導航/工作區殼層，再逐步替換 WebView 內部 React 工作區。
+- [ ] 遷移 Insets、IME、Back、主題及工作區狀態；建立手機、平板橫屏、平板直屏與旋轉狀態驗收矩陣。
+- 過渡期間保留舊 Web UI 作為可回退相容層，不允許兩套導航/狀態系統互相爭奪。
 
 ### Phase 3 — 原生工作區逐一替換
 
@@ -193,4 +197,4 @@ Phase 1 的第一個工程交付不是重寫畫面，而是把目前藏在 `src/
 
 抽離時先保存生成器輸出的基準快照，逐項比較 package、manifest、Kotlin source、Gradle dependencies、權限、assets、Bridge endpoints 和簽名設定。比對完成後才讓 CI 改為直接建置；舊生成器/匯出流程在相容性確認前不能刪除。
 
-**目前狀態：** Phase 1 的原始碼抽離、CI 直接建置、ARM64 Debug APK 與簽名驗證已通過。最新 CI run `46169892220`（run #1179）測試/網頁建置與 ARM64 Debug APK jobs 均成功，Release job依 Draft PR 條件 skipped。尚未完成實機驗收、完整舊新 APK metadata 等價性比對；Compose 原生 UI 尚未接管主畫面，React/WebView 仍是現行 UI 相容層。
+**目前狀態：** Phase 1 原生來源抽離及 Phase 2 Compose 基礎已建立。最新 CI run `46170941003`（run #1184）前端檢查、Kotlin 單元測試、ARM64 Debug APK 與簽名驗證均成功，Release job依 Draft PR 條件 skipped。Compose tokens、adaptive layout 和 gesture coordinator 已編譯並測試，但尚未接入 `MainActivity` 接管畫面；React/WebView 仍是現行 UI。手機/平板實機驗收及完整舊新 APK metadata 等價性比對仍未完成。
