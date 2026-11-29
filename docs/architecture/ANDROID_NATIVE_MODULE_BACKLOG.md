@@ -271,3 +271,10 @@
 - `NativeWorkspaceRepository.loadJson` 對即時 JSON 使用既有嚴格 `LegacyWorkspaceSnapshotReader` 驗證；解析錯誤仍顯示 Invalid，不會回退成空清單。
 - 原生工作區頁優先使用最新即時鏡像；在尚未收到 JS 同步前才讀取既有磁碟快照。此通道仍是唯讀，React 仍是唯一資料擁有者。
 - 尚待 CI、Android WebView/Compose 生命週期及大檔案測試；目前沒有原生活動檔案切換或寫入 API。
+
+
+### N3 原生活動檔案切換請求（2026-11-29）
+- 原生檔案預覽提供「在編輯器中開啟」動作；Kotlin 透過 WebView CustomEvent 發出 fileId/requestId，不直接修改工作區資料。
+- React 收到請求後，先用最新 filesRef 驗證檔案 ID；不存在即回報失敗，存在才更新 activeFileId 並切到編輯器分頁。
+- React 將成功/失敗回覆送回 Kotlin；只有成功回覆且 ID 有效時才關閉原生管理頁，避免錯誤切換造成假成功。
+- 此版本不新增檔案內容寫入、刪除或重命名 API；React 仍是唯一工作區資料擁有者。尚待 CI 與裝置端 WebView/Compose 交互驗證。
