@@ -58,6 +58,8 @@ import org.droidpy.app.ui.settings.NativePythonEnvironmentScreen
 import org.droidpy.app.ui.settings.NativeAboutScreen
 import org.droidpy.app.ui.settings.NativeUpdaterScreen
 import org.droidpy.app.ui.settings.NativeUpdaterDownloadState
+import org.droidpy.app.ui.settings.NativeWorkspaceFilesScreen
+import org.droidpy.app.data.files.LegacyWorkspaceStorageKeys
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -1255,6 +1257,7 @@ class MainActivity : AppCompatActivity() {
                                             "termux", "python" -> "python"
                                             "files", "android", "storage" -> "storage"
                                             "settings", "about" -> "about"
+                                            "workspace" -> "workspace"
                                             else -> null
                                         }
                                     },
@@ -1283,6 +1286,12 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                         when (nativeManagerSection.value) {
+                            "workspace" -> NativeWorkspaceFilesScreen(
+                                snapshotFile = File(filesDir, LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE),
+                                locale = nativeSettingsPreferences.value.locale,
+                                onClose = { nativeManagerSection.value = null },
+                                modifier = Modifier.fillMaxSize()
+                            )
                             "packages" -> NativePackageManagerScreen(
                                 endpoint = "http://127.0.0.1:${bridgePort}",
                                 token = bridgeToken,
