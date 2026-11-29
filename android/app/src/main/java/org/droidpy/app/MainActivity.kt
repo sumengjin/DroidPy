@@ -109,6 +109,8 @@ class MainActivity : AppCompatActivity() {
     private val nativeSettingsPreferences = mutableStateOf(NativeEditorPreferences())
     private val storagePermissionRefreshKey = mutableStateOf(0)
     private val nativeUpdaterDownloadState = mutableStateOf(NativeUpdaterDownloadState())
+    private val nativeWorkspaceSnapshotJson = mutableStateOf<String?>(null)
+    private val nativeWorkspaceSnapshotRevision = mutableStateOf(0L)
 
     @Suppress("DEPRECATION")
     private fun getAppVersionName(): String = try {
@@ -507,6 +509,20 @@ class MainActivity : AppCompatActivity() {
                 nativeSettingsPreferences.value = next
                 nativeSettingsOpen.value = true
             }
+        }
+
+        /**
+         * Receives a bounded, read-only mirror of the current React workspace.
+         * It never writes the snapshot file or changes the WebView-owned state.
+         */
+        @JavascriptInterface
+        fun syncNativeWorkspaceSnapshot(json: String): Boolean {
+            if (json.isBlank() || json.length > 8 * 1024 * 1024) return false
+            runOnUiThread {
+                nativeWorkspaceSnapshotJson.value = json
+                nativeWorkspaceSnapshotRevision.value += 1L
+            }
+            return true
         }
 
         @JavascriptInterface
@@ -1288,6 +1304,8 @@ class MainActivity : AppCompatActivity() {
                         when (nativeManagerSection.value) {
                             "workspace" -> NativeWorkspaceFilesScreen(
                                 snapshotFile = File(filesDir, LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE),
+                                liveSnapshotJson = nativeWorkspaceSnapshotJson.value,
+                                liveSnapshotRevision = nativeWorkspaceSnapshotRevision.value,
                                 locale = nativeSettingsPreferences.value.locale,
                                 onClose = { nativeManagerSection.value = null },
                                 modifier = Modifier.fillMaxSize()
