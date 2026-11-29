@@ -240,3 +240,11 @@
   - 舊設定工作區的其他 Python／套件管理操作仍需逐項遷移，不能只因新增兩個偏好開關就宣稱整個管理頁完成。
   - 上述缺項必須先接上既有功能與安全邊界，再逐項驗收；不得以靜態文字或無效按鈕冒充功能。
 - 本次 Switch 整列觸控修正與設定稽核腳本已提交，等待最新 PR CI；CI 靜態檢查通過仍不等於 Android 真機互動測試。語言切換已有使用者實際確認通過的紀錄。
+
+### N2 原生工作區 Repository 第一階段（2026-11-29）
+- 新增 `data/files/NativeWorkspaceRepository.kt`，將既有 Android 私有快照的唯讀讀取責任集中到 Kotlin repository。
+- 提供明確結果：Missing、Ready、Invalid、Unavailable；損壞 JSON 不會被誤判成空工作區，也不會自動修復或覆寫來源。
+- 提供 active file 與 editor history 的型別化查找；保留原始檔案順序與 `externalPath`。
+- 新增單元測試：有效快照讀取且來源 bytes 不變、缺少檔案不會被建立、損壞 JSON 明確回報、活動檔案/歷史查找不重排資料。
+- **本階段仍為唯讀資料層，尚未接管檔案新增/編輯/刪除或成為資料唯一擁有者；舊 WebView snapshot/localStorage 繼續保持唯一寫入來源。**
+- 下一步：以真實 snapshot fixture 建立原生工作區檔案清單唯讀畫面，從既有檔案入口接入；完成資料一致性、手機/平板與返回流程測試後，再開始原生編輯/寫入交易。
