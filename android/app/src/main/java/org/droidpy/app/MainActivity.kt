@@ -1198,6 +1198,15 @@ class MainActivity : AppCompatActivity() {
                                     category = category,
                                     preferences = nativeSettingsPreferences.value,
                                     locale = nativeSettingsPreferences.value.locale,
+                                    onOpenManager = { section ->
+                                        // Keep the native settings surface as the entry point, then
+                                        // hand off to the existing manager until its native migration lands.
+                                        nativeSettingsOpen.value = false
+                                        webView.evaluateJavascript(
+                                            "window.dispatchEvent(new CustomEvent('droidpy-open-legacy-settings',{detail:${JSONObject.quote(section)}}))",
+                                            null
+                                        )
+                                    },
                                     onPreferencesChange = { next ->
                                         nativeSettingsPreferences.value = next
                                         val payload = JSONObject()
