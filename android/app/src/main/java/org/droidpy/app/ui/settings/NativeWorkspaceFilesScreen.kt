@@ -38,6 +38,8 @@ import java.io.File
 @Composable
 fun NativeWorkspaceFilesScreen(
     snapshotFile: File,
+    liveSnapshotJson: String?,
+    liveSnapshotRevision: Long,
     locale: String,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
@@ -49,10 +51,12 @@ fun NativeWorkspaceFilesScreen(
 
     BackHandler(enabled = true, onBack = onClose)
 
-    LaunchedEffect(snapshotFile.absolutePath, refreshKey) {
+    LaunchedEffect(snapshotFile.absolutePath, liveSnapshotRevision, refreshKey) {
         loading = true
         result = withContext(Dispatchers.IO) {
-            NativeWorkspaceRepository(snapshotFile).load()
+            val repository = NativeWorkspaceRepository(snapshotFile)
+            if (liveSnapshotJson != null) repository.loadJson(liveSnapshotJson)
+            else repository.load()
         }
         loading = false
     }
