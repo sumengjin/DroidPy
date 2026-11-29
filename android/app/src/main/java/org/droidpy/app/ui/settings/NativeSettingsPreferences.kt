@@ -110,6 +110,12 @@ fun NativeSettingsCategoryContent(
                 )
             }
             NativeSettingsCategory.WORKSPACE -> {
+                PreferenceActionRow(
+                    title = strings.get("open_native_project_files"),
+                    summary = strings.get("open_native_project_files_summary"),
+                    onClick = { onOpenManager("workspace") }
+                )
+                HorizontalDivider()
                 SwitchPreference(
                     title = strings.get("dynamic_bg"),
                     summary = strings.get("dynamic_bg_summary"),
