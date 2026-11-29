@@ -13,9 +13,11 @@ const requiredFiles = [
   'android/app/src/main/java/org/droidpy/app/MainActivity.kt',
   'android/app/src/main/java/org/droidpy/app/data/files/NativeEditorSaveContract.kt',
   'android/app/src/main/java/org/droidpy/app/data/files/NativeEditorSaveRecovery.kt',
+  'android/app/src/main/java/org/droidpy/app/data/files/NativeEditorDraftStore.kt',
   'android/app/src/main/java/org/droidpy/app/ui/settings/NativeCodeEditorPrototypeScreen.kt',
   'android/app/src/test/java/org/droidpy/app/data/files/NativeEditorSaveContractTest.kt',
   'android/app/src/test/java/org/droidpy/app/data/files/NativeEditorSaveRecoveryTest.kt',
+  'android/app/src/test/java/org/droidpy/app/data/files/NativeEditorDraftStoreTest.kt',
   'android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt',
   'android/app/src/main/java/org/droidpy/app/ui/theme/DroidPyTheme.kt',
   'android/app/src/main/java/org/droidpy/app/ui/layout/AdaptiveWorkspaceLayout.kt',
@@ -132,6 +134,8 @@ const nativeEditorSaveContract = read('android/app/src/main/java/org/droidpy/app
 const nativeEditorSaveTests = read('android/app/src/test/java/org/droidpy/app/data/files/NativeEditorSaveContractTest.kt');
 const nativeEditorSaveRecovery = read('android/app/src/main/java/org/droidpy/app/data/files/NativeEditorSaveRecovery.kt');
 const nativeEditorSaveRecoveryTests = read('android/app/src/test/java/org/droidpy/app/data/files/NativeEditorSaveRecoveryTest.kt');
+const nativeEditorDraftStore = read('android/app/src/main/java/org/droidpy/app/data/files/NativeEditorDraftStore.kt');
+const nativeEditorDraftStoreTests = read('android/app/src/test/java/org/droidpy/app/data/files/NativeEditorDraftStoreTest.kt');
 assert.ok(activity.includes('fun requestNativeEditorSave(draft: NativeEditorDraft)'), 'Native editor save must enter through the Activity bridge');
 assert.ok(activity.includes('fun persistNativeWorkspaceSnapshot(json: String): Boolean'), 'Native snapshot persistence must report success synchronously');
 assert.ok(activity.includes('android.system.Os.rename(temp.absolutePath, target.absolutePath)'), 'Native snapshot persistence must atomically replace the private snapshot');
@@ -151,7 +155,12 @@ assert.ok(activity.includes('reconcilePendingNativeEditorSave()') && activity.in
 assert.ok(nativeEditorSaveRecovery.includes('current.content == draft.content && current.updatedAt > draft.sourceUpdatedAt'), 'Recovery must require exact saved content and an advanced revision');
 assert.ok(nativeEditorSaveRecovery.includes('current.content == draft.originalContent && current.updatedAt == draft.sourceUpdatedAt'), 'Recovery must distinguish an unapplied save from a committed save');
 assert.ok(nativeEditorSaveRecoveryTests.includes('recognizesCommitWhenAcknowledgementWasLost') && nativeEditorSaveRecoveryTests.includes('reportsConflictWhenAnotherVersionWon'), 'Save recovery tests must cover lost acknowledgements and conflicts');
+assert.ok(nativeEditorDraftStore.includes('StandardCopyOption.ATOMIC_MOVE') && nativeEditorDraftStore.includes('stream.fd.sync()'), 'Unsaved drafts must be journaled with a synced atomic replacement');
+assert.ok(activity.includes('restoreNativeEditorDraftFromDisk()') && activity.includes('nativeEditorDraftStore.save(draft)'), 'Activity must restore and journal drafts across process recreation');
+assert.ok(nativeEditorScreen.includes('onDraftChanged(draft)') && nativeEditorScreen.includes('initialDraft ?: NativeEditorDraft.from(file)'), 'Native editor must persist edits and accept a restored draft');
+assert.ok(nativeEditorDraftStoreTests.includes('persistsAndRestoresUnsavedDraft') && nativeEditorDraftStoreTests.includes('rejectsOversizedDraftWithoutWriting'), 'Draft journal tests must cover restore and size bounds');
 assert.equal((nativeStrings.match(/"native_editor_saved" to/g) ?? []).length, 4, 'Native editor save status must be localized in all four languages');
 assert.equal((nativeStrings.match(/"native_editor_conflict" to/g) ?? []).length, 4, 'Native editor conflict status must be localized in all four languages');
+assert.equal((nativeStrings.match(/"native_editor_restored" to/g) ?? []).length, 4, 'Native editor draft recovery status must be localized in all four languages');
 
 console.log('Canonical Kotlin Android project, protected native bridge and direct Gradle build checks passed.');
