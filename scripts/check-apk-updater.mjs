@@ -164,7 +164,7 @@ assert.ok(!nativeAboutScreen.includes('github.com'), 'About/updater UI must not 
 assert.ok(updater.includes('sha256Digest.update(buffer, 0, count)'));
 assert.ok(updater.includes('actual != expected'), 'APK download must compare the downloaded SHA-256 when release metadata provides one');
 assert.ok(updater.includes('expectedSizeBytes > 0L && downloaded != expectedSizeBytes'), 'APK download must match the release asset byte size when provided');
-assert.ok(updater.includes('downloadAndInstallApkInternal(apkUrl, fileName, expectedSha256)'));
+assert.ok(updater.includes('downloadAndInstallApkInternal(apkUrl, fileName, expectedSha256, expectedSizeBytes)'));
 const packageManifest = JSON.parse(await readFile('package.json', 'utf8'));
 assert.equal(packageManifest.name, 'droidpy');
 assert.equal(packageManifest.version, '1.2.34');
