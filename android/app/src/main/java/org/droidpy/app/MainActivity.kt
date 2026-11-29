@@ -111,6 +111,28 @@ class MainActivity : AppCompatActivity() {
     private val nativeUpdaterDownloadState = mutableStateOf(NativeUpdaterDownloadState())
     private val nativeWorkspaceSnapshotJson = mutableStateOf<String?>(null)
     private val nativeWorkspaceSnapshotRevision = mutableStateOf(0L)
+    private val nativeWorkspaceSelectionStatus = mutableStateOf<String?>(null)
+    private var nativeWorkspaceSelectionRequestId = 0L
+
+    private fun requestNativeWorkspaceFileSelection(fileId: String) {
+        if (fileId.isBlank() || fileId.length > 256) {
+            nativeWorkspaceSelectionStatus.value = "failed"
+            return
+        }
+        nativeWorkspaceSelectionRequestId += 1L
+        val requestId = nativeWorkspaceSelectionRequestId.toString()
+        nativeWorkspaceSelectionStatus.value = "pending"
+        val script = """
+            window.dispatchEvent(new CustomEvent('droidpy-native-select-file', {
+              detail: { fileId: ${JSONObject.quote(fileId)}, requestId: ${JSONObject.quote(requestId)} }
+            }));
+        """.trimIndent()
+        if (!::webView.isInitialized) {
+            nativeWorkspaceSelectionStatus.value = "failed"
+            return
+        }
+        webView.post { webView.evaluateJavascript(script, null) }
+    }
 
     @Suppress("DEPRECATION")
     private fun getAppVersionName(): String = try {
@@ -515,6 +537,18 @@ class MainActivity : AppCompatActivity() {
          * Receives a bounded, read-only mirror of the current React workspace.
          * It never writes the snapshot file or changes the WebView-owned state.
          */
+        @JavascriptInterface
+        fun completeNativeWorkspaceFileSelection(requestId: String, success: Boolean, selectedFileId: String) {
+            runOnUiThread {
+                if (requestId != nativeWorkspaceSelectionRequestId.toString()) return@runOnUiThread
+                nativeWorkspaceSelectionStatus.value = if (success) "success" else "failed"
+                if (success && selectedFileId.isNotBlank()) {
+                    nativeManagerSection.value = null
+                    nativeSettingsOpen.value = false
+                }
+            }
+        }
+
         @JavascriptInterface
         fun syncNativeWorkspaceSnapshot(json: String): Boolean {
             if (json.isBlank() || json.length > 8 * 1024 * 1024) return false
@@ -1306,6 +1340,8 @@ class MainActivity : AppCompatActivity() {
                                 snapshotFile = File(filesDir, LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE),
                                 liveSnapshotJson = nativeWorkspaceSnapshotJson.value,
                                 liveSnapshotRevision = nativeWorkspaceSnapshotRevision.value,
+                                selectionStatus = nativeWorkspaceSelectionStatus.value,
+                                onSelectFile = ::requestNativeWorkspaceFileSelection,
                                 locale = nativeSettingsPreferences.value.locale,
                                 onClose = { nativeManagerSection.value = null },
                                 modifier = Modifier.fillMaxSize()
