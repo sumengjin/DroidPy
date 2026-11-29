@@ -57,7 +57,11 @@ class NativeEditorSaveRecoveryTest {
         val result = NativeEditorSaveRecovery.evaluate(
             draft,
             NativeWorkspaceRepository.LoadResult.Ready(
-                NativeWorkspaceSnapshot(emptyList(), "", emptyList())
+                NativeWorkspaceSnapshot(
+                    files = emptyList(),
+                    activeFileId = "",
+                    editorHistoryIds = emptyList()
+                )
             )
         )
         assertEquals(NativeEditorSaveRecoveryResult.Missing, result)
