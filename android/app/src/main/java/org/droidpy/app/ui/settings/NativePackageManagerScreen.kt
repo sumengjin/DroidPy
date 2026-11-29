@@ -62,6 +62,7 @@ fun NativePackageManagerScreen(
     endpoint: String,
     token: String,
     locale: String,
+    trustedHost: Boolean = false,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -186,7 +187,7 @@ fun NativePackageManagerScreen(
                         scope.launch {
                             runOperation(
                                 "/install-stream",
-                                JSONObject().put("mode", if (source == "apt") "pkg" else "pip").put("target", name),
+                                JSONObject().put("mode", if (source == "apt") "pkg" else "pip").put("target", name).put("trustedHost", trustedHost),
                                 if (zh) "安裝結果" else "Install result"
                             )
                         }
@@ -199,7 +200,7 @@ fun NativePackageManagerScreen(
                         scope.launch {
                             runOperation(
                                 "/install-stream",
-                                JSONObject().put("mode", if (source == "apt") "pkg-upgrade" else "pip-upgrade").put("target", name),
+                                JSONObject().put("mode", if (source == "apt") "pkg-upgrade" else "pip-upgrade").put("target", name).put("trustedHost", trustedHost),
                                 if (zh) "更新結果" else "Upgrade result"
                             )
                         }
