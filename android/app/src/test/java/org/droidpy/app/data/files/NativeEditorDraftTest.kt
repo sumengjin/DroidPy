@@ -56,4 +56,16 @@ class NativeEditorDraftTest {
         assertFalse(draft.stillMatches(file(updatedAt = 13L)))
         assertFalse(draft.stillMatches(NativePythonFile("other", "main.py", "print('hello')", 12L)))
     }
+    @Test
+    fun markingDraftSavedMovesBaselineForwardAndClearsDirtyState() {
+        val saved = NativeEditorDraft.from(file())
+            .withContent("print('saved')")
+            .markSaved(25L)
+
+        assertFalse(saved.isDirty)
+        assertEquals(25L, saved.sourceUpdatedAt)
+        assertEquals("print('saved')", saved.originalContent)
+        assertEquals("print('saved')", saved.content)
+    }
+
 }
