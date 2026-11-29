@@ -165,4 +165,15 @@ assert.equal((nativeStrings.match(/"native_editor_saved" to/g) ?? []).length, 4,
 assert.equal((nativeStrings.match(/"native_editor_conflict" to/g) ?? []).length, 4, 'Native editor conflict status must be localized in all four languages');
 assert.equal((nativeStrings.match(/"native_editor_restored" to/g) ?? []).length, 4, 'Native editor draft recovery status must be localized in all four languages');
 
+const nativeTerminal = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeTerminalScreen.kt');
+const nativeSettingsPreferences = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeSettingsPreferences.kt');
+assert.ok(activity.includes('import org.droidpy.app.ui.settings.NativeTerminalScreen') && activity.includes('"terminal" -> NativeTerminalScreen('), 'Native terminal must be wired into the Compose manager route');
+assert.ok(nativeSettingsPreferences.includes('onOpenManager("terminal")'), 'Native terminal must have a reachable workspace settings entry');
+assert.ok(nativeTerminal.includes('"/shell-stream"') && nativeTerminal.includes('"/stdin"'), 'Native terminal must use the existing Termux streaming and stdin endpoints');
+assert.ok(nativeTerminal.includes('"/stop"') && nativeTerminal.includes('"/pause"') && nativeTerminal.includes('"/resume"'), 'Native terminal controls must target the existing process lifecycle endpoints');
+assert.ok(nativeTerminal.includes('X-DroidPy-Token') && nativeTerminal.includes('application/x-ndjson') === false, 'Native terminal requests must authenticate to the loopback bridge');
+assert.ok(nativeTerminal.includes('event.optString("type")') && nativeTerminal.includes('event.optString("data")') && nativeTerminal.includes('event.optInt("exitCode", -1)'), 'Native terminal must parse the bridge NDJSON output and completion events');
+assert.ok(nativeTerminal.includes('takeLast(90000)'), 'Native terminal output must be bounded to avoid unbounded UI memory growth');
+assert.equal((nativeStrings.match(/"open_native_terminal" to/g) ?? []).length, 4, 'Native terminal entry must be localized in all four languages');
+
 console.log('Canonical Kotlin Android project, protected native bridge and direct Gradle build checks passed.');
