@@ -62,6 +62,7 @@ import org.droidpy.app.ui.settings.NativeWorkspaceFilesScreen
 import org.droidpy.app.ui.settings.NativeCodeEditorPrototypeScreen
 import org.droidpy.app.ui.settings.NativeEditorSaveUiState
 import org.droidpy.app.data.files.NativeEditorDraft
+import org.droidpy.app.data.files.NativeEditorDraftStore
 import org.droidpy.app.data.files.NativeWorkspaceRepository
 import org.droidpy.app.data.files.NativeEditorSaveRecovery
 import org.droidpy.app.data.files.NativeEditorSaveRecoveryResult
@@ -119,12 +120,96 @@ class MainActivity : AppCompatActivity() {
     private val nativeWorkspaceSnapshotJson = mutableStateOf<String?>(null)
     private val nativeWorkspaceSnapshotRevision = mutableStateOf(0L)
     private val nativeEditorPrototypeFile = mutableStateOf<NativePythonFile?>(null)
+    private val nativeEditorRestoredDraft = mutableStateOf<NativeEditorDraft?>(null)
+    private val nativeEditorDraftStore by lazy {
+        NativeEditorDraftStore(File(filesDir, "native_editor_draft_v1.bin"))
+    }
     private val nativeEditorSaveStatus = mutableStateOf<NativeEditorSaveUiState?>(null)
     @Volatile private var pendingNativeEditorSaveRequestId: String? = null
     @Volatile private var pendingNativeEditorSaveDraft: NativeEditorDraft? = null
     private var nativeEditorSaveRequestId = 0L
     private val nativeWorkspaceSelectionStatus = mutableStateOf<String?>(null)
     private var nativeWorkspaceSelectionRequestId = 0L
+
+    private fun persistNativeEditorDraft(draft: NativeEditorDraft) {
+        stateIoExecutor.execute {
+            if (!nativeEditorDraftStore.save(draft)) {
+                appendActivityLog("NativeEditor", "Could not persist recovery journal")
+            }
+        }
+    }
+
+    private fun clearNativeEditorDraftJournal() {
+        stateIoExecutor.execute {
+            if (!nativeEditorDraftStore.delete()) {
+                appendActivityLog("NativeEditor", "Could not remove recovery journal")
+            }
+        }
+    }
+
+    private fun restoreNativeEditorDraftFromDisk() {
+        when (val stored = nativeEditorDraftStore.load()) {
+            NativeEditorDraftStore.LoadResult.Missing -> Unit
+            NativeEditorDraftStore.LoadResult.Invalid -> {
+                appendActivityLog("NativeEditor", "Recovery journal is invalid; left untouched")
+            }
+            is NativeEditorDraftStore.LoadResult.Unavailable -> {
+                appendActivityLog("NativeEditor", "Recovery journal unavailable: ${stored.cause.message}")
+            }
+            is NativeEditorDraftStore.LoadResult.Ready -> {
+                val draft = stored.draft
+                val repository = NativeWorkspaceRepository(
+                    File(filesDir, LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE)
+                )
+                when (val outcome = NativeEditorSaveRecovery.evaluate(draft, repository.load())) {
+                    is NativeEditorSaveRecoveryResult.Saved -> {
+                        nativeEditorDraftStore.delete()
+                        nativeEditorPrototypeFile.value = NativePythonFile(
+                            draft.fileId, draft.fileName, draft.content, outcome.savedAtMillis
+                        )
+                        nativeEditorRestoredDraft.value = draft.markSaved(outcome.savedAtMillis)
+                        nativeEditorSaveStatus.value = NativeEditorSaveUiState(
+                            "recovered-save", "saved", outcome.savedAtMillis
+                        )
+                        appendActivityLog("NativeEditor", "Recovered save committed before process death")
+                    }
+                    NativeEditorSaveRecoveryResult.NotApplied -> {
+                        nativeEditorPrototypeFile.value = NativePythonFile(
+                            draft.fileId, draft.fileName, draft.originalContent, draft.sourceUpdatedAt
+                        )
+                        nativeEditorRestoredDraft.value = draft
+                        nativeEditorSaveStatus.value = NativeEditorSaveUiState("restored", "restored")
+                        appendActivityLog("NativeEditor", "Restored unsaved editor draft after process recreation")
+                    }
+                    NativeEditorSaveRecoveryResult.Conflict -> {
+                        nativeEditorPrototypeFile.value = NativePythonFile(
+                            draft.fileId, draft.fileName, draft.originalContent, draft.sourceUpdatedAt
+                        )
+                        nativeEditorRestoredDraft.value = draft
+                        nativeEditorSaveStatus.value = NativeEditorSaveUiState("restored-conflict", "conflict")
+                        appendActivityLog("NativeEditor", "Restored draft with source conflict")
+                    }
+                    NativeEditorSaveRecoveryResult.Missing -> {
+                        nativeEditorPrototypeFile.value = NativePythonFile(
+                            draft.fileId, draft.fileName, draft.originalContent, draft.sourceUpdatedAt
+                        )
+                        nativeEditorRestoredDraft.value = draft
+                        nativeEditorSaveStatus.value = NativeEditorSaveUiState("restored-missing", "missing")
+                        appendActivityLog("NativeEditor", "Restored draft although source file is missing")
+                    }
+                    NativeEditorSaveRecoveryResult.Unknown -> {
+                        nativeEditorPrototypeFile.value = NativePythonFile(
+                            draft.fileId, draft.fileName, draft.originalContent, draft.sourceUpdatedAt
+                        )
+                        nativeEditorRestoredDraft.value = draft
+                        nativeEditorSaveStatus.value = NativeEditorSaveUiState("restored", "restored")
+                        appendActivityLog("NativeEditor", "Restored draft; workspace snapshot could not be verified")
+                    }
+                }
+                nativeManagerSection.value = "native-editor-prototype"
+            }
+        }
+    }
 
     private fun requestNativeEditorSave(draft: NativeEditorDraft) {
         val maxDraftBytes = 2 * 1024 * 1024
