@@ -215,3 +215,25 @@
 - 傳輸模型必須明確標示為 read-only；不可在這一階段加入建立、改名、刪除、匯入落盤、還原、備份刪除或 snapshot 寫入 API。
 - 若 localStorage 備份資料損壞，必須保留「讀取失敗」狀態，不得把錯誤降級成「沒有備份」；現有 `listScriptBackups()` 會將損壞資料降級為空陣列，因此需另外增加不寫入的 strict-read 結果 API，避免原生畫面誤報。
 - 驗收順序：JS bridge payload fixture → Kotlin data contract validation → Compose 唯讀檔案／歷史／備份清單 → Android instrumentation → 真機旋轉、返回、長清單與大型內容測試。上述通過前，舊 FileExplorer 與 React 資料來源全部保留。
+
+
+### N1 原生設定逐項有效性稽核（2026-11-29）
+- 已逐項追蹤目前原生偏好模型與 React 現有設定狀態之間的資料流。以下九項目前都有完整的 UI → Kotlin state → JS bridge → `handleUpdateSettings` → 原有設定持久化／功能消費路徑：
+  - `fontSize`：傳入 CodeEditor，動態重設字體大小。
+  - `tabSize`：傳入 CodeEditor 的 indentUnit，也同步影響符號列縮排。
+  - `wordWrap`：透過 CodeMirror wrap compartment 即時切換。
+  - `showSymbolBar`：控制編輯器符號列顯示。
+  - `theme`：同步 Compose Material 3 主題、Web 編輯器色彩及語法高亮。
+  - `locale`：同步原生設定字串、React I18nProvider 與文件語言。
+  - `enable3dBg`：控制動態背景啟用及工作區背景樣式。
+  - `atmosphere3dMode`：傳入 DynamicAtmosphere3D，支援 auto／petals／snow／rain／starlight。
+  - `workspaceTransparency`：映射工作區表面 alpha，0 為不透明、100 為完全透明。
+- 找到一個實際觸控問題：SwitchPreference 只有右側 Switch 本體可切換，點擊標題或摘要不會觸發。已改為整列使用 Compose `toggleable(Role.Switch)`，Switch 本體只顯示狀態，避免重複點擊處理。
+- 移除繁體中文字串表中重複的 `current` key。
+- 擴充 `check-native-android-project.mjs`：檢查九個欄位的原生模型、橋接序列化、既有設定狀態與功能消費端；檢查 14 個可選主題皆有 Compose palette、四種語言均有對應設定；並保護 Switch 整列觸控行為。
+- **尚未可列為完成的項目：**
+  - Python、套件管理、檔案與儲存、關於等原生分類目前多數只是資訊列／佔位說明，尚未接上原有管理操作；不能把它們視為已完成的可用設定頁。
+  - 舊設定工作區中的「重設工作區」、App 更新入口與 APK 更新管理尚未遷入原生設定頁。
+  - 舊管理流程中的 Termux pip trusted-host 選項尚未加入原生偏好模型。
+  - 上述缺項必須先接上既有功能與安全邊界，再逐項驗收；不得以靜態文字或無效按鈕冒充功能。
+- 本次 Switch 整列觸控修正與設定稽核腳本已提交，等待最新 PR CI；CI 靜態檢查通過仍不等於 Android 真機互動測試。語言切換已有使用者實際確認通過的紀錄。
