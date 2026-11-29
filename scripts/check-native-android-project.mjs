@@ -62,7 +62,7 @@ const codeEditorSurface = read('src/components/CodeEditorSurface.tsx');
 const dynamicAtmosphere = read('src/components/DynamicAtmosphere3D.tsx');
 const settingsFields = [
   'fontSize', 'tabSize', 'wordWrap', 'showSymbolBar', 'theme', 'locale',
-  'enable3dBg', 'atmosphere3dMode', 'workspaceTransparency',
+  'enable3dBg', 'atmosphere3dMode', 'workspaceTransparency', 'autoUpdatePackages', 'pipTrustedHostEmergency',
 ];
 for (const field of settingsFields) {
   assert.ok(nativePreferences.includes(`val ${field}:`), `Native preference model is missing ${field}`);
@@ -80,6 +80,12 @@ assert.ok(app.includes('enabled={is3dBgActive}') && app.includes('workspaceSurfa
 assert.ok(app.includes('themeId={settings.theme}') && app.includes('locale={settings.locale}'));
 assert.ok(nativePreferences.includes('.toggleable(value = checked, role = Role.Switch'), 'Switch preference labels must toggle the whole Android row');
 assert.ok(nativePreferences.includes('Switch(checked = checked, onCheckedChange = null)'), 'Switch indicator must not have a competing click handler');
+assert.ok(nativePreferences.includes('autoUpdatePackages = it'), 'Startup package updates must be adjustable from native settings');
+assert.ok(nativePreferences.includes('pipTrustedHostEmergency = it'), 'The existing pip trusted-host option must be adjustable from native settings');
+assert.ok(activity.includes('optBoolean("autoUpdatePackages", false)'));
+assert.ok(activity.includes('optBoolean("pipTrustedHostEmergency", false)'));
+assert.ok(app.includes('setAutoUpdatePackagesPref(patch.autoUpdatePackages)'));
+assert.ok(app.includes('settingsRef.current.pipTrustedHostEmergency'));
 
 const nativeThemeIds = [...nativePreferences.matchAll(/NativeChoice\("([^"]+)", "theme_/g)].map((match) => match[1]);
 const composeThemeIds = [...nativeTheme.matchAll(/^\s*"([^"]+)" to ThemePalette/gm)].map((match) => match[1]);
@@ -88,6 +94,8 @@ for (const locale of ['zh-TW', 'zh-CN', 'en', 'ja']) {
   assert.ok(nativePreferences.includes(`NativeChoice("${locale}"`), `Native language option ${locale} is missing`);
   assert.ok(locale === 'zh-TW' ? nativeStrings.includes('else -> "zh-TW"') : nativeStrings.includes(`"${locale}" ->`), `Native language strings do not recognize ${locale}`);
 }
+assert.equal((nativeStrings.match(/"auto_update_packages" to/g) ?? []).length, 4, 'Auto-update setting must be localized in all native languages');
+assert.equal((nativeStrings.match(/"pip_trusted_host" to/g) ?? []).length, 4, 'Trusted-host warning must be localized in all native languages');
 
 const prepare = read('scripts/prepare-android.mjs');
 assert.ok(!prepare.includes('androidApkBuilder'));
