@@ -444,14 +444,25 @@ export default function App() {
     previousTabletLandscapeRef.current = isLandscape;
   }, [deviceClass, isLandscape, mobileTab, tabletPaneTab, setTabletPaneTab]);
   const [crawlerSession, setCrawlerSession] = useState<CrawlerSessionData>(() => {
+    const mergeSavedCrawlerSession = (saved: Partial<CrawlerSessionData>): CrawlerSessionData => {
+      const merged = { ...DEFAULT_CRAWLER_SESSION, ...saved };
+      // Migrate the former built-in demo address, but never overwrite a user-selected URL.
+      if (
+        !merged.url?.trim() ||
+        /^https:\/\/quotes\.toscrape\.com\/?$/i.test(merged.url.trim())
+      ) {
+        merged.url = DEFAULT_CRAWLER_SESSION.url;
+      }
+      return merged;
+    };
     const nativeSnap = getInitialNativeSnapshot();
     if (nativeSnap?.crawlerSession) {
-      return { ...DEFAULT_CRAWLER_SESSION, ...nativeSnap.crawlerSession };
+      return mergeSavedCrawlerSession(nativeSnap.crawlerSession);
     }
     try {
       const saved = localStorage.getItem(STORAGE_CRAWLER_SESSION_KEY);
       if (saved) {
-        return { ...DEFAULT_CRAWLER_SESSION, ...(JSON.parse(saved) as Partial<CrawlerSessionData>) };
+        return mergeSavedCrawlerSession(JSON.parse(saved) as Partial<CrawlerSessionData>);
       }
     } catch {
       // ignore
