@@ -56,12 +56,12 @@ fun NativeCodeEditorPrototypeScreen(
         }
     }
 
+    val savePending = saveStatus?.status == "pending"
     val requestClose = {
-        if (draft.isDirty) showDiscardDialog = true else onClose()
+        if (savePending) Unit
+        else if (draft.isDirty) showDiscardDialog = true else onClose()
     }
     BackHandler(enabled = true, onBack = requestClose)
-
-    val savePending = saveStatus?.status == "pending"
     val statusKey = when (saveStatus?.status) {
         "pending" -> "native_editor_saving"
         "saved" -> "native_editor_saved"
@@ -81,7 +81,7 @@ fun NativeCodeEditorPrototypeScreen(
                 Text(strings.get("native_editor_title"), style = MaterialTheme.typography.titleLarge)
                 Text(file.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = requestClose) {
+            TextButton(onClick = requestClose, enabled = !savePending) {
                 Text(strings.get("back"))
             }
         }
@@ -102,6 +102,7 @@ fun NativeCodeEditorPrototypeScreen(
         OutlinedTextField(
             value = draft.content,
             onValueChange = { draft = draft.withContent(it) },
+            enabled = !savePending,
             modifier = Modifier.fillMaxWidth().weight(1f),
             textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
