@@ -12,8 +12,10 @@ const requiredFiles = [
   'android/app/src/main/res/drawable/ic_launcher.xml',
   'android/app/src/main/java/org/droidpy/app/MainActivity.kt',
   'android/app/src/main/java/org/droidpy/app/data/files/NativeEditorSaveContract.kt',
+  'android/app/src/main/java/org/droidpy/app/data/files/NativeEditorSaveRecovery.kt',
   'android/app/src/main/java/org/droidpy/app/ui/settings/NativeCodeEditorPrototypeScreen.kt',
   'android/app/src/test/java/org/droidpy/app/data/files/NativeEditorSaveContractTest.kt',
+  'android/app/src/test/java/org/droidpy/app/data/files/NativeEditorSaveRecoveryTest.kt',
   'android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt',
   'android/app/src/main/java/org/droidpy/app/ui/theme/DroidPyTheme.kt',
   'android/app/src/main/java/org/droidpy/app/ui/layout/AdaptiveWorkspaceLayout.kt',
@@ -128,6 +130,8 @@ const nativeEditorDraft = read('android/app/src/main/java/org/droidpy/app/data/f
 const nativeEditorScreen = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeCodeEditorPrototypeScreen.kt');
 const nativeEditorSaveContract = read('android/app/src/main/java/org/droidpy/app/data/files/NativeEditorSaveContract.kt');
 const nativeEditorSaveTests = read('android/app/src/test/java/org/droidpy/app/data/files/NativeEditorSaveContractTest.kt');
+const nativeEditorSaveRecovery = read('android/app/src/main/java/org/droidpy/app/data/files/NativeEditorSaveRecovery.kt');
+const nativeEditorSaveRecoveryTests = read('android/app/src/test/java/org/droidpy/app/data/files/NativeEditorSaveRecoveryTest.kt');
 assert.ok(activity.includes('fun requestNativeEditorSave(draft: NativeEditorDraft)'), 'Native editor save must enter through the Activity bridge');
 assert.ok(activity.includes('fun persistNativeWorkspaceSnapshot(json: String): Boolean'), 'Native snapshot persistence must report success synchronously');
 assert.ok(activity.includes('android.system.Os.rename(temp.absolutePath, target.absolutePath)'), 'Native snapshot persistence must atomically replace the private snapshot');
@@ -143,6 +147,10 @@ assert.ok(nativeEditorScreen.includes('enabled = draft.isDirty && !savePending')
 assert.ok(nativeEditorSaveContract.includes('draft.stillMatches(source)'), 'Native save contract must reject stale source revisions');
 assert.ok(nativeEditorSaveContract.includes('DEFAULT_MAX_CONTENT_BYTES = 2 * 1024 * 1024'), 'Native save contract must enforce the 2 MiB bound');
 assert.ok(nativeEditorSaveTests.includes('rejectsChangedContentTimestampOrNameAsConflict'), 'Native save conflict tests must cover stale source data');
+assert.ok(activity.includes('reconcilePendingNativeEditorSave()') && activity.includes('pendingNativeEditorSaveDraft'), 'Activity must reconcile pending saves from the durable snapshot after a WebView reload or timeout');
+assert.ok(nativeEditorSaveRecovery.includes('current.content == draft.content && current.updatedAt > draft.sourceUpdatedAt'), 'Recovery must require exact saved content and an advanced revision');
+assert.ok(nativeEditorSaveRecovery.includes('current.content == draft.originalContent && current.updatedAt == draft.sourceUpdatedAt'), 'Recovery must distinguish an unapplied save from a committed save');
+assert.ok(nativeEditorSaveRecoveryTests.includes('recognizesCommitWhenAcknowledgementWasLost') && nativeEditorSaveRecoveryTests.includes('reportsConflictWhenAnotherVersionWon'), 'Save recovery tests must cover lost acknowledgements and conflicts');
 assert.equal((nativeStrings.match(/"native_editor_saved" to/g) ?? []).length, 4, 'Native editor save status must be localized in all four languages');
 assert.equal((nativeStrings.match(/"native_editor_conflict" to/g) ?? []).length, 4, 'Native editor conflict status must be localized in all four languages');
 
