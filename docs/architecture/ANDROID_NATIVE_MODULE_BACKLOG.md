@@ -318,3 +318,14 @@
 - 新增 JVM 測試覆蓋保存回覆遺失、未提交、衝突、改名、刪除及損壞／缺失快照；靜態 CI 守門同步要求 recovery source 與測試存在。
 - 限制：目前 requestId 與草稿仍保存在 Activity 記憶體中；若 Android 作業系統直接終止整個程序，尚未能自動還原未保存草稿。這次完成的是 WebView reload／保存回覆遺失後的結果核對，不宣稱已完成程序死亡恢復。
 - 外部 `externalPath` 仍未寫回；本保存流程只更新 DroidPy 私有工作區快照。下一步先檢查外部儲存 bridge 的實際路徑語義與權限，再設計安全寫回，不能把普通路徑和 SAF content URI 混為一談。
+
+
+### N8 原生編輯器程序重建草稿恢復（2026-11-29）
+- 新增 `NativeEditorDraftStore`，將未保存草稿保存在 Android 私有 `filesDir/native_editor_draft_v1.bin`，與 React 所有的工作區快照分離；它不是第二個工作區資料來源。
+- 草稿以有版本標記的二進位格式保存，UTF-8 長度前綴、嚴格解碼、檔案大小與欄位大小上限；先寫暫存檔、flush/fsync，再以 `ATOMIC_MOVE` 替換。損壞或無法讀取的 journal 不會被當成空草稿或自動刪除。
+- 編輯停止輸入 350ms 後寫入 journal；點擊保存時先在同一串行 I/O executor 中完成 journal 寫入，再派送 React 保存請求，確保工作區快照提交前已留下可恢復版本。
+- Activity 啟動時讀取 journal，並對照工作區快照：已提交內容則恢復為乾淨草稿並清除 journal；尚未提交則恢復 dirty 草稿；來源衝突或原檔缺失時仍保留草稿並顯示相應狀態；快照無法驗證時不會丟棄草稿。
+- 確認保存成功或使用者明確放棄變更後才清除 journal；四種語言加入恢復狀態文案。
+- 新增 JVM 測試涵蓋保存／讀取、乾淨草稿清除、明確刪除、損壞檔案與超大草稿拒絕；CI 靜態檢查要求 journal、Activity 接線、Compose 變更同步和測試存在。
+- 邊界：350ms 防抖期間若程序被強制終止，最後一小段尚未寫入 journal 的輸入仍可能遺失；保存按鈕會先強制寫 journal。此機制針對 Android 正常程序重建／系統回收，不保證使用者清除資料或儲存媒體故障後恢復。
+- 外部 `externalPath` 寫回尚未實作；仍只保存 DroidPy 私有工作區快照，不會默默改寫共享儲存檔案。
