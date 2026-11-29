@@ -2445,7 +2445,10 @@ export default function App() {
       if (!requestId || requestId.length > 128) return;
       if (completedRequestIds.has(requestId)) return;
       completedRequestIds.add(requestId);
-      if (completedRequestIds.size > 128) completedRequestIds.clear();
+      if (completedRequestIds.size > 128) {
+        const oldestRequestId = completedRequestIds.values().next().value;
+        if (oldestRequestId) completedRequestIds.delete(oldestRequestId);
+      }
 
       try {
         const fileId = detail?.fileId;
@@ -2483,6 +2486,10 @@ export default function App() {
           return;
         }
         const source = matches[0];
+        if (!Number.isSafeInteger(source.updatedAt) || source.updatedAt < 0 || typeof source.content !== 'string') {
+          reply('conflict');
+          return;
+        }
         if (
           source.name !== fileName ||
           source.updatedAt !== sourceUpdatedAt ||
@@ -2514,7 +2521,7 @@ export default function App() {
           crawlerSession: crawlerSessionRef.current,
           sandboxPackages: sandboxPackagesRef.current,
         });
-        if (snapshot.length > 8 * 1024 * 1024) {
+        if (snapshot.length > 8 * 1024 * 1024 || encoder.encode(snapshot).byteLength > 8 * 1024 * 1024) {
           reply('invalid');
           return;
         }
