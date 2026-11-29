@@ -70,10 +70,10 @@ object LegacyWorkspaceSnapshotReader {
                     LegacyWorkspaceReadResult.Reason.INVALID_FILE_ENTRY
                 )
 
-            val id = item.optString("id", "")
-            val name = item.optString("name", "")
+            val id = item.opt("id")
+            val name = item.opt("name")
             val content = item.opt("content")
-            if (id.isBlank() || name.isBlank() || content !is String) {
+            if (id !is String || id.isBlank() || name !is String || name.isBlank() || content !is String) {
                 return LegacyWorkspaceReadResult.Invalid(
                     LegacyWorkspaceReadResult.Reason.INVALID_FILE_ENTRY
                 )
