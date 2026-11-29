@@ -60,6 +60,7 @@ import org.droidpy.app.ui.settings.NativeUpdaterScreen
 import org.droidpy.app.ui.settings.NativeUpdaterDownloadState
 import org.droidpy.app.ui.settings.NativeWorkspaceFilesScreen
 import org.droidpy.app.ui.settings.NativeCodeEditorPrototypeScreen
+import org.droidpy.app.ui.settings.NativeTerminalScreen
 import org.droidpy.app.ui.settings.NativeEditorSaveUiState
 import org.droidpy.app.data.files.NativeEditorDraft
 import org.droidpy.app.data.files.NativeEditorDraftStore
@@ -1592,6 +1593,7 @@ class MainActivity : AppCompatActivity() {
                                             "files", "android", "storage" -> "storage"
                                             "settings", "about" -> "about"
                                             "workspace" -> "workspace"
+                                            "terminal" -> "terminal"
                                             else -> null
                                         }
                                     },
@@ -1656,6 +1658,13 @@ class MainActivity : AppCompatActivity() {
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
+                            "terminal" -> NativeTerminalScreen(
+                                endpoint = "http://127.0.0.1:${bridgePort}",
+                                token = bridgeToken,
+                                locale = nativeSettingsPreferences.value.locale,
+                                onClose = { nativeManagerSection.value = null },
+                                modifier = Modifier.fillMaxSize()
+                            )
                             "packages" -> NativePackageManagerScreen(
                                 endpoint = "http://127.0.0.1:${bridgePort}",
                                 token = bridgeToken,
