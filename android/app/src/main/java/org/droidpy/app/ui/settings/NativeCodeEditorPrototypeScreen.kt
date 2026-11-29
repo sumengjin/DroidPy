@@ -7,14 +7,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,10 +30,18 @@ import androidx.compose.ui.unit.dp
 import org.droidpy.app.data.files.NativeEditorDraft
 import org.droidpy.app.data.files.NativePythonFile
 
+data class NativeEditorSaveUiState(
+    val requestId: String,
+    val status: String,
+    val savedAtMillis: Long = 0L
+)
+
 @Composable
 fun NativeCodeEditorPrototypeScreen(
     file: NativePythonFile,
     locale: String,
+    saveStatus: NativeEditorSaveUiState?,
+    onSave: (NativeEditorDraft) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -40,10 +51,27 @@ fun NativeCodeEditorPrototypeScreen(
     }
     var showDiscardDialog by remember { mutableStateOf(false) }
 
+    LaunchedEffect(saveStatus?.requestId, saveStatus?.status, saveStatus?.savedAtMillis) {
+        if (saveStatus?.status == "saved" && saveStatus.savedAtMillis > 0L) {
+            draft = draft.markSaved(saveStatus.savedAtMillis)
+        }
+    }
+
     val requestClose = {
         if (draft.isDirty) showDiscardDialog = true else onClose()
     }
     BackHandler(enabled = true, onBack = requestClose)
+
+    val savePending = saveStatus?.status == "pending"
+    val statusKey = when (saveStatus?.status) {
+        "pending" -> "native_editor_saving"
+        "saved" -> "native_editor_saved"
+        "conflict" -> "native_editor_conflict"
+        "missing" -> "native_editor_missing"
+        "invalid" -> "native_editor_invalid"
+        "failed" -> "native_editor_failed"
+        else -> null
+    }
 
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
         Row(
@@ -94,12 +122,23 @@ fun NativeCodeEditorPrototypeScreen(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text(
-            strings.get("native_editor_save_unavailable"),
-            modifier = Modifier.align(Alignment.End).padding(top = 8.dp),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (statusKey != null) {
+            Text(
+                strings.get(statusKey),
+                modifier = Modifier.padding(top = 6.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (saveStatus?.status == "conflict" || saveStatus?.status == "failed" || saveStatus?.status == "invalid") {
+                    MaterialTheme.colorScheme.error
+                } else MaterialTheme.colorScheme.primary
+            )
+        }
+        Button(
+            onClick = { onSave(draft) },
+            enabled = draft.isDirty && !savePending,
+            modifier = Modifier.align(Alignment.End).padding(top = 8.dp)
+        ) {
+            Text(strings.get(if (savePending) "native_editor_saving" else "native_editor_save"))
+        }
     }
 
     if (showDiscardDialog) {
