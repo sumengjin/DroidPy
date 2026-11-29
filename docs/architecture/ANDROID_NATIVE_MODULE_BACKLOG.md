@@ -177,3 +177,13 @@
 - 舊版原因值 `manual`、`pre-restore`、`import` 已對應 Kotlin enum；未知原因依舊版畫面顯示方式暫以 manual 呈現，但不會回寫或改動原始 JSON。
 - **尚未完成 Android JSON parser instrumentation / fixture 驗證，也尚未取得此提交的 CI 結果。** 因此此解析器目前是待驗證的唯讀實作，不可接管正式備份清單、匯入、還原或刪除操作。
 - 下一步：建立真實舊版 JSON fixture（繁中內容、各種原因、空白/缺少欄位、根層舊格式、損壞項目），在 Android instrumentation 環境驗證解析器；再建立 Compose 原生檔案/備份唯讀展示原型。寫入、還原、刪除和資料所有權切換仍暫緩。
+
+
+#### 備份解析相容性補強（2026-11-28）
+- 重新逐行對照 `scriptBackup.ts` 的 `isBackupSnapshot`：舊版只強制備份 ID、建立時間、標籤、files 陣列，以及每個檔案的 name/content；reason、fileCount、totalBytes、檔案 id/updatedAt 並非該 guard 的必填欄位。
+- Kotlin 唯讀讀取器現在對缺少的檔案 ID/時間與備份統計欄位提供記憶體內預設值，不回寫舊資料；不合格的 name/content 仍會拒絕。
+- 舊版匯入器不保留 `externalPath`，Kotlin 匯入候選已同步此行為，避免原生匯入與舊版行為不同。
+- 修正空檔案備份的資料契約：空備份可作為合法備份，不會因不存在 active file 而被誤拒。
+- 新增 `LegacyScriptBackupReaderTest.kt` fixtures，覆蓋缺少可選欄位、繁體中文、三種備份原因、排序、損壞根節點、匯出 envelope、舊式根層匯入、無效列略過與空白檔名拒絕。
+- JVM 測試使用 `org.json` 測試依賴；這可驗證解析邏輯，但仍不等同於 Android 裝置端 instrumentation / 實機驗證。
+- **目前尚未執行 Gradle 測試或本輪 CI**；所有新增測試仍標記為待執行，PR #56 維持 Draft。
