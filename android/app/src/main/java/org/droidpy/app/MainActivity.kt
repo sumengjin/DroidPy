@@ -170,6 +170,7 @@ class MainActivity : AppCompatActivity() {
                             draft.fileId, draft.fileName, draft.content, outcome.savedAtMillis
                         )
                         nativeEditorRestoredDraft.value = draft.markSaved(outcome.savedAtMillis)
+                        nativeEditorCurrentDraft.value = draft.markSaved(outcome.savedAtMillis)
                         nativeEditorSaveStatus.value = NativeEditorSaveUiState(
                             "recovered-save", "saved", outcome.savedAtMillis
                         )
@@ -305,6 +306,9 @@ class MainActivity : AppCompatActivity() {
                             status = "saved",
                             savedAtMillis = result.savedAtMillis
                         )
+                        pendingNativeEditorSaveDraft?.let { savedDraft ->
+                            nativeEditorCurrentDraft.value = savedDraft.markSaved(result.savedAtMillis)
+                        }
                         pendingNativeEditorSaveRequestId = null
                         pendingNativeEditorSaveDraft = null
                         clearNativeEditorDraftJournal()
