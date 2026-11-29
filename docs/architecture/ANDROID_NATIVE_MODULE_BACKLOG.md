@@ -167,3 +167,13 @@
 - 原始 `droidpy_ide_state.json` 和 localStorage 仍未被此 adapter 寫入；目前沒有切換資料所有權。
 - 已增加空白活動檔案參照、備份大小不符等單元測試。這批新增提交尚未取得對應 CI 結果；Android JSON 解析器仍需在實際 Android instrumentation/裝置環境驗證，不可把較早版本的 CI 通過當成本批程式碼已通過。
 - 下一步：補齊備份 JSON 唯讀解析及舊版 fixture 測試，再評估 Compose 原生檔案頁的只讀展示。原生寫入與刪除仍暫緩。
+
+
+### N0 備份資料唯讀解析第三階段（2026-11-28）
+- 新增 `data/files/LegacyScriptBackupReader.kt`，分開處理兩種不同來源：localStorage 的 `droidpy_script_backups_v1` 備份陣列，以及使用者選取的 JSON 匯入檔。
+- 依舊版 `scriptBackup.ts` 核實匯出 envelope：`format: "droidpy-script-backup-v1"`、`exportedAt`、`snapshot`；同時相容舊式根層 `files` / `label` 匯入格式。
+- 匯入候選解析沿用舊版可確認的規則：優先 `snapshot.files`，否則根層 `files`；跳過不合格檔案列、檔名去除前後空白、缺少 ID/時間時產生暫時值、標籤回退為「Imported Backup」。這只建立記憶體中的候選資料，**不會建立或寫入備份**。
+- 儲存備份解析保留 ID、建立時間、標籤、原因、檔案數、UTF-8 大小、檔案內容與外部路徑；資料不完整或校驗失敗時整批回報錯誤，不把損壞資料偽裝成空清單。
+- 舊版原因值 `manual`、`pre-restore`、`import` 已對應 Kotlin enum；未知原因依舊版畫面顯示方式暫以 manual 呈現，但不會回寫或改動原始 JSON。
+- **尚未完成 Android JSON parser instrumentation / fixture 驗證，也尚未取得此提交的 CI 結果。** 因此此解析器目前是待驗證的唯讀實作，不可接管正式備份清單、匯入、還原或刪除操作。
+- 下一步：建立真實舊版 JSON fixture（繁中內容、各種原因、空白/缺少欄位、根層舊格式、損壞項目），在 Android instrumentation 環境驗證解析器；再建立 Compose 原生檔案/備份唯讀展示原型。寫入、還原、刪除和資料所有權切換仍暫緩。
