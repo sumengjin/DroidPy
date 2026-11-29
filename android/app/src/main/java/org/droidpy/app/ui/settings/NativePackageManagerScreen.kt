@@ -29,7 +29,16 @@ private suspend fun packagePost(endpoint: String, token: String, path: String, b
             c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = c.responseCode
             val stream = if (code in 200..299) c.inputStream else c.errorStream
-            stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: "HTTP $code"
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                val detail = try {
+                    JSONObject(raw).optString("error").takeIf { it.isNotBlank() }
+                } catch (_: Exception) {
+                    null
+                } ?: raw.takeIf { it.isNotBlank() } ?: "Request failed"
+                error("HTTP $code: $detail")
+            }
+            raw
         } finally { c.disconnect() }
     }
 
