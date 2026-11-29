@@ -53,6 +53,8 @@ import org.droidpy.app.ui.settings.NativeEditorPreferences
 import org.droidpy.app.ui.settings.NativeSettingsScreen
 import org.droidpy.app.ui.settings.NativeSettingsCategoryContent
 import org.droidpy.app.ui.settings.NativePackageManagerScreen
+import org.droidpy.app.ui.settings.NativeStorageManagerScreen
+import org.droidpy.app.ui.settings.NativePythonEnvironmentScreen
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -1201,14 +1203,12 @@ class MainActivity : AppCompatActivity() {
                                     preferences = nativeSettingsPreferences.value,
                                     locale = nativeSettingsPreferences.value.locale,
                                     onOpenManager = { section ->
-                                        if (section == "packages") {
-                                            nativeManagerSection.value = "packages"
-                                        } else {
-                                            Toast.makeText(
-                                                this@MainActivity,
-                                                if (nativeSettingsPreferences.value.locale.startsWith("zh")) "此管理功能正在原生化，舊版入口暫不跳轉。" else "This manager is being migrated to native Android.",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
+                                        nativeManagerSection.value = when (section) {
+                                            "packages" -> "packages"
+                                            "termux", "python" -> "python"
+                                            "files", "android", "storage" -> "storage"
+                                            "settings", "about" -> "about"
+                                            else -> null
                                         }
                                     },
                                     onPreferencesChange = { next ->
@@ -1235,14 +1235,35 @@ class MainActivity : AppCompatActivity() {
                                 )
                             }
                         }
-                        if (nativeManagerSection.value == "packages") {
-                            NativePackageManagerScreen(
+                        when (nativeManagerSection.value) {
+                            "packages" -> NativePackageManagerScreen(
                                 endpoint = "http://127.0.0.1:${bridgePort}",
                                 token = bridgeToken,
                                 locale = nativeSettingsPreferences.value.locale,
                                 onClose = { nativeManagerSection.value = null },
                                 modifier = Modifier.fillMaxSize()
                             )
+                            "python" -> NativePythonEnvironmentScreen(
+                                endpoint = "http://127.0.0.1:${bridgePort}",
+                                token = bridgeToken,
+                                locale = nativeSettingsPreferences.value.locale,
+                                onClose = { nativeManagerSection.value = null },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            "storage" -> NativeStorageManagerScreen(
+                                endpoint = "http://127.0.0.1:${bridgePort}",
+                                token = bridgeToken,
+                                locale = nativeSettingsPreferences.value.locale,
+                                onClose = { nativeManagerSection.value = null },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            "about" -> NativeAboutScreen(
+                                versionName = getAppVersionName(),
+                                locale = nativeSettingsPreferences.value.locale,
+                                onClose = { nativeManagerSection.value = null },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            else -> Unit
                         }
                     }
                 }
