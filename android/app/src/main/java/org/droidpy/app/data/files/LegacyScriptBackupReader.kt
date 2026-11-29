@@ -126,8 +126,9 @@ object LegacyScriptBackupReader {
 
             val nestedLabel = snapshot?.opt("label") as? String
             val rootLabel = root.opt("label") as? String
-            val label = nestedLabel?.takeIf { it.trim().isNotEmpty() }
-                ?: rootLabel?.takeIf { it.trim().isNotEmpty() }
+            // Match the legacy importer: trim the selected label before storing it.
+            val label = nestedLabel?.trim()?.takeIf { it.isNotEmpty() }
+                ?: rootLabel?.trim()?.takeIf { it.isNotEmpty() }
                 ?: "Imported Backup"
             val sourceFormat = root.opt("format") as? String
             val exportedAt = (root.opt("exportedAt") as? Number)?.toLong()
