@@ -2407,6 +2407,25 @@ export default function App() {
   );
 
   useEffect(() => {
+    const onNativeWorkspaceSelect = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ fileId?: string; requestId?: string }>).detail;
+      const fileId = detail?.fileId;
+      const requestId = detail?.requestId;
+      if (!fileId || !requestId || fileId.length > 256) return;
+      const exists = filesRef.current.some((file) => file.id === fileId);
+      if (!exists) {
+        window.DroidPyNative?.completeNativeWorkspaceFileSelection?.(requestId, false, '');
+        return;
+      }
+      setActiveFileId(fileId);
+      setMobileTab('editor');
+      window.DroidPyNative?.completeNativeWorkspaceFileSelection?.(requestId, true, fileId);
+    };
+    window.addEventListener('droidpy-native-select-file', onNativeWorkspaceSelect);
+    return () => window.removeEventListener('droidpy-native-select-file', onNativeWorkspaceSelect);
+  }, []);
+
+  useEffect(() => {
     const onNativeCookies = (ev: Event) => {
       const detail = (ev as CustomEvent<{
         url?: string;
