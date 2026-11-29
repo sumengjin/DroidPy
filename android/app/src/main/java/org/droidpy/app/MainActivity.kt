@@ -55,6 +55,7 @@ import org.droidpy.app.ui.settings.NativeSettingsCategoryContent
 import org.droidpy.app.ui.settings.NativePackageManagerScreen
 import org.droidpy.app.ui.settings.NativeStorageManagerScreen
 import org.droidpy.app.ui.settings.NativePythonEnvironmentScreen
+import org.droidpy.app.ui.settings.NativeAboutScreen
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -102,6 +103,13 @@ class MainActivity : AppCompatActivity() {
     private val nativeSettingsOpen = mutableStateOf(false)
     private val nativeManagerSection = mutableStateOf<String?>(null)
     private val nativeSettingsPreferences = mutableStateOf(NativeEditorPreferences())
+
+    @Suppress("DEPRECATION")
+    private fun getAppVersionName(): String = try {
+        packageManager.getPackageInfo(packageName, 0).versionName ?: "1.2.34"
+    } catch (_: Exception) {
+        "1.2.34"
+    }
 
     private fun restoreWorkspaceNavigationState(savedState: Bundle?) {
         if (savedState == null) return
