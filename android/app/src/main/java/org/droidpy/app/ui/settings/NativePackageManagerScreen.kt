@@ -15,22 +15,47 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private suspend fun packageApi(endpoint: String, token: String, path: String, body: JSONObject): String =
+private suspend fun packagePost(endpoint: String, token: String, path: String, body: JSONObject): String =
     withContext(Dispatchers.IO) {
         val c = (URL(endpoint.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"; connectTimeout = 10000; readTimeout = 120000
+            requestMethod = "POST"
+            connectTimeout = 10000
+            readTimeout = 180000
             setRequestProperty("X-DroidPy-Token", token)
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             doOutput = true
         }
         try {
             c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            val stream = if (c.responseCode in 200..299) c.inputStream else c.errorStream
-            stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: "HTTP ${c.responseCode}"
+            val code = c.responseCode
+            val stream = if (code in 200..299) c.inputStream else c.errorStream
+            stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: "HTTP $code"
+        } finally { c.disconnect() }
+    }
+
+private suspend fun packageHealth(endpoint: String, token: String): JSONObject =
+    withContext(Dispatchers.IO) {
+        val c = (URL(endpoint.trimEnd('/') + "/health").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10000
+            readTimeout = 30000
+            setRequestProperty("X-DroidPy-Token", token)
+        }
+        try {
+            val code = c.responseCode
+            val stream = if (code in 200..299) c.inputStream else c.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: "{}"
+            if (code !in 200..299) error("HTTP $code: $raw")
+            JSONObject(raw)
         } finally { c.disconnect() }
     }
 
 private fun quotePackage(value: String) = "'" + value.replace("'", "'\\''") + "'"
+
+private fun JSONObject.readNames(key: String): List<String> {
+    val array = optJSONArray(key) ?: return emptyList()
+    return (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
+}
 
 @Composable
 fun NativePackageManagerScreen(
@@ -43,72 +68,181 @@ fun NativePackageManagerScreen(
     val zh = locale == "zh-TW" || locale == "zh-CN"
     val scope = rememberCoroutineScope()
     var source by remember { mutableStateOf("apt") }
-    var query by remember { mutableStateOf("") }
-    var installName by remember { mutableStateOf("") }
-    var output by remember { mutableStateOf(if (zh) "選擇套件來源並搜尋套件。" else "Choose a package source and search.") }
+    var search by remember { mutableStateOf("") }
+    var packageName by remember { mutableStateOf("") }
+    var output by remember { mutableStateOf(if (zh) "正在讀取套件環境…" else "Loading package environment…") }
     var busy by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(false) }
+    var hasPython by remember { mutableStateOf(false) }
+    var pythonVersion by remember { mutableStateOf("—") }
+    var arch by remember { mutableStateOf("—") }
+    var aptPackages by remember { mutableStateOf(emptyList<String>()) }
+    var pipPackages by remember { mutableStateOf(emptyList<String>()) }
+    var confirmRemove by remember { mutableStateOf(false) }
+
+    suspend fun refreshInventory() {
+        loading = true
+        try {
+            val info = packageHealth(endpoint, token)
+            hasPython = info.optBoolean("hasPython", false)
+            pythonVersion = info.optString("pythonVersion", "—")
+            arch = info.optString("arch", "—")
+            aptPackages = info.readNames("installedPkgPackages").sortedBy { it.lowercase() }
+            pipPackages = info.readNames("installedPipPackages").sortedBy { it.lowercase() }
+        } catch (e: Exception) {
+            output = (if (zh) "環境讀取失敗：" else "Environment read failed: ") + (e.message ?: "Unknown error")
+        } finally { loading = false }
+    }
+
+    suspend fun runOperation(path: String, body: JSONObject, label: String) {
+        if (busy) return
+        busy = true
+        try {
+            output = packagePost(endpoint, token, path, body)
+            output = label + "\n" + output
+            refreshInventory()
+        } catch (e: Exception) {
+            output = (if (zh) "操作失敗：" else "Operation failed: ") + (e.message ?: "Unknown error")
+        } finally { busy = false }
+    }
+
+    LaunchedEffect(endpoint, token) { refreshInventory() }
     BackHandler(onBack = onClose)
+
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(if (zh) "原生套件管理" else "Native package manager", style = MaterialTheme.typography.titleLarge)
-                TextButton(onClick = onClose) { Text(if (zh) "返回" else "Back") }
+                TextButton(enabled = !busy, onClick = onClose) { Text(if (zh) "返回" else "Back") }
             }
-            Text(if (zh) "APT 使用 Termux 官方套件來源；PyPI 安裝透過現有 Android ARM64／Python 相容性檢查。" else "APT uses official Termux repositories. PyPI installs use the existing Android ARM64 and Python compatibility checks.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(enabled = !busy, onClick = { source = "apt" }) { Text("APT / pkg") }
-                Button(enabled = !busy, onClick = { source = "pip" }) { Text("PyPI / pip") }
+            Text(
+                if (zh) "APT 使用 Termux 套件來源；PyPI 安裝與更新使用 DroidPy 的 Android／Python 相容性規則。"
+                else "APT uses Termux repositories. PyPI installs and upgrades use DroidPy Android/Python compatibility rules.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(if (zh) "執行環境" else "Runtime", style = MaterialTheme.typography.titleMedium)
+                    Text("Python: " + pythonVersion + "  ·  " + (if (zh) "架構" else "Architecture") + ": " + arch)
+                    Text(
+                        if (hasPython) (if (zh) "Python 已就緒" else "Python is ready")
+                        else (if (zh) "尚未偵測到可執行的 Python" else "Executable Python was not detected"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(enabled = !busy && !loading, onClick = { scope.launch { refreshInventory() } }) {
+                        Text(if (loading) (if (zh) "讀取中…" else "Loading…") else (if (zh) "重新整理清單" else "Refresh list"))
+                    }
+                }
             }
-            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(if (zh) "搜尋套件" else "Search packages") })
-            Button(enabled = !busy && query.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.+:-]{0,127}")), onClick = {
-                busy = true
-                scope.launch {
-                    output = try {
-                        val cmd = if (source == "apt") "pkg search ${quotePackage(query.trim())}" else "python -m pip index versions ${quotePackage(query.trim())}"
-                        packageApi(endpoint, token, "/shell", JSONObject().put("command", cmd))
-                    } catch (e: Exception) { e.message ?: "Request failed" }
-                    busy = false
-                }
-            }) { Text(if (zh) "搜尋" else "Search") }
-            OutlinedTextField(installName, { installName = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(if (zh) "安裝套件名稱" else "Package name to install") })
-            Button(enabled = !busy && installName.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.+:-]{0,127}")), onClick = {
-                busy = true
-                scope.launch {
-                    output = try {
-                        packageApi(endpoint, token, "/install-stream", JSONObject().put("mode", if (source == "apt") "pkg" else "pip").put("target", installName.trim()))
-                    } catch (e: Exception) { e.message ?: "Request failed" }
-                    busy = false
-                }
-            }) { Text(if (zh) "安裝" else "Install") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(enabled = !busy && installName.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.+:-]{0,127}")), onClick = {
-                    busy = true
+                FilterChip(selected = source == "apt", onClick = { if (!busy) source = "apt" }, label = { Text("APT / pkg") })
+                FilterChip(selected = source == "pip", onClick = { if (!busy) source = "pip" }, label = { Text("PyPI / pip") })
+            }
+            OutlinedTextField(
+                value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
+                enabled = !busy, singleLine = true, label = { Text(if (zh) "搜尋套件" else "Search packages") }
+            )
+            Button(
+                enabled = !busy && search.trim().matches(Regex("[A-Za-z0-9][A-Za-z0-9_.+:-]{0,127}")),
+                onClick = {
+                    val name = search.trim()
                     scope.launch {
+                        busy = true
                         output = try {
-                            val name = quotePackage(installName.trim())
-                            val cmd = if (source == "apt") "pkg upgrade -y $name" else "python -m pip install --upgrade $name"
-                            packageApi(endpoint, token, "/shell", JSONObject().put("command", cmd))
+                            val command = if (source == "apt") "pkg search " + quotePackage(name)
+                                else "python -m pip index versions " + quotePackage(name)
+                            packagePost(endpoint, token, "/shell", JSONObject().put("command", command))
                         } catch (e: Exception) { e.message ?: "Request failed" }
                         busy = false
                     }
-                }) { Text(if (zh) "更新" else "Upgrade") }
-                OutlinedButton(enabled = !busy && installName.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.+:-]{0,127}")), onClick = {
-                    busy = true
-                    scope.launch {
-                        output = try {
-                            val name = quotePackage(installName.trim())
-                            val cmd = if (source == "apt") "pkg uninstall -y $name" else "python -m pip uninstall -y $name"
-                            packageApi(endpoint, token, "/shell", JSONObject().put("command", cmd))
-                        } catch (e: Exception) { e.message ?: "Request failed" }
-                        busy = false
+                }
+            ) { Text(if (zh) "搜尋" else "Search") }
+
+            Text(if (zh) "已安裝套件" else "Installed packages", style = MaterialTheme.typography.titleMedium)
+            val installed = if (source == "apt") aptPackages else pipPackages
+            Text((if (zh) "共 " else "Total: ") + installed.size + (if (zh) " 個" else ""))
+            if (loading && installed.isEmpty()) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            } else if (installed.isEmpty()) {
+                Text(if (zh) "目前沒有可顯示的套件，或清單尚未載入。" else "No packages to display, or inventory is not loaded.")
+            } else {
+                installed.take(120).forEach { item ->
+                    TextButton(enabled = !busy, onClick = { packageName = item.substringBefore("==").trim() }) {
+                        Text(item, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium)
                     }
-                }) { Text(if (zh) "移除" else "Remove") }
+                }
+                if (installed.size > 120) Text(if (zh) "僅顯示前 120 項。" else "Showing first 120 entries.")
             }
-            if (busy) CircularProgressIndicator()
-            Text(if (zh) "執行結果" else "Output", style = MaterialTheme.typography.titleMedium)
+
+            OutlinedTextField(
+                value = packageName, onValueChange = { packageName = it }, modifier = Modifier.fillMaxWidth(),
+                enabled = !busy, singleLine = true, label = { Text(if (zh) "套件名稱" else "Package name") }
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    enabled = !busy && packageName.trim().matches(Regex("[A-Za-z0-9][A-Za-z0-9_.+:-]{0,127}")),
+                    onClick = {
+                        val name = packageName.trim()
+                        scope.launch {
+                            runOperation(
+                                "/install-stream",
+                                JSONObject().put("mode", if (source == "apt") "pkg" else "pip").put("target", name),
+                                if (zh) "安裝結果" else "Install result"
+                            )
+                        }
+                    }
+                ) { Text(if (zh) "安裝" else "Install") }
+                OutlinedButton(
+                    enabled = !busy && packageName.trim().matches(Regex("[A-Za-z0-9][A-Za-z0-9_.+:-]{0,127}")),
+                    onClick = {
+                        val name = packageName.trim()
+                        scope.launch {
+                            runOperation(
+                                "/install-stream",
+                                JSONObject().put("mode", if (source == "apt") "pkg-upgrade" else "pip-upgrade").put("target", name),
+                                if (zh) "更新結果" else "Upgrade result"
+                            )
+                        }
+                    }
+                ) { Text(if (zh) "更新" else "Upgrade") }
+                OutlinedButton(
+                    enabled = !busy && packageName.trim().matches(Regex("[A-Za-z0-9][A-Za-z0-9_.+:-]{0,127}")),
+                    onClick = { confirmRemove = true }
+                ) { Text(if (zh) "移除" else "Remove") }
+            }
+            if (busy) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CircularProgressIndicator()
+                Text(if (zh) "套件操作進行中…" else "Package operation in progress…")
+            }
+            Text(if (zh) "操作輸出" else "Operation output", style = MaterialTheme.typography.titleMedium)
             Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
                 Text(output, Modifier.fillMaxWidth().padding(12.dp), style = MaterialTheme.typography.bodySmall)
             }
         }
+    }
+
+    if (confirmRemove) {
+        AlertDialog(
+            onDismissRequest = { confirmRemove = false },
+            title = { Text(if (zh) "確認移除套件" else "Confirm package removal") },
+            text = { Text(if (zh) "確定要移除「" + packageName + "」嗎？這可能影響相依套件。" else "Remove '" + packageName + "'? This may affect dependent packages.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmRemove = false
+                    val safeName = quotePackage(packageName.trim())
+                    val command = if (source == "apt") "pkg uninstall -y " + safeName
+                        else "python -m pip uninstall -y " + safeName
+                    scope.launch {
+                        runOperation("/shell", JSONObject().put("command", command), if (zh) "移除結果" else "Removal result")
+                    }
+                }) { Text(if (zh) "確認移除" else "Remove") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmRemove = false }) { Text(if (zh) "取消" else "Cancel") }
+            }
+        )
     }
 }
