@@ -38,7 +38,6 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
   updateResult,
   checking,
   repoSlug,
-  onChangeRepoSlug,
   onCheckNow,
   onNotify,
 }) => {
