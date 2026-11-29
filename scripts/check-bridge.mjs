@@ -337,7 +337,7 @@ assert.ok(androidBuilder.includes('val pipPrefix ='));
 assert.ok(androidBuilder.includes("pkg install -y python-lxml && $pythonCmd -m pip install $pipArgs 'w3lib>=2.6' parsel"));
 assert.ok(androidBuilder.includes('val upgradeArg = if (upgrade) "--upgrade " else ""'));
 assert.ok(androidBuilder.includes("pkg install --only-upgrade -y '$target'"));
-assert.ok(androidBuilder.includes('private fun resolvePackageCompatibilityCommand(target: String, trustedHost: Boolean = false): String?'));
+assert.ok(androidBuilder.includes('private fun resolvePackageCompatibilityCommand(target: String, trustedHost: Boolean = false, upgrade: Boolean = false): String?'));
 assert.ok(androidBuilder.includes('val nativeRestoreTargets = linkedSetOf<String>()'));
 assert.ok(androidBuilder.includes('val remainingPips = mutableListOf<String>()'));
 assert.ok(androidBuilder.includes('Restoring native Termux packages: '));
