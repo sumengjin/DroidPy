@@ -61,6 +61,7 @@ private fun storageBytes(value: Long): String {
 @Composable
 fun NativeStorageManagerScreen(
     endpoint: String, token: String, locale: String, onClose: () -> Unit,
+    onRequestPermission: () -> Unit, refreshKey: Int,
     modifier: Modifier = Modifier
 ) {
     val zh = locale.startsWith("zh")
@@ -113,7 +114,7 @@ fun NativeStorageManagerScreen(
         finally { busy = false }
     }
 
-    LaunchedEffect(endpoint, token) { refresh() }
+    LaunchedEffect(endpoint, token, refreshKey) { refresh() }
     BackHandler(enabled = true) {
         if (editorPath != null) { editorPath = null; editorText = "" }
         else if (currentPath != "DroidPy" && currentPath.isNotBlank()) {
@@ -130,7 +131,12 @@ fun NativeStorageManagerScreen(
                 (if (zh) "可用空間 " else "Free ") + storageBytes(freeBytes) + " / " + storageBytes(totalBytes),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (!granted) Text(message, color = MaterialTheme.colorScheme.error)
+            if (!granted) {
+                Text(message, color = MaterialTheme.colorScheme.error)
+                Button(enabled = !busy, onClick = onRequestPermission) {
+                    Text(if (zh) "授予儲存空間權限" else "Grant storage access")
+                }
+            }
             if (editorPath == null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(enabled = !busy, onClick = { scope.launch { refresh() } }) { Text(if (zh) "重新整理" else "Refresh") }
