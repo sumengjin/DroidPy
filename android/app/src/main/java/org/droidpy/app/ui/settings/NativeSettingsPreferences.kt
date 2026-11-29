@@ -61,7 +61,8 @@ fun NativeSettingsCategoryContent(
     preferences: NativeEditorPreferences,
     onPreferencesChange: (NativeEditorPreferences) -> Unit,
     modifier: Modifier = Modifier,
-    locale: String = preferences.locale
+    locale: String = preferences.locale,
+    onOpenManager: (String) -> Unit = {}
 ) {
     val strings = NativeSettingsStrings(locale)
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(0.dp)) {
@@ -144,6 +145,11 @@ fun NativeSettingsCategoryContent(
                     onCheckedChange = { onPreferencesChange(preferences.copy(autoUpdatePackages = it)) }
                 )
                 PreferenceInfoRow("Termux", strings.get("termux"))
+                PreferenceActionRow(
+                    title = strings.get("open_python_manager"),
+                    summary = strings.get("open_python_manager_summary"),
+                    onClick = { onOpenManager("termux") }
+                )
             }
             NativeSettingsCategory.PACKAGES -> {
                 PreferenceSectionTitle(strings.get("package_management"), strings.get("package_summary"))
@@ -155,9 +161,19 @@ fun NativeSettingsCategoryContent(
                     checked = preferences.pipTrustedHostEmergency,
                     onCheckedChange = { onPreferencesChange(preferences.copy(pipTrustedHostEmergency = it)) }
                 )
+                PreferenceActionRow(
+                    title = strings.get("open_package_manager"),
+                    summary = strings.get("open_package_manager_summary"),
+                    onClick = { onOpenManager("packages") }
+                )
             }
             NativeSettingsCategory.STORAGE -> {
                 PreferenceSectionTitle(strings.get("storage"), strings.get("storage_summary_detail"))
+                PreferenceActionRow(
+                    title = strings.get("open_storage_manager"),
+                    summary = strings.get("open_storage_manager_summary"),
+                    onClick = { onOpenManager("files") }
+                )
             }
             NativeSettingsCategory.LANGUAGE -> {
                 PreferenceSectionTitle(strings.get("interface_language"), strings.get("language_summary_detail"))
@@ -176,8 +192,36 @@ fun NativeSettingsCategoryContent(
             }
             NativeSettingsCategory.ABOUT -> {
                 PreferenceSectionTitle(strings.get("about"), strings.get("about_detail"))
+                PreferenceActionRow(
+                    title = strings.get("open_update_manager"),
+                    summary = strings.get("open_update_manager_summary"),
+                    onClick = { onOpenManager("settings") }
+                )
             }
         }
+    }
+}
+
+
+@Composable
+private fun PreferenceActionRow(
+    title: String,
+    summary: String,
+    onClick: () -> Unit
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+            Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
