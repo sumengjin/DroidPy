@@ -138,7 +138,9 @@ class MainActivity : AppCompatActivity() {
                     locale = incoming.optString("locale", "zh-TW"),
                     enable3dBg = incoming.optBoolean("enable3dBg", true),
                     atmosphere3dMode = incoming.optString("atmosphere3dMode", "auto"),
-                    workspaceTransparency = incoming.optInt("workspaceTransparency", 35).coerceIn(0, 100)
+                    workspaceTransparency = incoming.optInt("workspaceTransparency", 35).coerceIn(0, 100),
+                    autoUpdatePackages = incoming.optBoolean("autoUpdatePackages", false),
+                    pipTrustedHostEmergency = incoming.optBoolean("pipTrustedHostEmergency", false)
                 )
             } catch (_: Exception) {
                 nativeSettingsPreferences.value = NativeEditorPreferences()
@@ -170,6 +172,8 @@ class MainActivity : AppCompatActivity() {
                 .put("enable3dBg", preferences.enable3dBg)
                 .put("atmosphere3dMode", preferences.atmosphere3dMode)
                 .put("workspaceTransparency", preferences.workspaceTransparency)
+                .put("autoUpdatePackages", preferences.autoUpdatePackages)
+                .put("pipTrustedHostEmergency", preferences.pipTrustedHostEmergency)
                 .toString()
         )
     }
@@ -477,7 +481,9 @@ class MainActivity : AppCompatActivity() {
                 locale = incoming.optString("locale", "zh-TW"),
                 enable3dBg = incoming.optBoolean("enable3dBg", true),
                 atmosphere3dMode = incoming.optString("atmosphere3dMode", "auto"),
-                workspaceTransparency = incoming.optInt("workspaceTransparency", 35).coerceIn(0, 100)
+                workspaceTransparency = incoming.optInt("workspaceTransparency", 35).coerceIn(0, 100),
+                autoUpdatePackages = incoming.optBoolean("autoUpdatePackages", false),
+                pipTrustedHostEmergency = incoming.optBoolean("pipTrustedHostEmergency", false)
             )
             runOnUiThread {
                 nativeSettingsPreferences.value = next
@@ -1204,6 +1210,8 @@ class MainActivity : AppCompatActivity() {
                                             .put("enable3dBg", next.enable3dBg)
                                             .put("atmosphere3dMode", next.atmosphere3dMode)
                                             .put("workspaceTransparency", next.workspaceTransparency)
+                                            .put("autoUpdatePackages", next.autoUpdatePackages)
+                                            .put("pipTrustedHostEmergency", next.pipTrustedHostEmergency)
                                             .toString()
                                         webView.evaluateJavascript(
                                             "window.__droidpyApplyNativeSettings?.(${JSONObject.quote(payload)})",
