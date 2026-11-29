@@ -305,6 +305,7 @@ class MainActivity : AppCompatActivity() {
                         )
                         pendingNativeEditorSaveRequestId = null
                         pendingNativeEditorSaveDraft = null
+                        clearNativeEditorDraftJournal()
                         appendActivityLog("NativeEditor", "Recovered committed save after acknowledgement loss")
                     }
                     NativeEditorSaveRecoveryResult.NotApplied -> {
@@ -761,6 +762,7 @@ class MainActivity : AppCompatActivity() {
                 nativeEditorSaveStatus.value = current.copy(status = safeStatus, savedAtMillis = savedAtMillis.coerceAtLeast(0L))
                 pendingNativeEditorSaveRequestId = null
                 pendingNativeEditorSaveDraft = null
+                if (safeStatus == "saved") clearNativeEditorDraftJournal()
             }
         }
 
@@ -1530,6 +1532,7 @@ class MainActivity : AppCompatActivity() {
         writeSharedDiagnosticLog("", reset = true)
         appendActivityLog("Startup", "MainActivity.onCreate entered")
         restoreWorkspaceNavigationState(savedInstanceState)
+        restoreNativeEditorDraftFromDisk()
 
         appendActivityLog("Startup", "Enabling edge-to-edge system bars")
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -1614,6 +1617,8 @@ class MainActivity : AppCompatActivity() {
                                 onSelectFile = ::requestNativeWorkspaceFileSelection,
                                 onOpenNativeEditor = { file ->
                                     nativeEditorPrototypeFile.value = file
+                                    nativeEditorRestoredDraft.value = null
+                                    nativeEditorSaveStatus.value = null
                                     nativeManagerSection.value = "native-editor-prototype"
                                 },
                                 locale = nativeSettingsPreferences.value.locale,
@@ -1625,8 +1630,15 @@ class MainActivity : AppCompatActivity() {
                                     file = file,
                                     locale = nativeSettingsPreferences.value.locale,
                                     saveStatus = nativeEditorSaveStatus.value,
+                                    initialDraft = nativeEditorRestoredDraft.value,
+                                    onDraftChanged = ::persistNativeEditorDraft,
                                     onSave = ::requestNativeEditorSave,
-                                    onClose = { nativeManagerSection.value = "workspace" },
+                                    onClose = {
+                                        clearNativeEditorDraftJournal()
+                                        nativeEditorRestoredDraft.value = null
+                                        nativeEditorSaveStatus.value = null
+                                        nativeManagerSection.value = "workspace"
+                                    },
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
