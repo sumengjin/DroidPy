@@ -149,7 +149,7 @@ fun NativeUpdaterScreen(
                         if (downloadState.status == "downloading") {
                             if (downloadState.progress >= 0) {
                                 LinearProgressIndicator(
-                                    progress = { downloadState.progress.coerceIn(0, 100) / 100f },
+                                    progress = downloadState.progress.coerceIn(0, 100) / 100f,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 Text("${downloadState.progress.coerceIn(0, 100)}%")
