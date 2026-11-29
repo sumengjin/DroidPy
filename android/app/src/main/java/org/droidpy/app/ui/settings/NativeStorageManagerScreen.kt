@@ -37,7 +37,14 @@ private suspend fun storageRequest(
         val code = c.responseCode
         val stream = if (code in 200..299) c.inputStream else c.errorStream
         val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: "{}"
-        if (code !in 200..299) error("HTTP $code: " + JSONObject(raw).optString("error", raw))
+        if (code !in 200..299) {
+            val detail = try {
+                JSONObject(raw).optString("error").takeIf { it.isNotBlank() }
+            } catch (_: Exception) {
+                null
+            } ?: raw.takeIf { it.isNotBlank() } ?: "Request failed"
+            error("HTTP $code: $detail")
+        }
         JSONObject(raw)
     } finally { c.disconnect() }
 }
