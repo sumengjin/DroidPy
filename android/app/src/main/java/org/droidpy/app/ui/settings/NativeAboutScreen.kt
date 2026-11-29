@@ -12,6 +12,7 @@ fun NativeAboutScreen(
     versionName: String,
     locale: String,
     onClose: () -> Unit,
+    onOpenUpdater: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val zh = locale.startsWith("zh")
@@ -36,17 +37,13 @@ fun NativeAboutScreen(
             }
             Text(if (zh) "更新管理" else "Update management", style = MaterialTheme.typography.titleMedium)
             Text(
-                if (zh) "APK 更新需要沿用現有的簽章比對、下載完整性驗證與安裝權限流程。原生更新檢查入口尚未完成遷移；此處不會跳回舊版網頁管理器，也不會提供未驗證的 APK。"
-                else "APK updates must retain the existing signing-certificate match, download-integrity checks, and install permission flow. The native update checker is not yet migrated; this screen will not redirect to the legacy web manager or offer an unverified APK.",
+                if (zh) "檢查正式版本、查看更新內容，並透過 Android 系統安裝器完成更新。下載後會先驗證 APK 完整性、應用程式識別碼與簽章。"
+                else "Check stable releases, review changes, and install through Android. APK integrity, application identity, and signing certificate are verified before installation.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Text(if (zh) "專案" else "Project", style = MaterialTheme.typography.titleMedium)
-            Text("GitHub: sumengjin/DroidPy", style = MaterialTheme.typography.bodyMedium)
-            Text(
-                if (zh) "更新入口完成原生化前，請勿把此頁視為可用的版本更新器。" else "Until the native update flow is complete, this page is not an active updater.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
-            )
+            Button(onClick = onOpenUpdater, modifier = Modifier.fillMaxWidth()) {
+                Text(if (zh) "開啟更新器" else "Open updater")
+            }
         }
     }
 }
