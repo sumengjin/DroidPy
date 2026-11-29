@@ -80,6 +80,30 @@ fun NativePackageManagerScreen(
                     busy = false
                 }
             }) { Text(if (zh) "安裝" else "Install") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(enabled = !busy && installName.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.+:-]{0,127}")), onClick = {
+                    busy = true
+                    scope.launch {
+                        output = try {
+                            val name = quotePackage(installName.trim())
+                            val cmd = if (source == "apt") "pkg upgrade -y $name" else "python -m pip install --upgrade $name"
+                            packageApi(endpoint, token, "/shell", JSONObject().put("command", cmd))
+                        } catch (e: Exception) { e.message ?: "Request failed" }
+                        busy = false
+                    }
+                }) { Text(if (zh) "更新" else "Upgrade") }
+                OutlinedButton(enabled = !busy && installName.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.+:-]{0,127}")), onClick = {
+                    busy = true
+                    scope.launch {
+                        output = try {
+                            val name = quotePackage(installName.trim())
+                            val cmd = if (source == "apt") "pkg uninstall -y $name" else "python -m pip uninstall -y $name"
+                            packageApi(endpoint, token, "/shell", JSONObject().put("command", cmd))
+                        } catch (e: Exception) { e.message ?: "Request failed" }
+                        busy = false
+                    }
+                }) { Text(if (zh) "移除" else "Remove") }
+            }
             if (busy) CircularProgressIndicator()
             Text(if (zh) "執行結果" else "Output", style = MaterialTheme.typography.titleMedium)
             Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
