@@ -307,3 +307,14 @@
 - 增加 markSaved 單元測試與原生保存流程靜態 CI 守門，四種原生語言均補齊保存狀態與錯誤訊息。
 - 限制與待驗證：目前保存的是 DroidPy 工作區內的檔案內容；不會直接寫回 externalPath 指向的共享儲存檔案。端到端 Android WebView bridge、同步 I/O、原子替換與快速重複操作仍需真機驗證；在驗證前不宣稱外部檔案已同步保存。
 - 下一步：補上頁面重載/程序中斷後的 pending request 恢復與保存結果/快照一致性檢查，再於真機測試中文輸入法、長文件、連續編輯、衝突注入及程序中斷；通過後才考慮移除「原型」標記及逐步替換舊編輯器。
+
+
+### N7 原生編輯器保存結果核對（2026-11-29）
+- 新增 `NativeEditorSaveRecovery` 純邏輯判斷器；只讀取既有 `NativeWorkspaceRepository` 結果，不會自行重試、覆寫或修補工作區。
+- 保存回覆遺失或超時後，Activity 會以 requestId 綁定原始草稿，重新讀取 Android 私有 `droidpy_ide_state.json`，再核對檔案 ID、名稱、原始內容、草稿內容與 updatedAt。
+- 只有檔案內容完全等於送出的草稿，且 updatedAt 嚴格晚於原始版本，才確認為已保存並推進原生草稿 baseline。
+- 若快照仍是原始版本，標記保存未確認／失敗並保留 dirty 草稿；若檔案刪除或出現第三方內容／名稱變更，分別回報 missing 或 conflict。
+- WebView 重新載入後 React 再次同步工作區時，也會觸發對磁碟快照的唯讀核對；避免只依賴可能尚未恢復完成的 localStorage 即時鏡像。
+- 新增 JVM 測試覆蓋保存回覆遺失、未提交、衝突、改名、刪除及損壞／缺失快照；靜態 CI 守門同步要求 recovery source 與測試存在。
+- 限制：目前 requestId 與草稿仍保存在 Activity 記憶體中；若 Android 作業系統直接終止整個程序，尚未能自動還原未保存草稿。這次完成的是 WebView reload／保存回覆遺失後的結果核對，不宣稱已完成程序死亡恢復。
+- 外部 `externalPath` 仍未寫回；本保存流程只更新 DroidPy 私有工作區快照。下一步先檢查外部儲存 bridge 的實際路徑語義與權限，再設計安全寫回，不能把普通路徑和 SAF content URI 混為一談。
