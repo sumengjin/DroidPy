@@ -40,6 +40,19 @@ class NativeWorkspaceDataContractTest {
     }
 
     @Test
+    fun rejectsBlankActiveFileReference() {
+        val snapshot = NativeWorkspaceSnapshot(
+            files = listOf(file("a")),
+            activeFileId = "",
+            editorHistoryIds = listOf("a")
+        )
+        assertTrue(
+            WorkspaceDataIssue.ACTIVE_FILE_NOT_FOUND in
+                NativeWorkspaceDataContract.validate(snapshot).issues
+        )
+    }
+
+    @Test
     fun rejectsUnsupportedSchemaAndBrokenHistoryReferences() {
         val snapshot = NativeWorkspaceSnapshot(
             schemaVersion = 99,
@@ -80,6 +93,23 @@ class NativeWorkspaceDataContractTest {
         val expected = files.sumOf { it.content.toByteArray(Charsets.UTF_8).size.toLong() }
         assertTrue(NativeWorkspaceDataContract.calculateUtf8Bytes(files) == expected)
         assertTrue(NativeWorkspaceDataContract.calculateUtf8Bytes(files) > files.sumOf { it.content.length.toLong() })
+    }
+
+    @Test
+    fun rejectsBackupSizeThatDoesNotMatchUtf8Content() {
+        val backup = NativeScriptBackup(
+            id = "backup-1",
+            createdAt = 10L,
+            label = "Snapshot",
+            reason = NativeBackupReason.MANUAL,
+            fileCount = 1,
+            totalBytes = 999L,
+            files = listOf(file("a"))
+        )
+        assertTrue(
+            WorkspaceDataIssue.BACKUP_SIZE_MISMATCH in
+                NativeWorkspaceDataContract.validate(backup).issues
+        )
     }
 
     @Test
