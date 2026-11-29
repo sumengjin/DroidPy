@@ -52,6 +52,7 @@ import org.droidpy.app.ui.theme.DroidPyTheme
 import org.droidpy.app.ui.settings.NativeEditorPreferences
 import org.droidpy.app.ui.settings.NativeSettingsScreen
 import org.droidpy.app.ui.settings.NativeSettingsCategoryContent
+import org.droidpy.app.ui.settings.NativePackageManagerScreen
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -97,6 +98,7 @@ class MainActivity : AppCompatActivity() {
     private var lastBackPressedAt: Long = 0L
     private val workspaceNavigationState by lazy { WorkspaceNavigationState() }
     private val nativeSettingsOpen = mutableStateOf(false)
+    private val nativeManagerSection = mutableStateOf<String?>(null)
     private val nativeSettingsPreferences = mutableStateOf(NativeEditorPreferences())
 
     private fun restoreWorkspaceNavigationState(savedState: Bundle?) {
@@ -1199,13 +1201,15 @@ class MainActivity : AppCompatActivity() {
                                     preferences = nativeSettingsPreferences.value,
                                     locale = nativeSettingsPreferences.value.locale,
                                     onOpenManager = { section ->
-                                        // Keep the native settings surface as the entry point, then
-                                        // hand off to the existing manager until its native migration lands.
-                                        nativeSettingsOpen.value = false
-                                        webView.evaluateJavascript(
-                                            "window.dispatchEvent(new CustomEvent('droidpy-open-legacy-settings',{detail:${JSONObject.quote(section)}}))",
-                                            null
-                                        )
+                                        if (section == "packages") {
+                                            nativeManagerSection.value = "packages"
+                                        } else {
+                                            Toast.makeText(
+                                                this@MainActivity,
+                                                if (nativeSettingsPreferences.value.locale.startsWith("zh")) "此管理功能正在原生化，舊版入口暫不跳轉。" else "This manager is being migrated to native Android.",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
                                     },
                                     onPreferencesChange = { next ->
                                         nativeSettingsPreferences.value = next
@@ -1230,6 +1234,15 @@ class MainActivity : AppCompatActivity() {
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
+                        }
+                        if (nativeManagerSection.value == "packages") {
+                            NativePackageManagerScreen(
+                                endpoint = "http://127.0.0.1:${bridgePort}",
+                                token = bridgeToken,
+                                locale = nativeSettingsPreferences.value.locale,
+                                onClose = { nativeManagerSection.value = null },
+                                modifier = Modifier.fillMaxSize()
+                            )
                         }
                     }
                 }
