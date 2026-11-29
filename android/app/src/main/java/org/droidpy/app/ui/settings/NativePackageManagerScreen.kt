@@ -75,7 +75,7 @@ fun NativePackageManagerScreen(
                 busy = true
                 scope.launch {
                     output = try {
-                        packageApi(endpoint, token, "/install-stream", JSONObject().put("mode", source).put("target", installName.trim()))
+                        packageApi(endpoint, token, "/install-stream", JSONObject().put("mode", if (source == "apt") "pkg" else "pip").put("target", installName.trim()))
                     } catch (e: Exception) { e.message ?: "Request failed" }
                     busy = false
                 }
