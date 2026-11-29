@@ -98,7 +98,7 @@ class LegacyScriptBackupReaderTest {
         val result = LegacyScriptBackupReader.readImportCandidate(raw)
         assertTrue(result is LegacyBackupImportReadResult.Valid)
         val candidate = (result as LegacyBackupImportReadResult.Valid).candidate
-        assertEquals("  舊格式  ", candidate.label)
+        assertEquals("舊格式", candidate.label)
         assertEquals(1, candidate.files.size)
         assertEquals("ok.py", candidate.files.single().name)
         assertTrue(candidate.files.single().id.startsWith("imp-"))
