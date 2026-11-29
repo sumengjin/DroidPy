@@ -17,7 +17,7 @@ export const DEFAULT_CRAWLER_SESSION: CrawlerSessionData = {
 export function normalizeUrlInput(raw: string): string {
   const trimmed = raw.trim();
   const candidate = !trimmed
-    ? 'https://quotes.toscrape.com/'
+    ? 'https://www.google.com/'
     : /^https?:\/\//i.test(trimmed)
     ? trimmed
     : `https://${trimmed}`;
