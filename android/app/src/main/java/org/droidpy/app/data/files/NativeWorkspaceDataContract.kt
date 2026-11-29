@@ -83,7 +83,7 @@ object NativeWorkspaceDataContract {
         if (ids.size != ids.toSet().size) issues += WorkspaceDataIssue.DUPLICATE_FILE_ID
 
         val validIds = ids.toSet()
-        if (snapshot.activeFileId.isNotBlank() && snapshot.activeFileId !in validIds) {
+        if (snapshot.activeFileId.isBlank() || snapshot.activeFileId !in validIds) {
             issues += WorkspaceDataIssue.ACTIVE_FILE_NOT_FOUND
         }
         if (snapshot.editorHistoryIds.any { it !in validIds }) {
