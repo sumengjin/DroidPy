@@ -165,7 +165,7 @@ fun NativeTerminalScreen(
                 TextButton(onClick = onClose, enabled = !running) { Text(closeLabel) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(onClick = {}, label = { Text(status) })
+                Text(status, modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge)
                 TextButton(onClick = { scope.launch { control(if (paused) "/resume" else "/pause") } }, enabled = running) {
                     Text(if (paused) resumeLabel else pauseLabel)
                 }
@@ -196,7 +196,19 @@ fun NativeTerminalScreen(
                     placeholder = { Text(commandHint) },
                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
                 )
-                Button(onClick = { if (running) scope.launch { terminalPost(endpoint, token, "/stdin", JSONObject().put("data", command)).also { command = "" } } else executeCommand() }) {
+                Button(onClick = {
+                    if (running) {
+                        val input = command
+                        scope.launch {
+                            try {
+                                terminalPost(endpoint, token, "/stdin", JSONObject().put("data", input))
+                                command = ""
+                            } catch (error: Exception) {
+                                append("\n[DroidPy] \${error.message ?: "Input failed"}\n")
+                            }
+                        }
+                    } else executeCommand()
+                }) {
                     Text(if (running) if (zh) "送出" else "Send" else runLabel)
                 }
             }
