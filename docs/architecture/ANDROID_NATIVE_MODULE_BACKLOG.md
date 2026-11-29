@@ -165,7 +165,7 @@
 - 空白快照/空檔案清單回報為沒有可匯入工作區；JSON 損壞、檔案欄位錯誤、活動檔案/歷史參照錯誤均回報明確失敗，不嘗試修補。
 - 備份驗證增加 UTF-8 位元組數精確比對，與舊版 `Blob([content]).size` 的資料量計算保持一致。
 - 原始 `droidpy_ide_state.json` 和 localStorage 仍未被此 adapter 寫入；目前沒有切換資料所有權。
-- 已增加空白活動檔案參照、備份大小不符等單元測試。這批新增提交尚未取得對應 CI 結果；Android JSON 解析器仍需在實際 Android instrumentation/裝置環境驗證，不可把較早版本的 CI 通過當成本批程式碼已通過。
+- 已增加空白活動檔案參照、備份大小不符等單元測試。此階段後續提交已於 2026-11-29 的 PR CI #1289 通過 Kotlin 原生系統單元測試及 ARM64 Debug APK 建置；Android JSON 解析器仍需在實際 Android instrumentation/裝置環境驗證。
 - 下一步：補齊備份 JSON 唯讀解析及舊版 fixture 測試，再評估 Compose 原生檔案頁的只讀展示。原生寫入與刪除仍暫緩。
 
 
@@ -175,9 +175,18 @@
 - 匯入候選解析沿用舊版可確認的規則：優先 `snapshot.files`，否則根層 `files`；跳過不合格檔案列、檔名去除前後空白、缺少 ID/時間時產生暫時值、標籤回退為「Imported Backup」。這只建立記憶體中的候選資料，**不會建立或寫入備份**。
 - 儲存備份解析保留 ID、建立時間、標籤、原因、檔案數、UTF-8 大小、檔案內容與外部路徑；資料不完整或校驗失敗時整批回報錯誤，不把損壞資料偽裝成空清單。
 - 舊版原因值 `manual`、`pre-restore`、`import` 已對應 Kotlin enum；未知原因依舊版畫面顯示方式暫以 manual 呈現，但不會回寫或改動原始 JSON。
-- **尚未完成 Android JSON parser instrumentation / fixture 驗證，也尚未取得此提交的 CI 結果。** 因此此解析器目前是待驗證的唯讀實作，不可接管正式備份清單、匯入、還原或刪除操作。
+- **Android JSON parser instrumentation / 實機驗證仍未完成。** 此解析器目前仍是唯讀實作，不可接管正式備份清單、匯入、還原或刪除操作；後續提交已於 2026-11-29 的 PR CI #1289 通過 Kotlin 原生系統單元測試及 ARM64 Debug APK 建置。
 - 下一步：建立真實舊版 JSON fixture（繁中內容、各種原因、空白/缺少欄位、根層舊格式、損壞項目），在 Android instrumentation 環境驗證解析器；再建立 Compose 原生檔案/備份唯讀展示原型。寫入、還原、刪除和資料所有權切換仍暫緩。
 
+
+
+
+### N0/N2 驗證狀態更新（2026-11-29）
+- PR #56 最新提交：`df79889ddc933415444bc385dc06aedfc1fda9ee`。
+- GitHub Actions CI #1289（Run ID `46205856784`）整體成功；Python 語法/單元測試、WebView 過渡資產建置、Termux ARM64 Bootstrap、Kotlin `testDebugUnitTest`、ARM64 Debug APK `assembleDebug`、APK 簽名驗證及 Artifact 上傳均成功。
+- ARM64 Debug APK Artifact：`DroidPy-arm64-debug-1289-a1`（約 42.6 MB）。Release APK 編譯與 GitHub Release 均跳過，沒有發布正式版。
+- 本輪 CI 已驗證備份標籤 trim 相容性修正及新增 JVM 測試；但尚未完成 Android 實機/Instrumentation JSON parser 驗證，也沒有完成 UI 互動回歸。
+- 下一步可開始 Compose 原生檔案／備份唯讀展示，資料來源仍採現有 snapshot 與備份資料，不接管寫入。原生新增、改名、刪除、匯入落盤、還原及資料所有權切換繼續暫緩。
 
 #### 備份解析相容性補強（2026-11-28）
 - 重新逐行對照 `scriptBackup.ts` 的 `isBackupSnapshot`：舊版只強制備份 ID、建立時間、標籤、files 陣列，以及每個檔案的 name/content；reason、fileCount、totalBytes、檔案 id/updatedAt 並非該 guard 的必填欄位。
@@ -186,4 +195,4 @@
 - 修正空檔案備份的資料契約：空備份可作為合法備份，不會因不存在 active file 而被誤拒。
 - 新增 `LegacyScriptBackupReaderTest.kt` fixtures，覆蓋缺少可選欄位、繁體中文、三種備份原因、排序、損壞根節點、匯出 envelope、舊式根層匯入、無效列略過與空白檔名拒絕。
 - JVM 測試使用 `org.json` 測試依賴；這可驗證解析邏輯，但仍不等同於 Android 裝置端 instrumentation / 實機驗證。
-- **目前尚未執行 Gradle 測試或本輪 CI**；所有新增測試仍標記為待執行，PR #56 維持 Draft。
+- **2026-11-29 PR CI #1289 已完成且成功**：`testDebugUnitTest`、ARM64 `assembleDebug`、APK 簽名驗證與 Artifact 上傳均成功；Release APK 與 GitHub Release 依 PR 流程跳過。這是 JVM 單元測試及 CI 建置結果，仍不等同 Android 實機/Instrumentation 驗證。PR #56 維持 Draft。
