@@ -718,7 +718,7 @@ class MainActivity : AppCompatActivity() {
                 // React sends this mirror after committing the private snapshot.
                 // If its acknowledgement was lost during a reload, compare the
                 // exact file revision before deciding the native draft is saved.
-                reconcilePendingNativeEditorSave(rawSnapshot = json)
+                reconcilePendingNativeEditorSave()
             }
             return true
         }
