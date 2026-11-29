@@ -296,3 +296,14 @@
 - 新增 NativeEditorSaveContractTest.kt，覆蓋正常候選、時間戳遞增、來源不存在、內容/名稱/版本衝突、重複 ID、未修改草稿、UTF-8 超限及無效請求。
 - **目前只完成保存前的純邏輯閘門與 JVM 測試；尚未接上 WebView/React 寫入 bridge、localStorage、原子 snapshot 持久化或 Compose 保存按鈕。** 在端到端交易、失敗回滾及 CI/實機驗證完成前，原生編輯器仍保持不可保存。
 - 下一步：設計 requestId/來源版本/草稿內容的雙向 bridge；React 必須再次對最新 filesRef 做同樣的來源比對，並作為唯一寫入者。持久化確認成功後才回報 Kotlin 成功；失敗或衝突時保留原草稿，絕不覆蓋新版本。
+
+
+### N6 原生編輯器端到端安全保存（2026-11-29）
+- 原生 Compose 編輯器新增保存動作、保存中/成功/衝突/檔案不存在/限制拒絕/失敗狀態；只有草稿有修改且沒有進行中的請求時才可點擊保存。
+- Kotlin 以 requestId 將檔案 ID、名稱、來源 updatedAt、原始內容及草稿內容送入 WebView CustomEvent；所有字串由 JSONObject 安全序列化。原生收到回覆時只接受目前 pending requestId，避免舊回覆污染新操作。
+- React 是唯一工作區邏輯擁有者：以最新 filesRef 驗證唯一檔案 ID，重新比對檔名、時間戳及原始內容；對缺失/重複 ID、版本衝突、非安全整數時間戳及超過 2 MiB UTF-8 的內容拒絕保存。
+- React 先建立完整最新工作區 snapshot，再呼叫 Kotlin 同步持久化接口。Kotlin 將寫入排入與既有 snapshot 相同的單執行緒 I/O 佇列，寫入暫存檔並 fsync，最後以 OS rename 原子替換 app-private snapshot；只有回傳成功後 React 才更新 filesRef/React state 並回覆 saved。
+- 保存成功會推進檔案 updatedAt、更新本地 files 快取及原生即時 snapshot；Compose 草稿以新時間戳和目前內容更新 baseline，dirty 狀態清除。衝突/失敗時不修改 React 檔案，原生草稿保留。
+- 增加 markSaved 單元測試與原生保存流程靜態 CI 守門，四種原生語言均補齊保存狀態與錯誤訊息。
+- 限制與待驗證：目前保存的是 DroidPy 工作區內的檔案內容；不會直接寫回 externalPath 指向的共享儲存檔案。端到端 Android WebView bridge、同步 I/O、原子替換與快速重複操作仍需真機驗證；在驗證前不宣稱外部檔案已同步保存。
+- 下一步：補上 request timeout/頁面重載中斷恢復、保存結果與快照一致性檢查，再於真機測試中文輸入法、長文件、連續編輯、衝突注入及程序中斷；通過後才考慮移除「原型」標記及逐步替換舊編輯器。
