@@ -116,10 +116,11 @@ fun NativeTerminalScreen(
                             val errorText = connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
                             error("HTTP $code: $errorText")
                         }
-                        connection.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
-                            lines.forEach { line ->
-                                if (line.isBlank()) return@forEach
-                                val event = try { JSONObject(line) } catch (_: Exception) { null } ?: return@forEach
+                        connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                            while (true) {
+                                val line = reader.readLine() ?: break
+                                if (line.isBlank()) continue
+                                val event = try { JSONObject(line) } catch (_: Exception) { null } ?: continue
                                 when (event.optString("type")) {
                                     "stdout" -> {
                                         val chunk = event.optString("data")
