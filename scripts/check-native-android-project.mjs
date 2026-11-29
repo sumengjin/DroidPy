@@ -11,6 +11,9 @@ const requiredFiles = [
   'android/app/src/main/res/xml/file_paths.xml',
   'android/app/src/main/res/drawable/ic_launcher.xml',
   'android/app/src/main/java/org/droidpy/app/MainActivity.kt',
+  'android/app/src/main/java/org/droidpy/app/data/files/NativeEditorSaveContract.kt',
+  'android/app/src/main/java/org/droidpy/app/ui/settings/NativeCodeEditorPrototypeScreen.kt',
+  'android/app/src/test/java/org/droidpy/app/data/files/NativeEditorSaveContractTest.kt',
   'android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt',
   'android/app/src/main/java/org/droidpy/app/ui/theme/DroidPyTheme.kt',
   'android/app/src/main/java/org/droidpy/app/ui/layout/AdaptiveWorkspaceLayout.kt',
@@ -119,5 +122,28 @@ assert.ok(pwaStub.includes('export function registerSW'));
 
 assert.ok(!/^\\s*rm -rf android\\s*$/m.test(workflow), 'CI must not delete the canonical Android project');
 assert.ok(workflow.includes('gradle assembleDebug --no-daemon'));
+
+
+const nativeEditorDraft = read('android/app/src/main/java/org/droidpy/app/data/files/NativeEditorDraft.kt');
+const nativeEditorScreen = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeCodeEditorPrototypeScreen.kt');
+const nativeEditorSaveContract = read('android/app/src/main/java/org/droidpy/app/data/files/NativeEditorSaveContract.kt');
+const nativeEditorSaveTests = read('android/app/src/test/java/org/droidpy/app/data/files/NativeEditorSaveContractTest.kt');
+assert.ok(activity.includes('fun requestNativeEditorSave(draft: NativeEditorDraft)'), 'Native editor save must enter through the Activity bridge');
+assert.ok(activity.includes('fun persistNativeWorkspaceSnapshot(json: String): Boolean'), 'Native snapshot persistence must report success synchronously');
+assert.ok(activity.includes('android.system.Os.rename(temp.absolutePath, target.absolutePath)'), 'Native snapshot persistence must atomically replace the private snapshot');
+assert.ok(activity.includes('future.get(30, java.util.concurrent.TimeUnit.SECONDS)'), 'Native persistence must wait for the serialized disk write');
+assert.ok(activity.includes('fun completeNativeEditorSave(requestId: String, status: String, savedAtMillis: Long)'), 'Native editor must receive a correlated save acknowledgement');
+assert.ok(app.includes("window.addEventListener('droidpy-native-editor-save', onNativeEditorSave)"), 'React must receive native editor save requests');
+assert.ok(app.includes('source.name !== fileName') && app.includes('source.updatedAt !== sourceUpdatedAt') && app.includes('source.content !== originalContent'), 'React must compare the exact source file revision before saving');
+assert.ok(app.includes('encoder.encode(content).byteLength > maxContentBytes'), 'React must enforce the UTF-8 file-size limit');
+assert.ok(app.includes('window.DroidPyNative?.persistNativeWorkspaceSnapshot?.(snapshot) === true'), 'React must wait for durable native snapshot persistence before acknowledging success');
+assert.ok(app.includes('filesRef.current = nextFiles') && app.includes('setFiles(nextFiles)'), 'React must remain the workspace state owner after successful persistence');
+assert.ok(nativeEditorDraft.includes('fun markSaved(savedAtMillis: Long)'), 'A successful save must advance the draft baseline');
+assert.ok(nativeEditorScreen.includes('enabled = draft.isDirty && !savePending') && nativeEditorScreen.includes('onSave(draft)'), 'The native editor save control must be gated by dirty and pending state');
+assert.ok(nativeEditorSaveContract.includes('draft.stillMatches(source)'), 'Native save contract must reject stale source revisions');
+assert.ok(nativeEditorSaveContract.includes('DEFAULT_MAX_CONTENT_BYTES = 2 * 1024 * 1024'), 'Native save contract must enforce the 2 MiB bound');
+assert.ok(nativeEditorSaveTests.includes('rejectsChangedContentTimestampOrNameAsConflict'), 'Native save conflict tests must cover stale source data');
+assert.equal((nativeStrings.match(/"native_editor_saved" to/g) ?? []).length, 4, 'Native editor save status must be localized in all four languages');
+assert.equal((nativeStrings.match(/"native_editor_conflict" to/g) ?? []).length, 4, 'Native editor conflict status must be localized in all four languages');
 
 console.log('Canonical Kotlin Android project, protected native bridge and direct Gradle build checks passed.');
