@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
@@ -40,15 +41,22 @@ fun NativeCodeEditorPrototypeScreen(
     file: NativePythonFile,
     locale: String,
     saveStatus: NativeEditorSaveUiState?,
+    initialDraft: NativeEditorDraft? = null,
+    onDraftChanged: (NativeEditorDraft) -> Unit,
     onSave: (NativeEditorDraft) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val strings = NativeSettingsStrings(locale)
-    var draft by remember(file.id, file.updatedAt, file.content) {
-        mutableStateOf(NativeEditorDraft.from(file))
+    var draft by remember(file.id, file.updatedAt, file.content, initialDraft) {
+        mutableStateOf(initialDraft ?: NativeEditorDraft.from(file))
     }
     var showDiscardDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(draft) {
+        delay(350L)
+        onDraftChanged(draft)
+    }
 
     LaunchedEffect(saveStatus?.requestId, saveStatus?.status, saveStatus?.savedAtMillis) {
         if (saveStatus?.status == "saved" && saveStatus.savedAtMillis > 0L) {
@@ -65,6 +73,7 @@ fun NativeCodeEditorPrototypeScreen(
     val statusKey = when (saveStatus?.status) {
         "pending" -> "native_editor_saving"
         "saved" -> "native_editor_saved"
+        "restored" -> "native_editor_restored"
         "conflict" -> "native_editor_conflict"
         "missing" -> "native_editor_missing"
         "invalid" -> "native_editor_invalid"
