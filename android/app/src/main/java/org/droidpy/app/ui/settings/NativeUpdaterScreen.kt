@@ -39,7 +39,7 @@ data class NativeUpdaterDownloadState(
 fun NativeUpdaterScreen(
     currentVersion: String,
     downloadState: NativeUpdaterDownloadState,
-    onDownloadApk: (url: String, fileName: String, sha256: String?) -> Unit,
+    onDownloadApk: (url: String, fileName: String, sha256: String?, sizeBytes: Long) -> Unit,
     onClose: () -> Unit,
     locale: String,
     modifier: Modifier = Modifier
@@ -122,7 +122,7 @@ fun NativeUpdaterScreen(
                                 } else {
                                     Text(asset.name, style = MaterialTheme.typography.bodySmall)
                                     Button(
-                                        onClick = { onDownloadApk(asset.downloadUrl, asset.name, asset.sha256) },
+                                        onClick = { onDownloadApk(asset.downloadUrl, asset.name, asset.sha256, asset.sizeBytes) },
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(if (zh) "下載並安裝更新" else "Download and install")
