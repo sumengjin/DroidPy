@@ -157,7 +157,7 @@ assert.ok(nativeUpdaterRepository.includes('filterNot { it.prerelease }'), 'Nati
 assert.ok(nativeUpdaterRepository.includes('name.contains("arm64"'), 'Native updater must select ARM64 APK assets only');
 assert.ok(nativeUpdaterRepository.includes('rawAsset.optString("digest")'), 'Native updater must read the release asset SHA-256 digest when available');
 assert.ok(nativeUpdaterScreen.includes('NativeUpdaterRepository.checkForUpdates(currentVersion)'));
-assert.ok(nativeUpdaterScreen.includes('onDownloadApk(asset.downloadUrl, asset.name, asset.sha256)'));
+assert.ok(nativeUpdaterScreen.includes('onDownloadApk(asset.downloadUrl, asset.name, asset.sha256, asset.sizeBytes)'));
 assert.ok(nativeUpdaterScreen.includes('downloadState.status'));
 assert.ok(nativeAboutScreen.includes('onOpenUpdater'));
 assert.ok(!nativeAboutScreen.includes('github.com'), 'About/updater UI must not display the repository address');
