@@ -114,10 +114,7 @@ fun NativePackageManagerScreen(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(if (zh) "原生套件管理" else "Native package manager", style = MaterialTheme.typography.titleLarge)
-                TextButton(enabled = !busy, onClick = onClose) { Text(if (zh) "返回" else "Back") }
-            }
+            Text(if (zh) "原生套件管理" else "Native package manager", style = MaterialTheme.typography.titleLarge)
             Text(
                 if (zh) "APT 使用 Termux 套件來源；PyPI 安裝與更新使用 DroidPy 的 Android／Python 相容性規則。"
                 else "APT uses Termux repositories. PyPI installs and upgrades use DroidPy Android/Python compatibility rules.",
