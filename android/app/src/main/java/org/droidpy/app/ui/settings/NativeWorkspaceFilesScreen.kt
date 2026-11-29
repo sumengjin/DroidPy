@@ -1,6 +1,7 @@
 package org.droidpy.app.ui.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -93,8 +96,14 @@ fun NativeWorkspaceFilesScreen(
                 EmptyWorkspaceMessage(strings.get("workspace_snapshot_unavailable"))
             result is NativeWorkspaceRepository.LoadResult.Ready -> {
                 val snapshot = (result as NativeWorkspaceRepository.LoadResult.Ready).snapshot
-                val activeFile = NativeWorkspaceRepository(snapshotFile).activeFile(snapshot)
-                val history = NativeWorkspaceRepository(snapshotFile).historyFiles(snapshot)
+                val repository = remember(snapshotFile.absolutePath) { NativeWorkspaceRepository(snapshotFile) }
+                val activeFile = repository.activeFile(snapshot)
+                val history = repository.historyFiles(snapshot)
+                var selectedFileId by remember(snapshot.activeFileId, refreshKey) {
+                    mutableStateOf(snapshot.activeFileId)
+                }
+                val selectedFile = snapshot.files.firstOrNull { it.id == selectedFileId }
+                    ?: activeFile ?: snapshot.files.firstOrNull()
                 LazyColumn(
                     Modifier.fillMaxSize().padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -134,6 +143,8 @@ fun NativeWorkspaceFilesScreen(
                                 name = file.name,
                                 path = file.externalPath,
                                 active = file.id == snapshot.activeFileId,
+                                selected = file.id == selectedFileId,
+                                onSelect = { selectedFileId = file.id },
                                 strings = strings
                             )
                         }
@@ -150,8 +161,30 @@ fun NativeWorkspaceFilesScreen(
                             name = file.name,
                             path = file.externalPath,
                             active = file.id == snapshot.activeFileId,
+                            selected = file.id == selectedFileId,
+                            onSelect = { selectedFileId = file.id },
                             strings = strings
                         )
+                    }
+                    selectedFile?.let { file ->
+                        item {
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(strings.get("workspace_preview"), style = MaterialTheme.typography.titleMedium)
+                                    Text(file.name, style = MaterialTheme.typography.labelLarge)
+                                    Text(
+                                        file.content.ifBlank { strings.get("none") },
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 14,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
                     }
                     item { Spacer(Modifier.padding(bottom = 12.dp)) }
                 }
@@ -165,12 +198,15 @@ private fun WorkspaceFileRow(
     name: String,
     path: String?,
     active: Boolean,
+    selected: Boolean,
+    onSelect: () -> Unit,
     strings: NativeSettingsStrings
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onSelect),
         shape = MaterialTheme.shapes.large,
-        color = if (active) MaterialTheme.colorScheme.secondaryContainer
+        color = if (selected) MaterialTheme.colorScheme.tertiaryContainer
+            else if (active) MaterialTheme.colorScheme.secondaryContainer
             else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
     ) {
         Row(
