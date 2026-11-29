@@ -542,11 +542,11 @@ class MainActivity : AppCompatActivity() {
             downloadAndInstallApkInternal(apkUrl, fileName, null)
         }
 
-        fun downloadAndInstallApkVerified(apkUrl: String, fileName: String, expectedSha256: String?) {
-            downloadAndInstallApkInternal(apkUrl, fileName, expectedSha256)
+        fun downloadAndInstallApkVerified(apkUrl: String, fileName: String, expectedSha256: String?, expectedSizeBytes: Long) {
+            downloadAndInstallApkInternal(apkUrl, fileName, expectedSha256, expectedSizeBytes)
         }
 
-        private fun downloadAndInstallApkInternal(apkUrl: String, fileName: String, expectedSha256: String?) {
+        private fun downloadAndInstallApkInternal(apkUrl: String, fileName: String, expectedSha256: String?, expectedSizeBytes: Long = 0L) {
             val safeName = File(fileName).name.ifBlank { "DroidPy-update.apk" }.let {
                 if (it.lowercase().endsWith(".apk")) it else "$it.apk"
             }
@@ -731,9 +731,9 @@ class MainActivity : AppCompatActivity() {
                     connection.disconnect()
                     activeConnection = null
 
-                    if (downloaded <= 0L || (totalBytes > 0L && downloaded != totalBytes)) {
+                    if (downloaded <= 0L || (totalBytes > 0L && downloaded != totalBytes) || (expectedSizeBytes > 0L && downloaded != expectedSizeBytes)) {
                         tempFile.delete()
-                        emitProgress("error", 0, downloaded, totalBytes, "更新 APK 下載不完整，已拒絕安裝")
+                        emitProgress("error", 0, downloaded, totalBytes, "更新 APK 長度與發布資產紀錄不符，已拒絕安裝")
                         return@thread
                     }
 
@@ -1317,8 +1317,8 @@ class MainActivity : AppCompatActivity() {
                             "updater" -> NativeUpdaterScreen(
                                 currentVersion = getAppVersionName(),
                                 downloadState = nativeUpdaterDownloadState.value,
-                                onDownloadApk = { url, name, sha256 ->
-                                    NativeDownloadBridge().downloadAndInstallApkVerified(url, name, sha256)
+                                onDownloadApk = { url, name, sha256, sizeBytes ->
+                                    NativeDownloadBridge().downloadAndInstallApkVerified(url, name, sha256, sizeBytes)
                                 },
                                 onClose = { nativeManagerSection.value = "about" },
                                 locale = nativeSettingsPreferences.value.locale,
