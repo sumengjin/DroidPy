@@ -31,7 +31,9 @@ data class NativeEditorPreferences(
     val locale: String = "zh-TW",
     val enable3dBg: Boolean = true,
     val atmosphere3dMode: String = "auto",
-    val workspaceTransparency: Int = 35
+    val workspaceTransparency: Int = 35,
+    val autoUpdatePackages: Boolean = false,
+    val pipTrustedHostEmergency: Boolean = false
 )
 
 private data class NativeChoice(val id: String, val labelKey: String)
@@ -135,13 +137,24 @@ fun NativeSettingsCategoryContent(
             }
             NativeSettingsCategory.PYTHON -> {
                 PreferenceSectionTitle(strings.get("python_env"), strings.get("python_env_summary"))
-                PreferenceInfoRow("Pyodide", strings.get("pyodide"))
+                SwitchPreference(
+                    title = strings.get("auto_update_packages"),
+                    summary = strings.get("auto_update_packages_summary"),
+                    checked = preferences.autoUpdatePackages,
+                    onCheckedChange = { onPreferencesChange(preferences.copy(autoUpdatePackages = it)) }
+                )
                 PreferenceInfoRow("Termux", strings.get("termux"))
             }
             NativeSettingsCategory.PACKAGES -> {
                 PreferenceSectionTitle(strings.get("package_management"), strings.get("package_summary"))
                 PreferenceInfoRow("APT / pkg", strings.get("apt_summary"))
                 PreferenceInfoRow("PyPI / pip", strings.get("pypi_summary"))
+                SwitchPreference(
+                    title = strings.get("pip_trusted_host"),
+                    summary = strings.get("pip_trusted_host_summary"),
+                    checked = preferences.pipTrustedHostEmergency,
+                    onCheckedChange = { onPreferencesChange(preferences.copy(pipTrustedHostEmergency = it)) }
+                )
             }
             NativeSettingsCategory.STORAGE -> {
                 PreferenceSectionTitle(strings.get("storage"), strings.get("storage_summary_detail"))
