@@ -72,10 +72,7 @@ fun NativePythonEnvironmentScreen(
 
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(if (zh) "Python 環境管理" else "Python environment", style = MaterialTheme.typography.titleLarge)
-                TextButton(onClick = onClose) { Text(if (zh) "返回" else "Back") }
-            }
+            Text(if (zh) "Python 環境管理" else "Python environment", style = MaterialTheme.typography.titleLarge)
             Text(
                 if (zh) "管理 DroidPy 內嵌 Termux Python 執行環境。這裡顯示實際橋接狀態，不會把瀏覽器沙盒誤認為原生 Python。"
                 else "Manage DroidPy's embedded Termux Python runtime. This reports the native bridge state, not the browser sandbox.",
