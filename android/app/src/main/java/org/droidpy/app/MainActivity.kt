@@ -230,6 +230,23 @@ class MainActivity : AppCompatActivity() {
         pendingNativeEditorSaveRequestId = requestId
         pendingNativeEditorSaveDraft = draft
         nativeEditorSaveStatus.value = NativeEditorSaveUiState(requestId, "pending")
+        // Persist the exact edited contents before React can commit the workspace.
+        stateIoExecutor.execute {
+            val journalSaved = nativeEditorDraftStore.save(draft)
+            runOnUiThread {
+                if (pendingNativeEditorSaveRequestId != requestId) return@runOnUiThread
+                if (!journalSaved) {
+                    nativeEditorSaveStatus.value = NativeEditorSaveUiState(requestId, "failed")
+                    pendingNativeEditorSaveRequestId = null
+                    pendingNativeEditorSaveDraft = null
+                    return@runOnUiThread
+                }
+                dispatchNativeEditorSave(requestId, draft)
+            }
+        }
+    }
+
+    private fun dispatchNativeEditorSave(requestId: String, draft: NativeEditorDraft) {
         val detail = JSONObject()
             .put("requestId", requestId)
             .put("fileId", draft.fileId)
