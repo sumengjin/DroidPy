@@ -304,7 +304,7 @@ assert.ok(androidBuilder.includes('"pandas" to "python-pandas"'));
 assert.ok(androidBuilder.includes('"numpy" to "python-numpy"'));
 assert.ok(androidBuilder.includes('"scipy" to "python-scipy"'));
 assert.ok(androidBuilder.includes('index-url = https://pypi.org/simple'));
-assert.ok(androidBuilder.includes('private fun resolvePackageCompatibilityCommand(target: String, trustedHost: Boolean = false): String?'));
+assert.ok(androidBuilder.includes('private fun resolvePackageCompatibilityCommand(target: String, trustedHost: Boolean = false, upgrade: Boolean = false): String?'));
 assert.ok(androidBuilder.includes('"parsel" ->'));
 assert.ok(androidBuilder.includes("w3lib>=2.6' parsel"));
 assert.ok(androidBuilder.includes('"scipy" -> "pkg install -y python-scipy"'));
@@ -312,7 +312,7 @@ assert.ok(androidBuilder.includes('"polars" -> "pkg install -y tur-repo && pkg u
 assert.ok(androidBuilder.includes('"scikit-learn", "sklearn" ->'));
 assert.ok(androidBuilder.includes('no verified Termux ARM64 / Python 3.14 prebuilt scikit-learn package is available'));
 assert.ok(androidBuilder.includes('else -> nativeTermuxPackageForPip(packageName)?.let { "pkg install -y $it" }'));
-assert.ok(androidBuilder.includes('resolvePackageCompatibilityCommand(target, trustedHost)'));
+assert.ok(androidBuilder.includes('upgrade = mode == "pip-upgrade"'));
 assert.ok(androidBuilder.includes('resolvePackageCompatibilityCommand(packageMatch.groupValues[1])'));
 
 
@@ -335,6 +335,8 @@ assert.ok(androidBuilder.includes('val pipInstall = Regex('));
 assert.ok(androidBuilder.includes('val packageMatch = pipInstall.find(command)'));
 assert.ok(androidBuilder.includes('val pipPrefix ='));
 assert.ok(androidBuilder.includes("pkg install -y python-lxml && $pythonCmd -m pip install $pipArgs 'w3lib>=2.6' parsel"));
+assert.ok(androidBuilder.includes('val upgradeArg = if (upgrade) "--upgrade " else ""'));
+assert.ok(androidBuilder.includes("pkg install --only-upgrade -y '$target'"));
 assert.ok(androidBuilder.includes('private fun resolvePackageCompatibilityCommand(target: String, trustedHost: Boolean = false): String?'));
 assert.ok(androidBuilder.includes('val nativeRestoreTargets = linkedSetOf<String>()'));
 assert.ok(androidBuilder.includes('val remainingPips = mutableListOf<String>()'));
