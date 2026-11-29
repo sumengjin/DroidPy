@@ -2445,22 +2445,6 @@ export default function App() {
     return () => { delete window.__droidpyApplyNativeSettings; };
   }, [handleUpdateSettings]);
 
-  // Transitional hand-off: native settings remain the entry point while the
-  // existing Python/package/file/update managers are migrated to Compose.
-  useEffect(() => {
-    const openLegacyManager = (event: Event) => {
-      const section = (event as CustomEvent<unknown>).detail;
-      if (
-        typeof section !== 'string' ||
-        !['termux', 'packages', 'files', 'settings'].includes(section)
-      ) return;
-      setSettingsWorkspaceSection(section as SettingsWorkspaceSection);
-      setSettingsWorkspaceOpen(true);
-    };
-    window.addEventListener('droidpy-open-legacy-settings', openLegacyManager);
-    return () => window.removeEventListener('droidpy-open-legacy-settings', openLegacyManager);
-  }, []);
-
   const handleResetWorkspace = useCallback(() => {
     setFiles(DEFAULT_FILES);
     setActiveFileId(DEFAULT_FILES[0].id);
