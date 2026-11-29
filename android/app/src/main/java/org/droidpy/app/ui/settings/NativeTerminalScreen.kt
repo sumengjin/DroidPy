@@ -70,6 +70,11 @@ fun NativeTerminalScreen(
     val scope = rememberCoroutineScope()
     var command by remember { mutableStateOf("") }
     var output by remember { mutableStateOf("DroidPy native terminal\n") }
+    val outputScrollState = rememberScrollState()
+
+    LaunchedEffect(output) {
+        outputScrollState.animateScrollTo(outputScrollState.maxValue)
+    }
     var running by remember { mutableStateOf(false) }
     var paused by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf(readyLabel) }
@@ -180,7 +185,7 @@ fun NativeTerminalScreen(
             ) {
                 Text(
                     output,
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+                    Modifier.fillMaxSize().verticalScroll(outputScrollState).padding(12.dp),
                     fontFamily = FontFamily.Monospace,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface
