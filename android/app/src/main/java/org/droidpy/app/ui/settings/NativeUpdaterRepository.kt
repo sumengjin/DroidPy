@@ -41,6 +41,8 @@ object NativeUpdaterRepository {
                 connectTimeout = 15_000
                 readTimeout = 20_000
                 requestMethod = "GET"
+                useCaches = false
+                setRequestProperty("Cache-Control", "no-cache")
                 setRequestProperty("Accept", "application/vnd.github+json")
                 setRequestProperty("User-Agent", "DroidPy-Android-Updater")
             }
