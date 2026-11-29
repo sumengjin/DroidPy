@@ -74,6 +74,7 @@ fun NativeUpdaterScreen(
                 onClick = {
                     checking = true
                     checkError = ""
+                    result = null
                     scope.launch {
                         try {
                             result = NativeUpdaterRepository.checkForUpdates(currentVersion)
