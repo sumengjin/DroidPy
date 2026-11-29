@@ -40,6 +40,8 @@ fun NativeWorkspaceFilesScreen(
     snapshotFile: File,
     liveSnapshotJson: String?,
     liveSnapshotRevision: Long,
+    selectionStatus: String?,
+    onSelectFile: (String) -> Unit,
     locale: String,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
@@ -186,6 +188,13 @@ fun NativeWorkspaceFilesScreen(
                                         maxLines = 14,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                    Button(
+                                        onClick = { onSelectFile(file.id) },
+                                        enabled = file.id != snapshot.activeFileId && selectionStatus != "pending",
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(strings.get("workspace_open_in_editor"))
+                                    }
                                 }
                             }
                         }
