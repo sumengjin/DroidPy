@@ -153,14 +153,14 @@ const nativeUpdaterScreen = await readFile('android/app/src/main/java/org/droidp
 const nativeAboutScreen = await readFile('android/app/src/main/java/org/droidpy/app/ui/settings/NativeAboutScreen.kt', 'utf8');
 assert.ok(nativeUpdaterRepository.includes('https://api.github.com/repos/sumengjin/DroidPy/releases?per_page=30'));
 assert.ok(nativeUpdaterRepository.includes('compareVersions'));
-assert.ok(nativeUpdaterRepository.includes('!it.prerelease'), 'Native updater must exclude prereleases');
+assert.ok(nativeUpdaterRepository.includes('filterNot { it.prerelease }'), 'Native updater must exclude prereleases');
 assert.ok(nativeUpdaterRepository.includes('name.contains("arm64"'), 'Native updater must select ARM64 APK assets only');
 assert.ok(nativeUpdaterRepository.includes('rawAsset.optString("digest")'), 'Native updater must read the release asset SHA-256 digest when available');
 assert.ok(nativeUpdaterScreen.includes('NativeUpdaterRepository.checkForUpdates(currentVersion)'));
 assert.ok(nativeUpdaterScreen.includes('onDownloadApk(asset.downloadUrl, asset.name, asset.sha256)'));
 assert.ok(nativeUpdaterScreen.includes('downloadState.status'));
 assert.ok(nativeAboutScreen.includes('onOpenUpdater'));
-assert.ok(!nativeAboutScreen.contains('github.com'), 'About/updater UI must not display the repository address');
+assert.ok(!nativeAboutScreen.includes('github.com'), 'About/updater UI must not display the repository address');
 assert.ok(updater.includes('sha256Digest.update(buffer, 0, count)'));
 assert.ok(updater.includes('actual != expected'), 'APK download must compare the downloaded SHA-256 when release metadata provides one');
 assert.ok(updater.includes('downloadAndInstallApkInternal(apkUrl, fileName, expectedSha256)'));
