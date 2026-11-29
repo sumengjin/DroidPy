@@ -62,6 +62,9 @@ import org.droidpy.app.ui.settings.NativeWorkspaceFilesScreen
 import org.droidpy.app.ui.settings.NativeCodeEditorPrototypeScreen
 import org.droidpy.app.ui.settings.NativeEditorSaveUiState
 import org.droidpy.app.data.files.NativeEditorDraft
+import org.droidpy.app.data.files.NativeWorkspaceRepository
+import org.droidpy.app.data.files.NativeEditorSaveRecovery
+import org.droidpy.app.data.files.NativeEditorSaveRecoveryResult
 import org.droidpy.app.data.files.NativePythonFile
 import org.droidpy.app.data.files.LegacyWorkspaceStorageKeys
 import androidx.appcompat.app.AppCompatActivity
@@ -117,6 +120,8 @@ class MainActivity : AppCompatActivity() {
     private val nativeWorkspaceSnapshotRevision = mutableStateOf(0L)
     private val nativeEditorPrototypeFile = mutableStateOf<NativePythonFile?>(null)
     private val nativeEditorSaveStatus = mutableStateOf<NativeEditorSaveUiState?>(null)
+    @Volatile private var pendingNativeEditorSaveRequestId: String? = null
+    @Volatile private var pendingNativeEditorSaveDraft: NativeEditorDraft? = null
     private var nativeEditorSaveRequestId = 0L
     private val nativeWorkspaceSelectionStatus = mutableStateOf<String?>(null)
     private var nativeWorkspaceSelectionRequestId = 0L
@@ -135,6 +140,8 @@ class MainActivity : AppCompatActivity() {
         }
         nativeEditorSaveRequestId += 1L
         val requestId = nativeEditorSaveRequestId.toString()
+        pendingNativeEditorSaveRequestId = requestId
+        pendingNativeEditorSaveDraft = draft
         nativeEditorSaveStatus.value = NativeEditorSaveUiState(requestId, "pending")
         val detail = JSONObject()
             .put("requestId", requestId)
@@ -155,13 +162,65 @@ class MainActivity : AppCompatActivity() {
                 webView.postDelayed({
                     val current = nativeEditorSaveStatus.value
                     if (current?.requestId == requestId && current.status == "pending") {
-                        nativeEditorSaveStatus.value = current.copy(status = "failed")
+                        reconcilePendingNativeEditorSave(failIfUnresolved = true)
                     }
                 }, 40_000L)
             } catch (_: Exception) {
                 val current = nativeEditorSaveStatus.value
                 if (current?.requestId == requestId && current.status == "pending") {
                     nativeEditorSaveStatus.value = current.copy(status = "failed")
+                }
+            }
+        }
+    }
+
+    /**
+     * A lost WebView acknowledgement is reconciled against the durable snapshot.
+     * This is read-only: it never retries or overwrites a workspace save.
+     */
+    private fun reconcilePendingNativeEditorSave(rawSnapshot: String? = null, failIfUnresolved: Boolean = false) {
+        val requestId = pendingNativeEditorSaveRequestId ?: return
+        val draft = pendingNativeEditorSaveDraft ?: return
+        thread(name = "native-editor-save-recovery") {
+            val repository = NativeWorkspaceRepository(
+                File(filesDir, LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE)
+            )
+            val loaded = if (rawSnapshot != null) repository.loadJson(rawSnapshot) else repository.load()
+            val result = NativeEditorSaveRecovery.evaluate(draft, loaded)
+            runOnUiThread {
+                if (pendingNativeEditorSaveRequestId != requestId) return@runOnUiThread
+                val current = nativeEditorSaveStatus.value
+                if (current?.requestId != requestId) return@runOnUiThread
+                when (result) {
+                    is NativeEditorSaveRecoveryResult.Saved -> {
+                        nativeEditorSaveStatus.value = current.copy(
+                            status = "saved",
+                            savedAtMillis = result.savedAtMillis
+                        )
+                        pendingNativeEditorSaveRequestId = null
+                        pendingNativeEditorSaveDraft = null
+                        appendActivityLog("NativeEditor", "Recovered committed save after acknowledgement loss")
+                    }
+                    NativeEditorSaveRecoveryResult.NotApplied -> {
+                        if (failIfUnresolved && current.status == "pending") {
+                            nativeEditorSaveStatus.value = current.copy(status = "failed")
+                        }
+                    }
+                    NativeEditorSaveRecoveryResult.Missing -> {
+                        nativeEditorSaveStatus.value = current.copy(status = "missing")
+                        pendingNativeEditorSaveRequestId = null
+                        pendingNativeEditorSaveDraft = null
+                    }
+                    NativeEditorSaveRecoveryResult.Conflict -> {
+                        nativeEditorSaveStatus.value = current.copy(status = "conflict")
+                        pendingNativeEditorSaveRequestId = null
+                        pendingNativeEditorSaveDraft = null
+                    }
+                    NativeEditorSaveRecoveryResult.Unknown -> {
+                        if (failIfUnresolved && current.status == "pending") {
+                            nativeEditorSaveStatus.value = current.copy(status = "failed")
+                        }
+                    }
                 }
             }
         }
@@ -594,6 +653,8 @@ class MainActivity : AppCompatActivity() {
                 val current = nativeEditorSaveStatus.value ?: return@runOnUiThread
                 if (current.requestId != requestId || current.status != "pending") return@runOnUiThread
                 nativeEditorSaveStatus.value = current.copy(status = safeStatus, savedAtMillis = savedAtMillis.coerceAtLeast(0L))
+                pendingNativeEditorSaveRequestId = null
+                pendingNativeEditorSaveDraft = null
             }
         }
 
@@ -654,6 +715,10 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 nativeWorkspaceSnapshotJson.value = json
                 nativeWorkspaceSnapshotRevision.value += 1L
+                // React sends this mirror after committing the private snapshot.
+                // If its acknowledgement was lost during a reload, compare the
+                // exact file revision before deciding the native draft is saved.
+                reconcilePendingNativeEditorSave(rawSnapshot = json)
             }
             return true
         }
