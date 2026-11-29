@@ -38,6 +38,7 @@ data class NativeUpdaterDownloadState(
 @Composable
 fun NativeUpdaterScreen(
     currentVersion: String,
+    isBetaBuild: Boolean,
     downloadState: NativeUpdaterDownloadState,
     onDownloadApk: (url: String, fileName: String, sha256: String?, sizeBytes: Long) -> Unit,
     onClose: () -> Unit,
@@ -112,7 +113,12 @@ fun NativeUpdaterScreen(
                             if (release.notes.isNotBlank()) {
                                 Text(release.notes, style = MaterialTheme.typography.bodySmall)
                             }
-                            if (checked.hasUpdate) {
+                            if (checked.hasUpdate && isBetaBuild) {
+                                Text(
+                                    if (zh) "目前是獨立測試版，不能直接安裝正式版 APK；正式版與測試版套件彼此隔離。" else "This is an isolated Beta build. A stable APK cannot replace it because the app package IDs are intentionally separate.",
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            } else if (checked.hasUpdate) {
                                 val asset = release.asset
                                 if (asset == null) {
                                     Text(
