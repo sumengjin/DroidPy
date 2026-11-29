@@ -60,6 +60,8 @@ import org.droidpy.app.ui.settings.NativeUpdaterScreen
 import org.droidpy.app.ui.settings.NativeUpdaterDownloadState
 import org.droidpy.app.ui.settings.NativeWorkspaceFilesScreen
 import org.droidpy.app.ui.settings.NativeCodeEditorPrototypeScreen
+import org.droidpy.app.ui.settings.NativeEditorSaveUiState
+import org.droidpy.app.data.files.NativeEditorDraft
 import org.droidpy.app.data.files.NativePythonFile
 import org.droidpy.app.data.files.LegacyWorkspaceStorageKeys
 import androidx.appcompat.app.AppCompatActivity
@@ -114,8 +116,37 @@ class MainActivity : AppCompatActivity() {
     private val nativeWorkspaceSnapshotJson = mutableStateOf<String?>(null)
     private val nativeWorkspaceSnapshotRevision = mutableStateOf(0L)
     private val nativeEditorPrototypeFile = mutableStateOf<NativePythonFile?>(null)
+    private val nativeEditorSaveStatus = mutableStateOf<NativeEditorSaveUiState?>(null)
+    private var nativeEditorSaveRequestId = 0L
     private val nativeWorkspaceSelectionStatus = mutableStateOf<String?>(null)
     private var nativeWorkspaceSelectionRequestId = 0L
+
+    private fun requestNativeEditorSave(draft: NativeEditorDraft) {
+        val maxDraftBytes = 2 * 1024 * 1024
+        if (draft.fileId.isBlank() || draft.fileId.length > 256 || draft.fileName.isBlank() ||
+            draft.sourceUpdatedAt < 0L || draft.content.toByteArray(Charsets.UTF_8).size > maxDraftBytes ||
+            draft.originalContent.toByteArray(Charsets.UTF_8).size > maxDraftBytes) {
+            nativeEditorSaveStatus.value = NativeEditorSaveUiState("", "invalid")
+            return
+        }
+        if (!::webView.isInitialized) {
+            nativeEditorSaveStatus.value = NativeEditorSaveUiState("", "failed")
+            return
+        }
+        nativeEditorSaveRequestId += 1L
+        val requestId = nativeEditorSaveRequestId.toString()
+        nativeEditorSaveStatus.value = NativeEditorSaveUiState(requestId, "pending")
+        val detail = JSONObject()
+            .put("requestId", requestId)
+            .put("fileId", draft.fileId)
+            .put("fileName", draft.fileName)
+            .put("sourceUpdatedAt", draft.sourceUpdatedAt)
+            .put("originalContent", draft.originalContent)
+            .put("content", draft.content)
+            .toString()
+        val script = "window.dispatchEvent(new CustomEvent('droidpy-native-editor-save', { detail: $detail }));"
+        webView.post { webView.evaluateJavascript(script, null) }
+    }
 
     private fun requestNativeWorkspaceFileSelection(fileId: String) {
         if (fileId.isBlank() || fileId.length > 256) {
@@ -540,6 +571,48 @@ class MainActivity : AppCompatActivity() {
          * Receives a bounded, read-only mirror of the current React workspace.
          * It never writes the snapshot file or changes the WebView-owned state.
          */
+        @JavascriptInterface
+        fun completeNativeEditorSave(requestId: String, status: String, savedAtMillis: Long) {
+            val safeStatus = status.takeIf { it in setOf("saved", "conflict", "missing", "invalid", "failed") } ?: "failed"
+            runOnUiThread {
+                val current = nativeEditorSaveStatus.value ?: return@runOnUiThread
+                if (current.requestId != requestId || current.status != "pending") return@runOnUiThread
+                nativeEditorSaveStatus.value = current.copy(status = safeStatus, savedAtMillis = savedAtMillis.coerceAtLeast(0L))
+            }
+        }
+
+        /**
+         * Durably replaces the private workspace snapshot on the same serialized
+         * I/O queue used by ordinary snapshot writes. React remains the data owner.
+         */
+        @JavascriptInterface
+        fun persistNativeWorkspaceSnapshot(json: String): Boolean {
+            if (json.isBlank() || json.length > 8 * 1024 * 1024) return false
+            val future = stateIoExecutor.submit<Boolean> {
+                try {
+                    val parsed = JSONObject(json)
+                    if (parsed.optJSONArray("files") == null) return@submit false
+                    val bytes = json.toByteArray(Charsets.UTF_8)
+                    val target = File(filesDir, LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE)
+                    val temp = File(filesDir, "${LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE}.native-save.tmp")
+                    java.io.FileOutputStream(temp).use { output ->
+                        output.write(bytes)
+                        output.flush()
+                        output.fd.sync()
+                    }
+                    android.system.Os.rename(temp.absolutePath, target.absolutePath)
+                    true
+                } catch (_: Exception) {
+                    false
+                }
+            }
+            return try {
+                future.get(30, java.util.concurrent.TimeUnit.SECONDS)
+            } catch (_: Exception) {
+                false
+            }
+        }
+
         @JavascriptInterface
         fun completeNativeWorkspaceFileSelection(requestId: String, success: Boolean, selectedFileId: String) {
             runOnUiThread {
@@ -1357,6 +1430,8 @@ class MainActivity : AppCompatActivity() {
                                 NativeCodeEditorPrototypeScreen(
                                     file = file,
                                     locale = nativeSettingsPreferences.value.locale,
+                                    saveStatus = nativeEditorSaveStatus.value,
+                                    onSave = ::requestNativeEditorSave,
                                     onClose = { nativeManagerSection.value = "workspace" },
                                     modifier = Modifier.fillMaxSize()
                                 )
