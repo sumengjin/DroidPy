@@ -114,16 +114,12 @@ object LegacyScriptBackupReader {
                     is Number -> timestamp.toLong()
                     else -> now
                 }
-                val externalPath = when (val path = item.opt("externalPath")) {
-                    is String -> path
-                    else -> null
-                }
+                // The legacy importer intentionally drops externalPath.
                 validFiles += NativePythonFile(
                     id = id,
                     name = name.trim(),
                     content = content,
-                    updatedAt = updatedAt,
-                    externalPath = externalPath
+                    updatedAt = updatedAt
                 )
             }
             if (validFiles.isEmpty()) return LegacyBackupImportReadResult.Invalid
@@ -150,29 +146,22 @@ object LegacyScriptBackupReader {
     }
 
     private fun decodeStoredBackup(item: JSONObject): NativeScriptBackup? {
+        // Match the legacy isBackupSnapshot guard: id, createdAt, label and
+        // files are required; optional file metadata is normalized in memory.
         val id = item.opt("id") as? String ?: return null
         val createdAt = (item.opt("createdAt") as? Number)?.toLong() ?: return null
         val label = item.opt("label") as? String ?: return null
-        val fileCount = (item.opt("fileCount") as? Number)?.toInt() ?: return null
-        val totalBytes = (item.opt("totalBytes") as? Number)?.toLong() ?: return null
         val rawFiles = item.opt("files") as? JSONArray ?: return null
-
-        val reason = when (item.opt("reason") as? String) {
-            "pre-restore" -> NativeBackupReason.PRE_RESTORE
-            "import" -> NativeBackupReason.IMPORT
-            "manual", null -> NativeBackupReason.MANUAL
-            // The legacy UI displays unknown values as manual; preserve that
-            // visible compatibility without changing the stored source.
-            else -> NativeBackupReason.MANUAL
-        }
 
         val files = ArrayList<NativePythonFile>(rawFiles.length())
         for (index in 0 until rawFiles.length()) {
             val file = rawFiles.optJSONObject(index) ?: return null
-            val fileId = file.opt("id") as? String ?: return null
             val name = file.opt("name") as? String ?: return null
             val content = file.opt("content") as? String ?: return null
-            val updatedAt = (file.opt("updatedAt") as? Number)?.toLong() ?: return null
+            val rawId = file.opt("id")
+            val fileId = (rawId as? String)?.takeIf { it.isNotEmpty() }
+                ?: "legacy-$id-$index"
+            val updatedAt = (file.opt("updatedAt") as? Number)?.toLong() ?: createdAt
             val externalPath = when (val path = file.opt("externalPath")) {
                 is String -> path
                 JSONObject.NULL, null -> null
@@ -180,6 +169,15 @@ object LegacyScriptBackupReader {
             }
             files += NativePythonFile(fileId, name, content, updatedAt, externalPath)
         }
+
+        val reason = when (item.opt("reason") as? String) {
+            "pre-restore" -> NativeBackupReason.PRE_RESTORE
+            "import" -> NativeBackupReason.IMPORT
+            else -> NativeBackupReason.MANUAL
+        }
+        val fileCount = (item.opt("fileCount") as? Number)?.toInt() ?: files.size
+        val totalBytes = (item.opt("totalBytes") as? Number)?.toLong()
+            ?: NativeWorkspaceDataContract.calculateUtf8Bytes(files)
 
         return NativeScriptBackup(
             id = id,
