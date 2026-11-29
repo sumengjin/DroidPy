@@ -263,3 +263,11 @@
 - 保留「目前活動檔案」標記，並以獨立選取狀態呈現目前預覽項目，避免把瀏覽選取誤當成切換活動檔案。
 - 繁中、簡中、英文、日文新增預覽標題。
 - 下一步：檢查真實 snapshot 即時性與來源一致性，再設計明確的活動檔案切換 bridge；在 JS 即時狀態同步及寫入交易/回復機制完成前，不開放原生編輯與檔案變更。
+
+
+### N2 原生工作區即時唯讀同步（2026-11-29）
+- `NativeDownloadBridge.syncNativeWorkspaceSnapshot` 新增有大小上限（8 MiB）的唯讀資料入口；只更新 Activity 內存中的 Compose state，不寫入快照檔、不改變 WebView 狀態。
+- React `flushNativeStateNow` 將同一份目前記憶體狀態 JSON 同步給原生畫面，同時保留既有 `writePersistedState` 延遲持久化路徑。
+- `NativeWorkspaceRepository.loadJson` 對即時 JSON 使用既有嚴格 `LegacyWorkspaceSnapshotReader` 驗證；解析錯誤仍顯示 Invalid，不會回退成空清單。
+- 原生工作區頁優先使用最新即時鏡像；在尚未收到 JS 同步前才讀取既有磁碟快照。此通道仍是唯讀，React 仍是唯一資料擁有者。
+- 尚待 CI、Android WebView/Compose 生命週期及大檔案測試；目前沒有原生活動檔案切換或寫入 API。
