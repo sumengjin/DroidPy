@@ -59,6 +59,8 @@ import org.droidpy.app.ui.settings.NativeAboutScreen
 import org.droidpy.app.ui.settings.NativeUpdaterScreen
 import org.droidpy.app.ui.settings.NativeUpdaterDownloadState
 import org.droidpy.app.ui.settings.NativeWorkspaceFilesScreen
+import org.droidpy.app.ui.settings.NativeCodeEditorPrototypeScreen
+import org.droidpy.app.data.files.NativePythonFile
 import org.droidpy.app.data.files.LegacyWorkspaceStorageKeys
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -111,6 +113,7 @@ class MainActivity : AppCompatActivity() {
     private val nativeUpdaterDownloadState = mutableStateOf(NativeUpdaterDownloadState())
     private val nativeWorkspaceSnapshotJson = mutableStateOf<String?>(null)
     private val nativeWorkspaceSnapshotRevision = mutableStateOf(0L)
+    private val nativeEditorPrototypeFile = mutableStateOf<NativePythonFile?>(null)
     private val nativeWorkspaceSelectionStatus = mutableStateOf<String?>(null)
     private var nativeWorkspaceSelectionRequestId = 0L
 
@@ -1342,10 +1345,22 @@ class MainActivity : AppCompatActivity() {
                                 liveSnapshotRevision = nativeWorkspaceSnapshotRevision.value,
                                 selectionStatus = nativeWorkspaceSelectionStatus.value,
                                 onSelectFile = ::requestNativeWorkspaceFileSelection,
+                                onOpenNativeEditor = { file ->
+                                    nativeEditorPrototypeFile.value = file
+                                    nativeManagerSection.value = "native-editor-prototype"
+                                },
                                 locale = nativeSettingsPreferences.value.locale,
                                 onClose = { nativeManagerSection.value = null },
                                 modifier = Modifier.fillMaxSize()
                             )
+                            "native-editor-prototype" -> nativeEditorPrototypeFile.value?.let { file ->
+                                NativeCodeEditorPrototypeScreen(
+                                    file = file,
+                                    locale = nativeSettingsPreferences.value.locale,
+                                    onClose = { nativeManagerSection.value = "workspace" },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
                             "packages" -> NativePackageManagerScreen(
                                 endpoint = "http://127.0.0.1:${bridgePort}",
                                 token = bridgeToken,
