@@ -23,7 +23,7 @@ internal class NativeSettingsStrings(locale: String) {
     }
 
     private val zhTW = mapOf(
-        "current" to "目前", "current" to "現在", "settings" to "設定", "settings_summary" to "依 Android 使用習慣整理設定",
+        "current" to "目前", "settings" to "設定", "settings_summary" to "依 Android 使用習慣整理設定",
         "back" to "‹ 返回", "done" to "完成", "choose_category" to "選擇左側分類以查看設定",
         "appearance" to "外觀與背景", "appearance_summary" to "主題、動態背景與透明度",
         "editor" to "編輯器", "editor_summary" to "字體、縮排、換行與編輯輔助",
