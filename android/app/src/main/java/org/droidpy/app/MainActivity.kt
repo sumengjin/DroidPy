@@ -121,6 +121,7 @@ class MainActivity : AppCompatActivity() {
     private val nativeWorkspaceSnapshotRevision = mutableStateOf(0L)
     private val nativeEditorPrototypeFile = mutableStateOf<NativePythonFile?>(null)
     private val nativeEditorRestoredDraft = mutableStateOf<NativeEditorDraft?>(null)
+    private val nativeEditorCurrentDraft = mutableStateOf<NativeEditorDraft?>(null)
     private val nativeEditorDraftStore by lazy {
         NativeEditorDraftStore(File(filesDir, "native_editor_draft_v1.bin"))
     }
@@ -158,6 +159,7 @@ class MainActivity : AppCompatActivity() {
             }
             is NativeEditorDraftStore.LoadResult.Ready -> {
                 val draft = stored.draft
+                nativeEditorCurrentDraft.value = draft
                 val repository = NativeWorkspaceRepository(
                     File(filesDir, LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE)
                 )
@@ -760,6 +762,11 @@ class MainActivity : AppCompatActivity() {
                 val current = nativeEditorSaveStatus.value ?: return@runOnUiThread
                 if (current.requestId != requestId || current.status != "pending") return@runOnUiThread
                 nativeEditorSaveStatus.value = current.copy(status = safeStatus, savedAtMillis = savedAtMillis.coerceAtLeast(0L))
+                if (safeStatus == "saved") {
+                    pendingNativeEditorSaveDraft?.let { savedDraft ->
+                        nativeEditorCurrentDraft.value = savedDraft.markSaved(savedAtMillis.coerceAtLeast(1L))
+                    }
+                }
                 pendingNativeEditorSaveRequestId = null
                 pendingNativeEditorSaveDraft = null
                 if (safeStatus == "saved") clearNativeEditorDraftJournal()
@@ -1617,6 +1624,7 @@ class MainActivity : AppCompatActivity() {
                                 onSelectFile = ::requestNativeWorkspaceFileSelection,
                                 onOpenNativeEditor = { file ->
                                     nativeEditorPrototypeFile.value = file
+                                    nativeEditorCurrentDraft.value = NativeEditorDraft.from(file)
                                     nativeEditorRestoredDraft.value = null
                                     nativeEditorSaveStatus.value = null
                                     nativeManagerSection.value = "native-editor-prototype"
@@ -1631,9 +1639,11 @@ class MainActivity : AppCompatActivity() {
                                     locale = nativeSettingsPreferences.value.locale,
                                     saveStatus = nativeEditorSaveStatus.value,
                                     initialDraft = nativeEditorRestoredDraft.value,
-                                    onDraftChanged = ::persistNativeEditorDraft,
+                                    onDraftChanged = { draft -> nativeEditorCurrentDraft.value = draft },
+                                    onPersistDraft = ::persistNativeEditorDraft,
                                     onSave = ::requestNativeEditorSave,
                                     onClose = {
+                                        nativeEditorCurrentDraft.value = null
                                         clearNativeEditorDraftJournal()
                                         nativeEditorRestoredDraft.value = null
                                         nativeEditorSaveStatus.value = null
@@ -2471,6 +2481,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        // Flush the latest in-memory editor draft before Android backgrounds the Activity.
+        // This closes the 350 ms debounce window without fsync on every keystroke.
+        nativeEditorCurrentDraft.value?.let { draft ->
+            stateIoExecutor.execute {
+                if (!nativeEditorDraftStore.save(draft)) {
+                    appendActivityLog("NativeEditor", "Could not checkpoint editor draft during onPause")
+                }
+            }
+        }
         try {
             CookieManager.getInstance().flush()
             webView.evaluateJavascript("window.dispatchEvent(new Event('droidpy-flush-state'));", null)
