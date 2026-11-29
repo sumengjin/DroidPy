@@ -204,7 +204,7 @@ fun NativeTerminalScreen(
                                 terminalPost(endpoint, token, "/stdin", JSONObject().put("data", input))
                                 command = ""
                             } catch (error: Exception) {
-                                append("\n[DroidPy] \${error.message ?: "Input failed"}\n")
+                                append("\n[DroidPy] ${error.message ?: "Input failed"}\n")
                             }
                         }
                     } else executeCommand()
