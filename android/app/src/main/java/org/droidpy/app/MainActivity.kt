@@ -56,6 +56,8 @@ import org.droidpy.app.ui.settings.NativePackageManagerScreen
 import org.droidpy.app.ui.settings.NativeStorageManagerScreen
 import org.droidpy.app.ui.settings.NativePythonEnvironmentScreen
 import org.droidpy.app.ui.settings.NativeAboutScreen
+import org.droidpy.app.ui.settings.NativeUpdaterScreen
+import org.droidpy.app.ui.settings.NativeUpdaterDownloadState
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -104,6 +106,7 @@ class MainActivity : AppCompatActivity() {
     private val nativeManagerSection = mutableStateOf<String?>(null)
     private val nativeSettingsPreferences = mutableStateOf(NativeEditorPreferences())
     private val storagePermissionRefreshKey = mutableStateOf(0)
+    private val nativeUpdaterDownloadState = mutableStateOf(NativeUpdaterDownloadState())
 
     @Suppress("DEPRECATION")
     private fun getAppVersionName(): String = try {
@@ -536,6 +539,14 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun downloadAndInstallApk(apkUrl: String, fileName: String) {
+            downloadAndInstallApkInternal(apkUrl, fileName, null)
+        }
+
+        fun downloadAndInstallApkVerified(apkUrl: String, fileName: String, expectedSha256: String?) {
+            downloadAndInstallApkInternal(apkUrl, fileName, expectedSha256)
+        }
+
+        private fun downloadAndInstallApkInternal(apkUrl: String, fileName: String, expectedSha256: String?) {
             val safeName = File(fileName).name.ifBlank { "DroidPy-update.apk" }.let {
                 if (it.lowercase().endsWith(".apk")) it else "$it.apk"
             }
@@ -553,6 +564,14 @@ class MainActivity : AppCompatActivity() {
                     .put("message", message)
                 val js = "window.dispatchEvent(new CustomEvent('droidpy-apk-download', { detail: ${payload.toString()} }));"
                 runOnUiThread {
+                    nativeUpdaterDownloadState.value = NativeUpdaterDownloadState(
+                        status = status,
+                        progress = progress,
+                        downloadedBytes = downloaded,
+                        totalBytes = total,
+                        fileName = safeName,
+                        message = message
+                    )
                     webView.evaluateJavascript(js, null)
                 }
             }
@@ -679,6 +698,7 @@ class MainActivity : AppCompatActivity() {
 
                     var downloaded = 0L
                     var lastEmit = 0L
+                    val sha256Digest = java.security.MessageDigest.getInstance("SHA-256")
                     connection.inputStream.use { input ->
                         java.io.FileOutputStream(tempFile).use { output ->
                             val buffer = ByteArray(16384)
@@ -693,6 +713,7 @@ class MainActivity : AppCompatActivity() {
                                 if (totalBytes > 0L && downloaded > totalBytes) {
                                     throw SecurityException("更新 APK 長度與伺服器宣告不符")
                                 }
+                                sha256Digest.update(buffer, 0, count)
                                 output.write(buffer, 0, count)
                                 val now = SystemClock.elapsedRealtime()
                                 if (now - lastEmit >= 180L) {
@@ -714,6 +735,23 @@ class MainActivity : AppCompatActivity() {
                         tempFile.delete()
                         emitProgress("error", 0, downloaded, totalBytes, "更新 APK 下載不完整，已拒絕安裝")
                         return@thread
+                    }
+
+                    if (!expectedSha256.isNullOrBlank()) {
+                        val expected = expectedSha256.trim().lowercase(java.util.Locale.US)
+                        if (!Regex("^[a-f0-9]{64}$").matches(expected)) {
+                            tempFile.delete()
+                            emitProgress("error", 0, downloaded, totalBytes, "更新來源提供的 SHA-256 格式無效，已拒絕安裝")
+                            return@thread
+                        }
+                        val actual = sha256Digest.digest().joinToString("") { byte ->
+                            "%02x".format(java.util.Locale.US, byte.toInt() and 0xff)
+                        }
+                        if (actual != expected) {
+                            tempFile.delete()
+                            emitProgress("error", 0, downloaded, totalBytes, "更新 APK SHA-256 完整性驗證失敗，已拒絕安裝")
+                            return@thread
+                        }
                     }
 
                     if (!signerMatchesInstalledApp(tempFile.absolutePath)) {
@@ -1273,6 +1311,17 @@ class MainActivity : AppCompatActivity() {
                                 versionName = getAppVersionName(),
                                 locale = nativeSettingsPreferences.value.locale,
                                 onClose = { nativeManagerSection.value = null },
+                                onOpenUpdater = { nativeManagerSection.value = "updater" },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            "updater" -> NativeUpdaterScreen(
+                                currentVersion = getAppVersionName(),
+                                downloadState = nativeUpdaterDownloadState.value,
+                                onDownloadApk = { url, name, sha256 ->
+                                    NativeDownloadBridge().downloadAndInstallApkVerified(url, name, sha256)
+                                },
+                                onClose = { nativeManagerSection.value = "about" },
+                                locale = nativeSettingsPreferences.value.locale,
                                 modifier = Modifier.fillMaxSize()
                             )
                             else -> Unit
