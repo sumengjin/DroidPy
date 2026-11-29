@@ -1316,6 +1316,7 @@ class MainActivity : AppCompatActivity() {
                             )
                             "updater" -> NativeUpdaterScreen(
                                 currentVersion = getAppVersionName(),
+                                isBetaBuild = packageName.endsWith(".beta"),
                                 downloadState = nativeUpdaterDownloadState.value,
                                 onDownloadApk = { url, name, sha256, sizeBytes ->
                                     NativeDownloadBridge().downloadAndInstallApkVerified(url, name, sha256, sizeBytes)
