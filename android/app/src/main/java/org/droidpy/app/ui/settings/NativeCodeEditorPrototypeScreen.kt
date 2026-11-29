@@ -55,7 +55,7 @@ fun NativeCodeEditorPrototypeScreen(
                 Text(file.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             TextButton(onClick = requestClose) {
-                Text(strings.get("close"))
+                Text(strings.get("back"))
             }
         }
 
@@ -83,7 +83,7 @@ fun NativeCodeEditorPrototypeScreen(
         )
 
         Text(
-            "${draft.lineCount}  |  ${draft.characterCount}",
+            strings.get("native_editor_metrics").replace("%1", draft.lineCount.toString()).replace("%2", draft.characterCount.toString()),
             modifier = Modifier.padding(top = 8.dp),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
