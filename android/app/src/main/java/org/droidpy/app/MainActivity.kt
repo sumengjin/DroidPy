@@ -103,6 +103,7 @@ class MainActivity : AppCompatActivity() {
     private val nativeSettingsOpen = mutableStateOf(false)
     private val nativeManagerSection = mutableStateOf<String?>(null)
     private val nativeSettingsPreferences = mutableStateOf(NativeEditorPreferences())
+    private val storagePermissionRefreshKey = mutableStateOf(0)
 
     @Suppress("DEPRECATION")
     private fun getAppVersionName(): String = try {
@@ -1263,6 +1264,8 @@ class MainActivity : AppCompatActivity() {
                                 token = bridgeToken,
                                 locale = nativeSettingsPreferences.value.locale,
                                 onClose = { nativeManagerSection.value = null },
+                                onRequestPermission = { requestExternalStoragePermissionIfNeeded(force = true) },
+                                refreshKey = storagePermissionRefreshKey.value,
                                 modifier = Modifier.fillMaxSize()
                             )
                             "about" -> NativeAboutScreen(
@@ -1777,12 +1780,24 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Returning from Android permission settings must refresh the native storage screen.
+        storagePermissionRefreshKey.value++
         val pendingPath = updatePrefs.getString(pendingInstallKey, null) ?: return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()) {
             updatePrefs.edit().remove(pendingInstallKey).apply()
             window.decorView.post {
                 installVerifiedApkOrRequestPermission(File(pendingPath))
             }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1001) {
+            val granted = grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
+            appendActivityLog("StoragePermission", "Runtime storage permission result granted=$granted")
+            storagePermissionRefreshKey.value++
         }
     }
 
@@ -1823,6 +1838,8 @@ class MainActivity : AppCompatActivity() {
         }
         if (permsToAsk.isNotEmpty()) {
             ActivityCompat.requestPermissions(this, permsToAsk.toTypedArray(), 1001)
+        } else {
+            storagePermissionRefreshKey.value++
         }
     }
 
