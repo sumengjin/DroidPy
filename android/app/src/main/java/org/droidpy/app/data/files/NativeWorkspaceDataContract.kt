@@ -53,7 +53,8 @@ enum class WorkspaceDataIssue {
     INVALID_BACKUP_ID,
     INVALID_BACKUP_LABEL,
     BACKUP_FILE_COUNT_MISMATCH,
-    INVALID_BACKUP_SIZE
+    INVALID_BACKUP_SIZE,
+    BACKUP_SIZE_MISMATCH
 }
 
 data class WorkspaceDataValidation(
@@ -102,7 +103,11 @@ object NativeWorkspaceDataContract {
         if (backup.fileCount != backup.files.size) {
             issues += WorkspaceDataIssue.BACKUP_FILE_COUNT_MISMATCH
         }
-        if (backup.totalBytes < 0L) issues += WorkspaceDataIssue.INVALID_BACKUP_SIZE
+        if (backup.totalBytes < 0L) {
+            issues += WorkspaceDataIssue.INVALID_BACKUP_SIZE
+        } else if (backup.totalBytes != calculateUtf8Bytes(backup.files)) {
+            issues += WorkspaceDataIssue.BACKUP_SIZE_MISMATCH
+        }
         val fileValidation = validate(
             NativeWorkspaceSnapshot(
                 files = backup.files,
