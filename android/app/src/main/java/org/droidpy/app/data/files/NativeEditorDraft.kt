@@ -16,6 +16,11 @@ data class NativeEditorDraft(
 
     fun withContent(nextContent: String): NativeEditorDraft = copy(content = nextContent)
 
+    fun markSaved(savedAtMillis: Long): NativeEditorDraft = copy(
+        sourceUpdatedAt = savedAtMillis,
+        originalContent = content
+    )
+
     fun stillMatches(source: NativePythonFile): Boolean =
         source.id == fileId &&
             source.name == fileName &&
