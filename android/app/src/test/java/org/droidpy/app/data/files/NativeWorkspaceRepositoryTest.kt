@@ -59,6 +59,38 @@ class NativeWorkspaceRepositoryTest {
     }
 
     @Test
+    fun loadsLiveJsonWithoutCreatingOrChangingSnapshotFile() {
+        val directory = Files.createTempDirectory("droidpy-workspace-live").toFile()
+        val file = File(directory, "snapshot.json")
+        val liveJson = """{"files":[{"id":"live","name":"live.py","content":"print('live')","updatedAt":9}],"activeFileId":"live","editorHistoryIds":["live"]}"""
+        try {
+            val result = NativeWorkspaceRepository(file).loadJson(liveJson)
+            assertTrue(result is NativeWorkspaceRepository.LoadResult.Ready)
+            assertEquals("live.py", (result as NativeWorkspaceRepository.LoadResult.Ready).snapshot.files.single().name)
+            assertFalse(file.exists())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun invalidLiveJsonRemainsAnExplicitError() {
+        val file = Files.createTempFile("droidpy-workspace-live-invalid", ".json").toFile()
+        try {
+            val before = file.readBytes()
+            val result = NativeWorkspaceRepository(file).loadJson("{broken")
+            assertTrue(result is NativeWorkspaceRepository.LoadResult.Invalid)
+            assertEquals(
+                LegacyWorkspaceReadResult.Reason.INVALID_JSON,
+                (result as NativeWorkspaceRepository.LoadResult.Invalid).reason
+            )
+            assertTrue(before.contentEquals(file.readBytes()))
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun resolvesActiveFileAndHistoryWithoutReorderingSourceFiles() {
         val snapshot = NativeWorkspaceSnapshot(
             files = listOf(
