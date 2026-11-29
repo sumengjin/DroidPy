@@ -798,21 +798,21 @@ export default function App() {
   }, [sandboxPackages]);
 
   const flushNativeStateNow = useCallback(() => {
-    const writer = window.DroidPyNative?.writePersistedState;
-    if (!writer) return;
     try {
-      writer(
-        JSON.stringify({
-          files: filesRef.current,
-          activeFileId: activeFileIdRef.current,
-          editorHistoryIds: editorHistoryIdsRef.current,
-          settings: settingsRef.current,
-          executionEngine: executionEngineRef.current,
-          termuxConfig: termuxConfigRef.current,
-          crawlerSession: crawlerSessionRef.current,
-          sandboxPackages: sandboxPackagesRef.current,
-        })
-      );
+      const snapshot = JSON.stringify({
+        files: filesRef.current,
+        activeFileId: activeFileIdRef.current,
+        editorHistoryIds: editorHistoryIdsRef.current,
+        settings: settingsRef.current,
+        executionEngine: executionEngineRef.current,
+        termuxConfig: termuxConfigRef.current,
+        crawlerSession: crawlerSessionRef.current,
+        sandboxPackages: sandboxPackagesRef.current,
+      });
+      // Native Compose receives the live in-memory workspace independently
+      // of the delayed disk snapshot. React/localStorage remains the owner.
+      window.DroidPyNative?.syncNativeWorkspaceSnapshot?.(snapshot);
+      window.DroidPyNative?.writePersistedState?.(snapshot);
     } catch {
       // ignore bridge errors
     }
