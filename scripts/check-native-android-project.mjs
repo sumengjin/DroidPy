@@ -53,6 +53,42 @@ assert.ok(bridge.includes('127.0.0.1'));
 assert.ok(bridge.includes('X-DroidPy-Token'));
 assert.ok(!/\$\{safePkg\}|\$\{pkgPath\}/.test(activity + bridge));
 
+// Native settings must be wired end-to-end, not merely render inert controls.
+const nativePreferences = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeSettingsPreferences.kt');
+const nativeStrings = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeSettingsStrings.kt');
+const nativeTheme = read('android/app/src/main/java/org/droidpy/app/ui/theme/DroidPyTheme.kt');
+const app = read('src/App.tsx');
+const codeEditorSurface = read('src/components/CodeEditorSurface.tsx');
+const dynamicAtmosphere = read('src/components/DynamicAtmosphere3D.tsx');
+const settingsFields = [
+  'fontSize', 'tabSize', 'wordWrap', 'showSymbolBar', 'theme', 'locale',
+  'enable3dBg', 'atmosphere3dMode', 'workspaceTransparency',
+];
+for (const field of settingsFields) {
+  assert.ok(nativePreferences.includes(`val ${field}:`), `Native preference model is missing ${field}`);
+  assert.ok(activity.includes(`.put("${field}"`), `Native settings bridge does not serialize ${field}`);
+  assert.ok(app.includes(`${field}:`), `App settings defaults or state are missing ${field}`);
+}
+assert.ok(app.includes('handleUpdateSettings(patch)'), 'Native changes must use the existing settings owner');
+assert.ok(app.includes('localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(settings))'), 'Native settings must persist through the existing settings store');
+assert.ok(app.includes('fontSize={settings.fontSize}') && codeEditorSurface.includes('fontSize={fontSize}'));
+assert.ok(app.includes('tabSize={settings.tabSize}') && codeEditorSurface.includes('tabSize={tabSize}'));
+assert.ok(app.includes('wordWrap={settings.wordWrap}') && codeEditorSurface.includes('wordWrap={wordWrap}'));
+assert.ok(app.includes('showSymbolBar={settings.showSymbolBar}') && codeEditorSurface.includes('{showSymbolBar &&'));
+assert.ok(app.includes('mode={settings.atmosphere3dMode') && dynamicAtmosphere.includes('mode: Atmosphere3dMode'));
+assert.ok(app.includes('enabled={is3dBgActive}') && app.includes('workspaceSurfaceAlpha'));
+assert.ok(app.includes('themeId={settings.theme}') && app.includes('locale={settings.locale}'));
+assert.ok(nativePreferences.includes('.toggleable(value = checked, role = Role.Switch'), 'Switch preference labels must toggle the whole Android row');
+assert.ok(nativePreferences.includes('Switch(checked = checked, onCheckedChange = null)'), 'Switch indicator must not have a competing click handler');
+
+const nativeThemeIds = [...nativePreferences.matchAll(/NativeChoice\("([^"]+)", "theme_/g)].map((match) => match[1]);
+const composeThemeIds = [...nativeTheme.matchAll(/^\s*"([^"]+)" to ThemePalette/gm)].map((match) => match[1]);
+assert.deepEqual([...nativeThemeIds].sort(), [...composeThemeIds].sort(), 'Every selectable native theme must have a Compose palette');
+for (const locale of ['zh-TW', 'zh-CN', 'en', 'ja']) {
+  assert.ok(nativePreferences.includes(`NativeChoice("${locale}"`), `Native language option ${locale} is missing`);
+  assert.ok(nativeStrings.includes(`"${locale}" ->`), `Native language strings do not recognize ${locale}`);
+}
+
 const prepare = read('scripts/prepare-android.mjs');
 assert.ok(!prepare.includes('androidApkBuilder'));
 assert.ok(!prepare.includes('tsx'));
