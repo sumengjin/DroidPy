@@ -196,6 +196,8 @@ export interface DroidPyNativeBridge {
   readPersistedState?: () => string;
   writePersistedState?: (json: string) => void;
   syncNativeWorkspaceSnapshot?: (json: string) => boolean;
+  persistNativeWorkspaceSnapshot?: (json: string) => boolean;
+  completeNativeEditorSave?: (requestId: string, status: string, savedAtMillis: number) => void;
   completeNativeWorkspaceFileSelection?: (requestId: string, success: boolean, selectedFileId: string) => void;
   getInternalStoragePath?: () => string;
   hasStoragePermission?: () => boolean;
