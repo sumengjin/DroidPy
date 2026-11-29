@@ -7,7 +7,7 @@ export const MOBILE_ANDROID_UA =
   'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 
 export const DEFAULT_CRAWLER_SESSION: CrawlerSessionData = {
-  url: 'https://quotes.toscrape.com/',
+  url: 'https://www.google.com/',
   userAgent: MOBILE_ANDROID_UA,
   cookies: [],
   extraHeaders: {},
