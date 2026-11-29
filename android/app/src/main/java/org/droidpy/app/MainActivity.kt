@@ -80,6 +80,8 @@ class MainActivity : AppCompatActivity() {
         private const val STATE_SPLIT_RATIO = "workspace.split_ratio"
         private const val STATE_OVERLAY = "workspace.overlay"
         private const val STATE_PHONE_HISTORY = "workspace.phone_history"
+        private const val STATE_NATIVE_SETTINGS_OPEN = "native_settings.open"
+        private const val STATE_NATIVE_SETTINGS_PREFERENCES = "native_settings.preferences"
     }
 
     private lateinit var webView: WebView
@@ -122,7 +124,27 @@ class MainActivity : AppCompatActivity() {
                 phoneHistory = history
             )
         )
-        appendActivityLog("Navigation", "Restored native workspace snapshot after Activity recreation")
+        nativeSettingsOpen.value = savedState.getBoolean(STATE_NATIVE_SETTINGS_OPEN, false)
+        val savedPreferences = savedState.getString(STATE_NATIVE_SETTINGS_PREFERENCES)
+        if (!savedPreferences.isNullOrBlank()) {
+            try {
+                val incoming = JSONObject(savedPreferences)
+                nativeSettingsPreferences.value = NativeEditorPreferences(
+                    fontSize = incoming.optInt("fontSize", 14).coerceIn(11, 22),
+                    tabSize = incoming.optInt("tabSize", 4).let { if (it == 2) 2 else 4 },
+                    wordWrap = incoming.optBoolean("wordWrap", true),
+                    showSymbolBar = incoming.optBoolean("showSymbolBar", true),
+                    theme = incoming.optString("theme", "dark"),
+                    locale = incoming.optString("locale", "zh-TW"),
+                    enable3dBg = incoming.optBoolean("enable3dBg", true),
+                    atmosphere3dMode = incoming.optString("atmosphere3dMode", "auto"),
+                    workspaceTransparency = incoming.optInt("workspaceTransparency", 35).coerceIn(0, 100)
+                )
+            } catch (_: Exception) {
+                nativeSettingsPreferences.value = NativeEditorPreferences()
+            }
+        }
+        appendActivityLog("Navigation", "Restored native workspace and settings state after Activity recreation")
     }
 
     private fun saveWorkspaceNavigationState(outState: Bundle) {
@@ -134,6 +156,22 @@ class MainActivity : AppCompatActivity() {
         outState.putFloat(STATE_SPLIT_RATIO, state.splitRatio)
         outState.putString(STATE_OVERLAY, state.overlay.name)
         outState.putStringArrayList(STATE_PHONE_HISTORY, ArrayList(state.phoneHistory.map { it.name }))
+        outState.putBoolean(STATE_NATIVE_SETTINGS_OPEN, nativeSettingsOpen.value)
+        val preferences = nativeSettingsPreferences.value
+        outState.putString(
+            STATE_NATIVE_SETTINGS_PREFERENCES,
+            JSONObject()
+                .put("fontSize", preferences.fontSize)
+                .put("tabSize", preferences.tabSize)
+                .put("wordWrap", preferences.wordWrap)
+                .put("showSymbolBar", preferences.showSymbolBar)
+                .put("theme", preferences.theme)
+                .put("locale", preferences.locale)
+                .put("enable3dBg", preferences.enable3dBg)
+                .put("atmosphere3dMode", preferences.atmosphere3dMode)
+                .put("workspaceTransparency", preferences.workspaceTransparency)
+                .toString()
+        )
     }
 
     private var exitToast: Toast? = null
