@@ -1,5 +1,6 @@
 package org.droidpy.app.ui.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -14,15 +15,13 @@ fun NativeAboutScreen(
     modifier: Modifier = Modifier
 ) {
     val zh = locale.startsWith("zh")
+    BackHandler(onBack = onClose)
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(
             Modifier.fillMaxSize().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(if (zh) "關於 DroidPy" else "About DroidPy", style = MaterialTheme.typography.titleLarge)
-                TextButton(onClick = onClose) { Text(if (zh) "返回" else "Back") }
-            }
+            Text(if (zh) "關於 DroidPy" else "About DroidPy", style = MaterialTheme.typography.titleLarge)
             Card {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("DroidPy", style = MaterialTheme.typography.headlineSmall)
