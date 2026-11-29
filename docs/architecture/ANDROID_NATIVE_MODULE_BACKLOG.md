@@ -338,3 +338,13 @@
 - 使用者明確放棄或關閉編輯器時清空 Activity 暫存引用並刪除 journal；未保存內容仍遵守既有確認流程。
 - CI 靜態檢查新增對立即內存同步、背景 checkpoint、保存 baseline 推進的守門。
 - 邊界：Android 強制停止、斷電或程序被直接殺死而沒有執行 `onPause` 時，仍依賴最近一次 350ms journal；正式保存按鈕仍會先同步寫入 journal。
+
+
+### N10 原生 Termux 終端機第一階段（2026-11-29）
+- 新增 Compose 原生終端機畫面，從原生設定「工作區與操作」分類提供直接入口；不再要求使用者依賴 WebView 終端機 UI 才能操作 Termux。
+- 指令執行沿用既有 EmbeddedTermuxBridge 的 /shell-stream，以 NDJSON 逐段顯示 stdout 並讀取完成事件/退出碼；沒有另建 Python 執行程序或改變現有 workspace staging。
+- 執行中輸入沿用 /stdin；停止、暫停、繼續分別呼叫既有 /stop、/pause、/resume，與原生及舊 UI 共用同一個 active process 鎖及生命週期。
+- 所有請求使用既有 loopback bridge token；終端輸出保留最近 90,000 字元，避免長時間輸出造成 UI 記憶體無限制增長。
+- 新增 CI 靜態守門，要求原生入口、橋接路由、token 驗證、NDJSON 事件處理、程序控制端點與輸出上限存在。
+- 限制：目前是原生單命令終端介面，不包含完整 VT/ANSI 終端模擬器、PTY、互動式全螢幕 TUI、方向鍵/控制字元、工作階段分頁或終端歷史；互動式 Python REPL 等需要更完整 PTY 支援的程式不能視為已完整支援。原有 WebView 終端機保持不動。
+- 尚待 CI Kotlin 編譯、Android 裝置端連續輸出/互動輸入/停止與暫停恢復驗證；在真機驗證前不宣稱正式終端體驗已完成。
