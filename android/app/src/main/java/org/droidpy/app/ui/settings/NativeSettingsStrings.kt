@@ -155,7 +155,7 @@ internal class NativeSettingsStrings(locale: String) {
     )
 
     private val ja = mapOf(
-        "settings" to "設定", "settings_summary" to "Android の操作習慣に合わせた設定",
+        "current" to "現在", "settings" to "設定", "settings_summary" to "Android の操作習慣に合わせた設定",
         "back" to "‹ 戻る", "done" to "完了", "choose_category" to "左側のカテゴリを選択して設定を表示",
         "appearance" to "外観と背景", "appearance_summary" to "テーマ、動的背景、透明度",
         "editor" to "エディター", "editor_summary" to "フォント、インデント、折り返し、編集補助",
