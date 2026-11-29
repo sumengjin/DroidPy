@@ -329,3 +329,12 @@
 - 新增 JVM 測試涵蓋保存／讀取、乾淨草稿清除、明確刪除、損壞檔案與超大草稿拒絕；CI 靜態檢查要求 journal、Activity 接線、Compose 變更同步和測試存在。
 - 邊界：350ms 防抖期間若程序被強制終止，最後一小段尚未寫入 journal 的輸入仍可能遺失；保存按鈕會先強制寫 journal。此機制針對 Android 正常程序重建／系統回收，不保證使用者清除資料或儲存媒體故障後恢復。
 - 外部 `externalPath` 寫回尚未實作；仍只保存 DroidPy 私有工作區快照，不會默默改寫共享儲存檔案。
+
+
+### N9 原生編輯器背景切換草稿檢查點（2026-11-29）
+- Compose 每次文字變更後立即將最新 draft 發佈到 Activity 記憶體；磁碟 journal 仍採 350ms 防抖，避免每個輸入字元都觸發同步落盤。
+- Activity 在 `onPause` 將最新記憶體 draft 排入同一串行 I/O executor，讓切換應用程式、螢幕鎖定或 Activity 進入背景時，不必等待尚未到期的防抖計時。
+- 保存成功回覆會同步推進 Activity 內存 draft baseline；避免稍後 `onPause` 將已保存的舊 dirty 草稿重新寫回恢復 journal。
+- 使用者明確放棄或關閉編輯器時清空 Activity 暫存引用並刪除 journal；未保存內容仍遵守既有確認流程。
+- CI 靜態檢查新增對立即內存同步、背景 checkpoint、保存 baseline 推進的守門。
+- 邊界：Android 強制停止、斷電或程序被直接殺死而沒有執行 `onPause` 時，仍依賴最近一次 350ms journal；正式保存按鈕仍會先同步寫入 journal。
