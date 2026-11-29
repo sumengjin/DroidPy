@@ -41,6 +41,12 @@ const {
 } = await import(moduleUrl);
 
 const key = 'droidpy_script_backups_v1';
+
+// Keep creation timestamps distinct so newest-first ordering is deterministic
+// even when the test runner executes both backups within one millisecond.
+const originalDateNow = Date.now;
+let testClock = 1_800_000_000_000;
+Date.now = () => testClock++;
 assert.deepEqual(readScriptBackupsStrict(), { status: 'missing', backups: [] });
 const files = [{ id: 'file-1', name: 'main.py', content: 'print("safe")', updatedAt: 100 }];
 const first = createScriptBackup(files, 'First');
@@ -93,4 +99,5 @@ assert.ok(restoreHandler.indexOf('createScriptBackup(') < restoreHandler.indexOf
 assert.ok(restoreHandler.includes("showToast(t('bak_restore_blocked'))"));
 assert.ok(restoreHandler.includes('return;'));
 
+Date.now = originalDateNow;
 console.log('Script backup quota, corruption, import/delete and pre-restore rollback checks passed.');
