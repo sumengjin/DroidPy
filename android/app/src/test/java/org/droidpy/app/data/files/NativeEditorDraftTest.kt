@@ -51,7 +51,8 @@ class NativeEditorDraftTest {
     fun detectsChangedOrDifferentSourceFile() {
         val draft = NativeEditorDraft.from(file())
 
-        assertFalse(draft.stillMatches(file()))
+        assertTrue(draft.stillMatches(file()))
+        assertFalse(draft.stillMatches(file(content = "different")))
         assertFalse(draft.stillMatches(file(updatedAt = 13L)))
         assertFalse(draft.stillMatches(NativePythonFile("other", "main.py", "print('hello')", 12L)))
     }
