@@ -2,11 +2,13 @@
 
 > 本清單是 Android APK 的實作順序與責任切分。目標是移除主 UI 的 React/TypeScript/HTML/CSS/CodeMirror/Three.js 依賴；只保留真正需要 Web 平台的獨立相容功能。每個模組必須先完成 Kotlin/Compose 替代與資料/行為驗收，才能刪除舊 UI。
 
-## 目前基線（2026-11-28）
+## 目前基線（2026-11-29）
 
 - PR #56：Draft / open / unmerged；不合併、不發布。
-- 最新分支提交：`c071d0037167a04f47e101a5dccb125a02e707d0`。
-- CI Run #1246（`46195218124`）：Python/前端檢查成功、Android 專用無 PWA 過渡資產建置成功、Kotlin JVM 單元測試成功、ARM64 Debug APK 編譯與簽名驗證成功；Release APK 與 GitHub Release skipped。
+- 最新已驗證分支提交：`5c751d57aeeaee058044ec722fba83282ae2d9d0`。
+- CI Run #1292（`46269441647`）：Python/前端檢查成功、Android ARM64 Kotlin JVM 單元測試成功、Debug APK `assembleDebug` 成功、APK v2 簽名驗證成功、Artifact 上傳成功；Release 工作 skipped。
+- ARM64 Debug Artifact：`DroidPy-arm64-debug-1292-a1`（Artifact ID `15312924651`，約 42.6 MB）。
+- 此 CI 涵蓋工作區快照讀取器測試、備份讀取器測試，以及 Activity 原生設定狀態保存程式碼的編譯；仍不等同 Android 裝置端 instrumentation 或真機互動驗證。
 - Compose 目前仍只透過 `AndroidView` 承載主要 React WebView。Compose 尚未接管可見工作區；不能稱為主 UI 已原生化。
 - Android APK 已使用獨立的 `dist-android`，不包含 PWA manifest、Service Worker、Workbox 等資產；這仍是 WebView 過渡 bundle，不是最終原生 UI。
 
@@ -196,3 +198,20 @@
 - 新增 `LegacyScriptBackupReaderTest.kt` fixtures，覆蓋缺少可選欄位、繁體中文、三種備份原因、排序、損壞根節點、匯出 envelope、舊式根層匯入、無效列略過與空白檔名拒絕。
 - JVM 測試使用 `org.json` 測試依賴；這可驗證解析邏輯，但仍不等同於 Android 裝置端 instrumentation / 實機驗證。
 - **2026-11-29 PR CI #1289 已完成且成功**：`testDebugUnitTest`、ARM64 `assembleDebug`、APK 簽名驗證與 Artifact 上傳均成功；Release APK 與 GitHub Release 依 PR 流程跳過。這是 JVM 單元測試及 CI 建置結果，仍不等同 Android 實機/Instrumentation 驗證。PR #56 維持 Draft。
+
+
+### N0/N1 驗證狀態更新（2026-11-29，CI #1292）
+- PR #56 最新已驗證提交：`5c751d57aeeaee058044ec722fba83282ae2d9d0`；PR 維持 Draft / open / unmerged。
+- Workflow Run #1292（Run ID `46269441647`）三個工作結果：Python／網頁建置 success；Android ARM64 APK job success；GitHub Release job skipped。
+- Android job 實際執行 `gradle testDebugUnitTest` 與 `gradle assembleDebug`，兩者均回報 BUILD SUCCESSFUL；APK v2 簽章驗證通過，Artifact 已上傳。
+- 測試版套件 ID 保持 `org.droidpy.app.beta`，CI 驗證其使用受保護的穩定簽名憑證；此流程未建立正式 Release。
+- `MainActivity` 已補上原生設定頁開啟狀態與偏好值的 Activity saved-state 保存／恢復，涵蓋旋轉或 Activity recreation；目前只有編譯驗證，尚無專項 lifecycle instrumentation 測試。
+- 工作區與備份讀取器的 JVM fixtures 已納入 CI。Android 平台實際 `org.json` parser 的 instrumentation 驗證仍未完成。
+
+### N0 下一步：原生檔案／備份唯讀展示的資料橋接（尚未實作）
+- 現有資料所有權仍屬 WebView 中的 React 狀態與 localStorage；Android 私有 snapshot 是既有恢復鏡像，不得視為原生 UI 可任意讀寫的 repository。
+- 不可用 `NativeDownloadBridge.readPersistedState()` 當作純讀取 API：當私有 snapshot 不存在且有儲存權限時，它會從外部備份複製資料回私有目錄，具有寫入副作用。
+- 原生檔案頁的第一個資料入口應由目前 WebView 的即時記憶體狀態提供：`files`、`activeFileId`、`editorHistoryIds`；備份清單則由既有 `listScriptBackups()` 提供。由 JS 明確呼叫唯讀 bridge 傳送 JSON，Kotlin 僅解析、驗證及顯示。
+- 傳輸模型必須明確標示為 read-only；不可在這一階段加入建立、改名、刪除、匯入落盤、還原、備份刪除或 snapshot 寫入 API。
+- 若 localStorage 備份資料損壞，必須保留「讀取失敗」狀態，不得把錯誤降級成「沒有備份」；現有 `listScriptBackups()` 會將損壞資料降級為空陣列，因此需另外增加不寫入的 strict-read 結果 API，避免原生畫面誤報。
+- 驗收順序：JS bridge payload fixture → Kotlin data contract validation → Compose 唯讀檔案／歷史／備份清單 → Android instrumentation → 真機旋轉、返回、長清單與大型內容測試。上述通過前，舊 FileExplorer 與 React 資料來源全部保留。
