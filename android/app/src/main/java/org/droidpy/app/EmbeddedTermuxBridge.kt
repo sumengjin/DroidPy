@@ -2533,18 +2533,27 @@ def clipboard_set(text):
                             val mode = bodyJson.optString("mode", "pip")
                             val target = bodyJson.optString("target", "").trim()
                             val trustedHost = bodyJson.optBoolean("trustedHost", false)
-                            if (mode == "pkg") {
-                                "pkg install -y $target"
-                            } else {
-                                resolvePackageCompatibilityCommand(target, trustedHost)
-                                    ?: run {
-                                        val pythonCmd = File(usrDir, "bin/python3").absolutePath
-                                        if (trustedHost) {
-                                            "$pythonCmd -m pip install --no-cache-dir --trusted-host pypi.org --trusted-host files.pythonhosted.org $target"
-                                        } else {
-                                            "$pythonCmd -m pip install --no-cache-dir $target"
-                                        }
+                            val validTarget = Regex("[A-Za-z0-9][A-Za-z0-9_.+:-]{0,127}").matches(target)
+                            if (!validTarget) {
+                                "echo 'DroidPy: invalid package name' >&2; exit 2"
+                            } else if (mode == "pkg" || mode == "pkg-upgrade") {
+                                val action = if (mode == "pkg-upgrade") "upgrade" else "install"
+                                "pkg $action -y '$target'"
+                            } else if (mode == "pip" || mode == "pip-upgrade") {
+                                val compatibilityCommand = resolvePackageCompatibilityCommand(target, trustedHost)
+                                if (compatibilityCommand != null) {
+                                    compatibilityCommand
+                                } else {
+                                    val pythonCmd = File(usrDir, "bin/python3").absolutePath
+                                    val upgradeArg = if (mode == "pip-upgrade") "--upgrade " else ""
+                                    if (trustedHost) {
+                                        "$pythonCmd -m pip install --no-cache-dir $upgradeArg--trusted-host pypi.org --trusted-host files.pythonhosted.org '$target'"
+                                    } else {
+                                        "$pythonCmd -m pip install --no-cache-dir $upgradeArg'$target'"
                                     }
+                                }
+                            } else {
+                                "echo 'DroidPy: unsupported package operation' >&2; exit 2"
                             }
                         }
                         else -> bodyJson.optString("command", "")
