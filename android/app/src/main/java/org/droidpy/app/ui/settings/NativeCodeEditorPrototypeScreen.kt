@@ -43,6 +43,7 @@ fun NativeCodeEditorPrototypeScreen(
     saveStatus: NativeEditorSaveUiState?,
     initialDraft: NativeEditorDraft? = null,
     onDraftChanged: (NativeEditorDraft) -> Unit,
+    onPersistDraft: (NativeEditorDraft) -> Unit,
     onSave: (NativeEditorDraft) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
@@ -55,7 +56,7 @@ fun NativeCodeEditorPrototypeScreen(
 
     LaunchedEffect(draft) {
         delay(350L)
-        onDraftChanged(draft)
+        onPersistDraft(draft)
     }
 
     LaunchedEffect(saveStatus?.requestId, saveStatus?.status, saveStatus?.savedAtMillis) {
@@ -110,7 +111,11 @@ fun NativeCodeEditorPrototypeScreen(
 
         OutlinedTextField(
             value = draft.content,
-            onValueChange = { draft = draft.withContent(it) },
+            onValueChange = {
+                val nextDraft = draft.withContent(it)
+                draft = nextDraft
+                onDraftChanged(nextDraft)
+            },
             enabled = !savePending,
             modifier = Modifier.fillMaxWidth().weight(1f),
             textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
