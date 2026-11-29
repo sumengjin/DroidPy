@@ -86,7 +86,7 @@ const composeThemeIds = [...nativeTheme.matchAll(/^\s*"([^"]+)" to ThemePalette/
 assert.deepEqual([...nativeThemeIds].sort(), [...composeThemeIds].sort(), 'Every selectable native theme must have a Compose palette');
 for (const locale of ['zh-TW', 'zh-CN', 'en', 'ja']) {
   assert.ok(nativePreferences.includes(`NativeChoice("${locale}"`), `Native language option ${locale} is missing`);
-  assert.ok(nativeStrings.includes(`"${locale}" ->`), `Native language strings do not recognize ${locale}`);
+  assert.ok(locale === 'zh-TW' ? nativeStrings.includes('else -> "zh-TW"') : nativeStrings.includes(`"${locale}" ->`), `Native language strings do not recognize ${locale}`);
 }
 
 const prepare = read('scripts/prepare-android.mjs');
