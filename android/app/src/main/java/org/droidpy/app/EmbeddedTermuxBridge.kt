@@ -2536,11 +2536,18 @@ def clipboard_set(text):
                             val validTarget = Regex("[A-Za-z0-9][A-Za-z0-9_.+:-]{0,127}").matches(target)
                             if (!validTarget) {
                                 "echo 'DroidPy: invalid package name' >&2; exit 2"
-                            } else if (mode == "pkg" || mode == "pkg-upgrade") {
-                                val action = if (mode == "pkg-upgrade") "upgrade" else "install"
-                                "pkg $action -y '$target'"
+                            } else if (mode == "pkg") {
+                                "pkg install -y '$target'"
+                            } else if (mode == "pkg-upgrade") {
+                                // The embedded pkg wrapper's upgrade subcommand updates all packages.
+                                // Use APT's package-scoped only-upgrade mode for this single target.
+                                "pkg install --only-upgrade -y '$target'"
                             } else if (mode == "pip" || mode == "pip-upgrade") {
-                                val compatibilityCommand = resolvePackageCompatibilityCommand(target, trustedHost)
+                                val compatibilityCommand = resolvePackageCompatibilityCommand(
+                                    target,
+                                    trustedHost,
+                                    upgrade = mode == "pip-upgrade"
+                                )
                                 if (compatibilityCommand != null) {
                                     compatibilityCommand
                                 } else {
@@ -2938,15 +2945,16 @@ def clipboard_set(text):
         throw IllegalArgumentException("Too many redirects")
     }
 
-    private fun resolvePackageCompatibilityCommand(target: String, trustedHost: Boolean = false): String? {
+    private fun resolvePackageCompatibilityCommand(target: String, trustedHost: Boolean = false, upgrade: Boolean = false): String? {
         val packageName = target.trim().lowercase().replace('_', '-')
         val pythonCmd = File(usrDir, "bin/python3").absolutePath
         return when (packageName) {
             "parsel" -> {
+                val upgradeArg = if (upgrade) "--upgrade " else ""
                 val pipArgs = if (trustedHost) {
-                    "--no-cache-dir --trusted-host pypi.org --trusted-host files.pythonhosted.org"
+                    "--no-cache-dir ${upgradeArg}--trusted-host pypi.org --trusted-host files.pythonhosted.org"
                 } else {
-                    "--no-cache-dir"
+                    "--no-cache-dir $upgradeArg"
                 }
                 "pkg install -y python-lxml && $pythonCmd -m pip install $pipArgs 'w3lib>=2.6' parsel"
             }
