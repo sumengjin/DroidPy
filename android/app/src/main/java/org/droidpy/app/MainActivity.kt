@@ -1249,6 +1249,7 @@ class MainActivity : AppCompatActivity() {
                                 endpoint = "http://127.0.0.1:${bridgePort}",
                                 token = bridgeToken,
                                 locale = nativeSettingsPreferences.value.locale,
+                                trustedHost = nativeSettingsPreferences.value.pipTrustedHostEmergency,
                                 onClose = { nativeManagerSection.value = null },
                                 modifier = Modifier.fillMaxSize()
                             )
