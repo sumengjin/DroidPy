@@ -28,6 +28,11 @@ class NativeWorkspaceRepository(
         } catch (error: IOException) {
             return LoadResult.Unavailable(error)
         }
+        return loadJson(raw)
+    }
+
+    fun loadJson(raw: String): LoadResult {
+        if (raw.isBlank()) return LoadResult.Missing
         return when (val parsed = LegacyWorkspaceSnapshotReader.read(raw)) {
             LegacyWorkspaceReadResult.MissingWorkspace -> LoadResult.Missing
             is LegacyWorkspaceReadResult.Invalid -> LoadResult.Invalid(parsed.reason)
