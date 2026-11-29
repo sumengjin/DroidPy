@@ -108,14 +108,16 @@ object NativeWorkspaceDataContract {
         } else if (backup.totalBytes != calculateUtf8Bytes(backup.files)) {
             issues += WorkspaceDataIssue.BACKUP_SIZE_MISMATCH
         }
-        val fileValidation = validate(
-            NativeWorkspaceSnapshot(
-                files = backup.files,
-                activeFileId = backup.files.firstOrNull()?.id.orEmpty(),
-                editorHistoryIds = emptyList()
+        if (backup.files.isNotEmpty()) {
+            val fileValidation = validate(
+                NativeWorkspaceSnapshot(
+                    files = backup.files,
+                    activeFileId = backup.files.first().id,
+                    editorHistoryIds = emptyList()
+                )
             )
-        )
-        issues += fileValidation.issues
+            issues += fileValidation.issues
+        }
         return WorkspaceDataValidation(issues.distinct())
     }
 }
