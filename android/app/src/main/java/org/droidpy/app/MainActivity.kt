@@ -131,6 +131,8 @@ class MainActivity : AppCompatActivity() {
         if (draft.fileId.isBlank() || draft.fileId.length > 256 || draft.fileName.isBlank() ||
             draft.sourceUpdatedAt < 0L || draft.content.toByteArray(Charsets.UTF_8).size > maxDraftBytes ||
             draft.originalContent.toByteArray(Charsets.UTF_8).size > maxDraftBytes) {
+            pendingNativeEditorSaveRequestId = null
+            pendingNativeEditorSaveDraft = null
             nativeEditorSaveStatus.value = NativeEditorSaveUiState("", "invalid")
             return
         }
@@ -152,6 +154,8 @@ class MainActivity : AppCompatActivity() {
             .put("content", draft.content)
             .toString()
         if (detail.toByteArray(Charsets.UTF_8).size > 8 * 1024 * 1024) {
+            pendingNativeEditorSaveRequestId = null
+            pendingNativeEditorSaveDraft = null
             nativeEditorSaveStatus.value = NativeEditorSaveUiState(requestId, "invalid")
             return
         }
@@ -168,7 +172,7 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {
                 val current = nativeEditorSaveStatus.value
                 if (current?.requestId == requestId && current.status == "pending") {
-                    nativeEditorSaveStatus.value = current.copy(status = "failed")
+                    reconcilePendingNativeEditorSave(failIfUnresolved = true)
                 }
             }
         }
@@ -178,14 +182,14 @@ class MainActivity : AppCompatActivity() {
      * A lost WebView acknowledgement is reconciled against the durable snapshot.
      * This is read-only: it never retries or overwrites a workspace save.
      */
-    private fun reconcilePendingNativeEditorSave(rawSnapshot: String? = null, failIfUnresolved: Boolean = false) {
+    private fun reconcilePendingNativeEditorSave(failIfUnresolved: Boolean = false) {
         val requestId = pendingNativeEditorSaveRequestId ?: return
         val draft = pendingNativeEditorSaveDraft ?: return
         thread(name = "native-editor-save-recovery") {
             val repository = NativeWorkspaceRepository(
                 File(filesDir, LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE)
             )
-            val loaded = if (rawSnapshot != null) repository.loadJson(rawSnapshot) else repository.load()
+            val loaded = repository.load()
             val result = NativeEditorSaveRecovery.evaluate(draft, loaded)
             runOnUiThread {
                 if (pendingNativeEditorSaveRequestId != requestId) return@runOnUiThread
