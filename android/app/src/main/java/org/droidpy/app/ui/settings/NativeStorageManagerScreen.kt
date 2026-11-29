@@ -117,10 +117,7 @@ fun NativeStorageManagerScreen(
 
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(if (zh) "原生儲存管理" else "Native storage manager", style = MaterialTheme.typography.titleLarge)
-                TextButton(onClick = onClose) { Text(if (zh) "返回" else "Back") }
-            }
+            Text(if (zh) "原生儲存管理" else "Native storage manager", style = MaterialTheme.typography.titleLarge)
             Text(rootPath + if (currentPath.isBlank()) "" else "/$currentPath", style = MaterialTheme.typography.bodySmall)
             Text(
                 (if (zh) "可用空間 " else "Free ") + storageBytes(freeBytes) + " / " + storageBytes(totalBytes),
