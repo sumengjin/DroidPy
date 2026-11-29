@@ -37,22 +37,40 @@ function isBackupSnapshot(value: unknown): value is ScriptBackupSnapshot {
  * empty during a write, because doing so could overwrite the only recoverable
  * copy of the user's snapshots.
  */
-function readSnapshotsStrict(): ScriptBackupSnapshot[] {
+export type ScriptBackupReadResult =
+  | { status: 'missing'; backups: [] }
+  | { status: 'valid'; backups: ScriptBackupSnapshot[] }
+  | { status: 'invalid'; reason: 'corrupt' };
+
+/**
+ * Strict, read-only view for native consumers. Unlike listScriptBackups(),
+ * this preserves the distinction between an absent store and damaged data.
+ * It never repairs, initializes, or writes the localStorage key.
+ */
+export function readScriptBackupsStrict(): ScriptBackupReadResult {
   const raw = localStorage.getItem(BACKUP_STORAGE_KEY);
-  if (raw === null) return [];
+  if (raw === null) return { status: 'missing', backups: [] };
 
-  let parsed: unknown;
   try {
-    parsed = JSON.parse(raw);
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed) || !parsed.every(isBackupSnapshot)) {
+      return { status: 'invalid', reason: 'corrupt' };
+    }
+    return {
+      status: 'valid',
+      backups: [...parsed].sort((a, b) => b.createdAt - a.createdAt),
+    };
   } catch {
+    return { status: 'invalid', reason: 'corrupt' };
+  }
+}
+
+function readSnapshotsStrict(): ScriptBackupSnapshot[] {
+  const result = readScriptBackupsStrict();
+  if (result.status === 'invalid') {
     throw new Error('DROIDPY_BACKUP_STORE_CORRUPT');
   }
-
-  if (!Array.isArray(parsed) || !parsed.every(isBackupSnapshot)) {
-    throw new Error('DROIDPY_BACKUP_STORE_CORRUPT');
-  }
-
-  return [...parsed].sort((a, b) => b.createdAt - a.createdAt);
+  return result.backups;
 }
 
 /**
