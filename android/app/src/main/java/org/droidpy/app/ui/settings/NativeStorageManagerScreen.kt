@@ -126,12 +126,6 @@ fun NativeStorageManagerScreen(
             if (!granted) Text(message, color = MaterialTheme.colorScheme.error)
             if (editorPath == null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(enabled = !busy, onClick = {
-                        if (currentPath != "DroidPy") {
-                            currentPath = currentPath.substringBeforeLast('/', "")
-                            scope.launch { refresh() }
-                        }
-                    }) { Text(if (zh) "上一層" else "Up") }
                     OutlinedButton(enabled = !busy, onClick = { scope.launch { refresh() } }) { Text(if (zh) "重新整理" else "Refresh") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
