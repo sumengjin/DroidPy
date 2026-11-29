@@ -165,5 +165,5 @@
 - 空白快照/空檔案清單回報為沒有可匯入工作區；JSON 損壞、檔案欄位錯誤、活動檔案/歷史參照錯誤均回報明確失敗，不嘗試修補。
 - 備份驗證增加 UTF-8 位元組數精確比對，與舊版 `Blob([content]).size` 的資料量計算保持一致。
 - 原始 `droidpy_ide_state.json` 和 localStorage 仍未被此 adapter 寫入；目前沒有切換資料所有權。
-- 已增加空白活動檔案參照、備份大小不符等單元測試。Android JSON 解析器仍需在實際 Android instrumentation/裝置環境驗證；不可把純 JVM 測試未覆蓋的部分當成通過。
+- 已增加空白活動檔案參照、備份大小不符等單元測試。這批新增提交尚未取得對應 CI 結果；Android JSON 解析器仍需在實際 Android instrumentation/裝置環境驗證，不可把較早版本的 CI 通過當成本批程式碼已通過。
 - 下一步：補齊備份 JSON 唯讀解析及舊版 fixture 測試，再評估 Compose 原生檔案頁的只讀展示。原生寫入與刪除仍暫緩。
