@@ -930,3 +930,10 @@ button.dp-execution-control::after {
     font-size: 12px;
   }
 }
+
+/* The native Compose workspace draws its own divider. The WebView remains
+   mounted underneath for the shared 3D atmosphere and paper surface, but its
+   legacy full-viewport portal guide must not be composited a second time. */
+html.droidpy-native-workspace-active body > [role="separator"][aria-label="調整編輯器與工作區面板大小"] {
+  display: none !important;
+}
