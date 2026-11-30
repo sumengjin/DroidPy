@@ -33,6 +33,36 @@ class NativeScriptBackupRepository(
 
     enum class Rejection { EMPTY_FILES, MISSING_BACKUP }
 
+    /** Returns the validated legacy-compatible JSON without changing the store. */
+    fun readRawStore(): String? = synchronized(backupFile.absolutePath.intern()) {
+        if (!backupFile.exists()) return@synchronized null
+        val raw = try {
+            backupFile.readText(Charsets.UTF_8)
+        } catch (error: IOException) {
+            throw error
+        }
+        when (LegacyScriptBackupReader.readStoredBackups(raw)) {
+            is LegacyScriptBackupReadResult.Valid -> raw
+            LegacyScriptBackupReadResult.Missing -> null
+            is LegacyScriptBackupReadResult.Invalid -> throw IOException("Native script backup store is invalid")
+        }
+    }
+
+    /** One-time compatibility migration / bridge write. Invalid input never replaces existing data. */
+    fun replaceFromLegacyJson(rawJson: String): Boolean =
+        synchronized(backupFile.absolutePath.intern()) {
+            when (LegacyScriptBackupReader.readStoredBackups(rawJson)) {
+                is LegacyScriptBackupReadResult.Valid -> Unit
+                else -> return@synchronized false
+            }
+            try {
+                writeAtomically(rawJson)
+                true
+            } catch (_: IOException) {
+                false
+            }
+        }
+
     fun load(): LoadResult = synchronized(backupFile.absolutePath.intern()) {
         if (!backupFile.exists()) return@synchronized LoadResult.Missing
         val raw = try {
