@@ -67,7 +67,6 @@ import org.droidpy.app.ui.settings.NativeAboutScreen
 import org.droidpy.app.ui.settings.NativeUpdaterScreen
 import org.droidpy.app.ui.settings.NativeUpdaterDownloadState
 import org.droidpy.app.ui.settings.NativeWorkspaceFilesScreen
-import org.droidpy.app.ui.settings.NativeTerminalScreen
 import org.droidpy.app.ui.settings.NativeEditorSaveUiState
 import org.droidpy.app.data.files.NativeEditorDraft
 import org.droidpy.app.data.files.NativeEditorSaveDecision
@@ -152,7 +151,6 @@ class MainActivity : AppCompatActivity() {
         val overlay = when (route) {
             "workspace" -> WorkspaceOverlay.WORKSPACE_FILES
             "files" -> WorkspaceOverlay.FILE_BROWSER
-            "terminal" -> WorkspaceOverlay.NATIVE_TERMINAL
             "packages" -> WorkspaceOverlay.PACKAGE_MANAGER
             "python" -> WorkspaceOverlay.PYTHON_ENVIRONMENT
             "storage" -> WorkspaceOverlay.STORAGE_MANAGER
@@ -189,34 +187,12 @@ class MainActivity : AppCompatActivity() {
     private fun nativeWorkspaceRoute(overlay: WorkspaceOverlay): String? = when (overlay) {
         WorkspaceOverlay.WORKSPACE_FILES -> "workspace"
         WorkspaceOverlay.FILE_BROWSER -> "files"
-        WorkspaceOverlay.NATIVE_TERMINAL -> "terminal"
         WorkspaceOverlay.PACKAGE_MANAGER -> "packages"
         WorkspaceOverlay.PYTHON_ENVIRONMENT -> "python"
         WorkspaceOverlay.STORAGE_MANAGER -> "storage"
         WorkspaceOverlay.ABOUT -> "about"
         WorkspaceOverlay.UPDATER -> "updater"
         else -> null
-    }
-
-    @Composable
-    private fun NativeTerminalWorkspaceContent(modifier: Modifier = Modifier) {
-        val bridge = localBridge
-        if (bridge == null) {
-            Box(modifier) {
-                Text("Termux bridge is not ready")
-            }
-        } else {
-            NativeTerminalScreen(
-                bridge = bridge,
-                endpoint = "http://127.0.0.1:${bridgePort}",
-                token = bridgeToken,
-                locale = nativeSettingsPreferences.value.locale,
-                onClose = { showNativeWorkspaceRoute(null) },
-                modifier = modifier,
-                workspaceTransparency = nativeSettingsPreferences.value.workspaceTransparency,
-                enable3dBg = nativeSettingsPreferences.value.enable3dBg
-            )
-        }
     }
 
     private fun persistNativeEditorDraft(draft: NativeEditorDraft) {
@@ -1853,7 +1829,6 @@ class MainActivity : AppCompatActivity() {
                                                 null
                                             )
                                         }
-                                        WorkspaceDestination.TERMINAL -> showNativeWorkspaceRoute("terminal")
                                         WorkspaceDestination.FILES -> showNativeWorkspaceRoute("files")
                                     }
                                 },
@@ -1892,7 +1867,6 @@ class MainActivity : AppCompatActivity() {
                                             "android", "storage" -> "storage"
                                             "settings", "about" -> "about"
                                             "workspace" -> "workspace"
-                                            "terminal" -> "terminal"
                                             "packages" -> "packages"
                                             else -> null
                                         })
@@ -1923,7 +1897,6 @@ class MainActivity : AppCompatActivity() {
                         }
                         val nativeManagerRoute = nativeWorkspaceRoute(nativeWorkspaceNavigation.overlay)
                         SideEffect {
-                            val nativeEditorWorkspaceVisible = nativeManagerRoute == "terminal"
                             val nativeToolbarActive =
                                 nativeWorkspaceNavigation.profile == WorkspaceProfile.TABLET_LANDSCAPE &&
                                     nativeWorkspaceNavigation.overlay == WorkspaceOverlay.NONE &&
@@ -1932,7 +1905,6 @@ class MainActivity : AppCompatActivity() {
                                 """
                                 (function() {
                                   const root = document.documentElement;
-                                  root.classList.toggle('droidpy-native-workspace-active', $nativeEditorWorkspaceVisible);
                                   let style = document.getElementById('droidpy-native-toolbar-style');
                                   if (!style) {
                                     style = document.createElement('style');
@@ -1965,7 +1937,6 @@ class MainActivity : AppCompatActivity() {
                                 onClose = { showNativeWorkspaceRoute(null) },
                                 modifier = Modifier.fillMaxSize()
                             )
-                            "terminal" -> NativeTerminalWorkspaceContent(Modifier.fillMaxSize())
                             "files" -> NativeStorageManagerScreen(
                                 endpoint = "http://127.0.0.1:${bridgePort}",
                                 token = bridgeToken,
@@ -2103,13 +2074,6 @@ class MainActivity : AppCompatActivity() {
                 // workspace marker after every completed WebView document load so
                 // the legacy body-level TabletSplitLayout portal cannot reappear
                 // as a duplicate divider over the Compose workspace.
-                val loadedNativeRoute = nativeWorkspaceRoute(workspaceNavigationState.snapshot.overlay)
-                val nativeWorkspaceVisibleAfterLoad =
-                    loadedNativeRoute == "terminal"
-                webView.evaluateJavascript(
-                    "document.documentElement.classList.toggle('droidpy-native-workspace-active', ${nativeWorkspaceVisibleAfterLoad})",
-                    null
-                )
                 webView.evaluateJavascript(
                     """
                     (function() {

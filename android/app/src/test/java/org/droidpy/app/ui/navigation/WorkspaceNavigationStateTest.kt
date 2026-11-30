@@ -11,7 +11,7 @@ class WorkspaceNavigationStateTest {
         val restored = WorkspaceNavigationSnapshot(
             profile = WorkspaceProfile.TABLET_LANDSCAPE,
             phoneDestination = WorkspaceDestination.FILES,
-            tabletDestination = WorkspaceDestination.TERMINAL,
+            tabletDestination = WorkspaceDestination.BROWSER,
             splitEnabled = false,
             splitRatio = 0.95f,
             overlay = WorkspaceOverlay.LOGS,
@@ -25,7 +25,7 @@ class WorkspaceNavigationStateTest {
 
         assertEquals(WorkspaceProfile.TABLET_LANDSCAPE, snapshot.profile)
         assertEquals(WorkspaceDestination.FILES, snapshot.phoneDestination)
-        assertEquals(WorkspaceDestination.TERMINAL, snapshot.tabletDestination)
+        assertEquals(WorkspaceDestination.BROWSER, snapshot.tabletDestination)
         assertEquals(false, snapshot.splitEnabled)
         assertEquals(0.72f, snapshot.splitRatio)
         assertEquals(WorkspaceOverlay.LOGS, snapshot.overlay)
@@ -54,7 +54,7 @@ class WorkspaceNavigationStateTest {
             WorkspaceNavigationSnapshot(
                 profile = WorkspaceProfile.PHONE_SINGLE,
                 phoneDestination = WorkspaceDestination.FILES,
-                tabletDestination = WorkspaceDestination.TERMINAL,
+                tabletDestination = WorkspaceDestination.BROWSER,
                 phoneHistory = listOf(WorkspaceDestination.EDITOR)
             )
         )
@@ -63,7 +63,7 @@ class WorkspaceNavigationStateTest {
 
         assertEquals(WorkspaceDestination.FILES, snapshot.phoneDestination)
         assertEquals(listOf(WorkspaceDestination.EDITOR), snapshot.phoneHistory)
-        assertEquals(WorkspaceDestination.TERMINAL, snapshot.tabletDestination)
+        assertEquals(WorkspaceDestination.BROWSER, snapshot.tabletDestination)
     }
 
     @Test
@@ -97,9 +97,9 @@ class WorkspaceNavigationStateTest {
         state.setProfile(WorkspaceProfile.TABLET_LANDSCAPE)
         assertEquals(WorkspaceDestination.FILES, state.snapshot.tabletDestination)
 
-        state.navigateTablet(WorkspaceDestination.TERMINAL)
+        state.navigateTablet(WorkspaceDestination.BROWSER)
         state.setProfile(WorkspaceProfile.TABLET_PORTRAIT)
-        assertEquals(WorkspaceDestination.TERMINAL, state.snapshot.phoneDestination)
+        assertEquals(WorkspaceDestination.BROWSER, state.snapshot.phoneDestination)
     }
 
     @Test
@@ -159,7 +159,6 @@ class WorkspaceNavigationStateTest {
     fun nativeWorkspaceDestinationsAreTypedOverlaysAndConsumeBack() {
         val nativeDestinations = listOf(
             WorkspaceOverlay.WORKSPACE_FILES,
-            WorkspaceOverlay.NATIVE_TERMINAL,
             WorkspaceOverlay.PACKAGE_MANAGER,
             WorkspaceOverlay.PYTHON_ENVIRONMENT,
             WorkspaceOverlay.STORAGE_MANAGER,

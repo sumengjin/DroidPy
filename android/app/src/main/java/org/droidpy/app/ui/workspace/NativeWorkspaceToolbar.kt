@@ -29,11 +29,10 @@ fun NativeWorkspaceToolbar(
     modifier: Modifier = Modifier,
 ) {
     val chinese = locale.startsWith("zh")
-    val labels = if (chinese) listOf("編輯", "終端", "檔案", "瀏覽器")
-        else listOf("Editor", "Terminal", "Files", "Browser")
+    val labels = if (chinese) listOf("編輯", "檔案", "瀏覽器")
+        else listOf("Editor", "Files", "Browser")
     val destinations = listOf(
         WorkspaceDestination.EDITOR,
-        WorkspaceDestination.TERMINAL,
         WorkspaceDestination.FILES,
         WorkspaceDestination.BROWSER,
     )

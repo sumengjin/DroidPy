@@ -9,10 +9,10 @@ import kotlinx.coroutines.flow.asStateFlow
  * being migrated. It deliberately contains navigation only; editor, terminal,
  * file and crawler data remain owned by their existing repositories/runtime.
  */
-enum class WorkspaceDestination { EDITOR, TERMINAL, FILES, BROWSER }
+enum class WorkspaceDestination { EDITOR, FILES, BROWSER }
 enum class WorkspaceProfile { PHONE_SINGLE, TABLET_PORTRAIT, TABLET_LANDSCAPE }
 enum class WorkspaceOverlay {
-    NONE, SETTINGS, WORKSPACE_FILES, FILE_BROWSER, NATIVE_TERMINAL,
+    NONE, SETTINGS, WORKSPACE_FILES, FILE_BROWSER,
     PACKAGE_MANAGER, PYTHON_ENVIRONMENT, STORAGE_MANAGER, ABOUT, UPDATER,
     SCRIPT_EXAMPLES, HELP, LOGS, UPDATE
 }
@@ -78,8 +78,6 @@ class WorkspaceNavigationState(initial: WorkspaceNavigationSnapshot = WorkspaceN
             WorkspaceProfile.TABLET_LANDSCAPE -> old.copy(
                 profile = profile,
                 tabletDestination = old.phoneDestination
-                    .takeIf { it != WorkspaceDestination.TERMINAL }
-                    ?: WorkspaceDestination.TERMINAL
             )
             WorkspaceProfile.PHONE_SINGLE, WorkspaceProfile.TABLET_PORTRAIT -> old.copy(
                 profile = profile,
