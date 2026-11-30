@@ -2262,13 +2262,6 @@ export default function App() {
         case 'split':
           tabletWorkspace.toggleSplit();
           break;
-        case 'execute-toggle':
-          if (termuxRunning || termuxScriptStartLockRef.current) {
-            void handleStopTermux('tablet-header');
-          } else {
-            void handleRunCode();
-          }
-          break;
       }
     };
     window.addEventListener('droidpy-native-toolbar-action', handleNativeToolbarAction);
@@ -2279,7 +2272,6 @@ export default function App() {
     tabletWorkspace,
     navigatePhoneWorkspace,
     handleRunCode,
-    handleStopTermux,
     termuxRunning,
   ]);
 
@@ -3688,6 +3680,14 @@ export default function App() {
                       onRunRepl={handleRunRepl}
                       onSendTermuxStdin={handleSendTermuxStdin}
                       executionBusy={termuxRunning || termuxStopping}
+
+                      termuxRunning={termuxRunning}
+
+                      termuxStopping={termuxStopping}
+
+                      onRunCode={() => void handleRunCode()}
+
+                      onStopExecution={() => void handleStopTermux('tablet-header')}
                       onOpenLogs={() => setShowLogsModal(true)}
                       enableSandboxAddon={Boolean(settings.enableSandboxAddon)}
                       isDark={getThemeMeta(settings.theme).isDark}
@@ -3837,6 +3837,14 @@ export default function App() {
                   onRunRepl={handleRunRepl}
                   onSendTermuxStdin={handleSendTermuxStdin}
                   executionBusy={termuxRunning || termuxStopping}
+
+                  termuxRunning={termuxRunning}
+
+                  termuxStopping={termuxStopping}
+
+                  onRunCode={() => void handleRunCode()}
+
+                  onStopExecution={() => void handleStopTermux('phone-header')}
                   onOpenLogs={() => setShowLogsModal(true)}
                   enableSandboxAddon={Boolean(settings.enableSandboxAddon)}
                   isDark={getThemeMeta(settings.theme).isDark}
