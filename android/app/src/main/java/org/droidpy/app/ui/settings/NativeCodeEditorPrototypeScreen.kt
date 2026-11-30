@@ -118,9 +118,6 @@ fun NativeCodeEditorPrototypeScreen(
                 Text(strings.get("native_editor_title"), style = MaterialTheme.typography.titleLarge)
                 Text(file.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = requestClose, enabled = !savePending) {
-                Text(strings.get("back"))
-            }
         }
 
         Surface(
@@ -160,12 +157,6 @@ fun NativeCodeEditorPrototypeScreen(
             }
         }
 
-        Text(
-            file.name,
-            modifier = Modifier.padding(bottom = 6.dp),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
         Surface(
             modifier = Modifier.fillMaxWidth().weight(1f),
             shape = MaterialTheme.shapes.medium,
