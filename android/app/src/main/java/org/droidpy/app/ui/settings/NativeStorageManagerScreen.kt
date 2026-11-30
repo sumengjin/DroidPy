@@ -69,8 +69,8 @@ fun NativeStorageManagerScreen(
 ) {
     val zh = locale.startsWith("zh")
     val scope = rememberCoroutineScope()
-    val canMutateCurrentPath = currentPathIsInsideDroidPy(initialPath)
     var currentPath by remember(initialPath) { mutableStateOf(initialPath) }
+    val canMutateCurrentPath = currentPathIsInsideDroidPy(currentPath)
     var entries by remember { mutableStateOf(emptyList<StorageEntry>()) }
     var rootPath by remember { mutableStateOf("") }
     var granted by remember { mutableStateOf(false) }
@@ -93,8 +93,10 @@ fun NativeStorageManagerScreen(
             rootPath = status.optString("rootPath", "")
             totalBytes = status.optLong("totalBytes")
             freeBytes = status.optLong("freeBytes")
-            val usage = storageRequest(endpoint, token, "/storage/app-usage")
-            appUsage = usage.toString(2)
+            if (showStorageTools) {
+                val usage = storageRequest(endpoint, token, "/storage/app-usage")
+                appUsage = usage.toString(2)
+            }
             val encoded = URLEncoder.encode(currentPath, "UTF-8")
             val listing = storageRequest(endpoint, token, "/sdcard/list?path=$encoded")
             entries = (0 until (listing.optJSONArray("entries")?.length() ?: 0)).mapNotNull { i ->
