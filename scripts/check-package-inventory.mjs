@@ -49,8 +49,8 @@ assert.doesNotMatch(exportSource, /THEME_CARD_NAMES/, 'theme cards must not main
 assert.match(exportSource, /const localized = getLocalizedThemeText\(themeItem\.id, locale\)/, 'theme cards must read names from the shared localized catalog');
 assert.match(exportSource, /const cardName = localized\.name/, 'theme card labels must use the shared localized name');
 for (const locale of ['zh-TW', 'zh-CN']) {
-  const labelPattern = new RegExp("'" + locale + "': \\{ name: '([^']+)'\\}", 'g');
-  const themeCardLabels = [...localizedThemeNamesBlock.matchAll(labelPattern)].map((match) => match[1]);
+  const localePattern = new RegExp("'" + locale + "':\\s*\\{\\s*name:\\s*'([^']+)'", 'g');
+  const themeCardLabels = [...i18nSource.matchAll(localePattern)].map((match) => match[1]);
   assert.equal(themeCardLabels.length, 14, locale + ' must define a label for all 14 built-in themes');
   assert.ok(themeCardLabels.every((label) => [...label].length === 4), locale + ' theme names must all be exactly four characters');
 }
