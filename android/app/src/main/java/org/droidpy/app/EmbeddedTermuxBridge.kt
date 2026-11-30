@@ -239,22 +239,6 @@ class EmbeddedTermuxBridge(
             }.map { (key, value) -> "$key=$value" }.toTypedArray()
 
             val lifecycleClient = object : TerminalSessionClient by client {
-                override fun setTerminalShellPid(changedSession: TerminalSession, pid: Int) {
-                    synchronized(activeProcessLock) {
-                        if (activeTerminalSession === changedSession) {
-                            activeProcessStarting = false
-                            activeProcessPaused = false
-                            if (pid > 0) {
-                                activeProcessPidFile.parentFile?.mkdirs()
-                                activeProcessPidFile.writeText(pid.toString(), Charsets.US_ASCII)
-                                activeProcessStartedAt.set(System.currentTimeMillis())
-                            }
-                        }
-                    }
-                    client.setTerminalShellPid(changedSession, pid)
-                    if (pid > 0 && activeProcessStopRequested) changedSession.finishIfRunning()
-                }
-
                 override fun onSessionFinished(finishedSession: TerminalSession) {
                     try {
                         client.onSessionFinished(finishedSession)
@@ -286,6 +270,28 @@ class EmbeddedTermuxBridge(
             appendNativeLog("Terminal", "Native PTY session creation failed: ${error.javaClass.simpleName}: ${error.message}")
             throw error
         }
+    }
+
+    /**
+     * Register the PID after TerminalView attaches the session and initializes its PTY.
+     * The pinned terminal-view API does not expose a shell-PID callback in Kotlin.
+     */
+    fun registerNativeTerminalPid(session: TerminalSession, pid: Int) {
+        if (pid <= 0) return
+        val stopRequested = synchronized(activeProcessLock) {
+            if (activeTerminalSession !== session) {
+                false
+            } else {
+                activeProcessStarting = false
+                activeProcessPaused = false
+                activeProcessPidFile.parentFile?.mkdirs()
+                activeProcessPidFile.writeText(pid.toString(), Charsets.US_ASCII)
+                activeProcessStartedAt.set(System.currentTimeMillis())
+                activeProcessStopRequested
+            }
+        }
+        appendNativeLog("Terminal", "Native PTY shell PID registered pid=$pid")
+        if (stopRequested) signalActiveProcess(9)
     }
 
     fun finishNativeTerminalSession(session: TerminalSession) {
