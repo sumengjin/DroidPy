@@ -2271,6 +2271,12 @@ export default function App() {
         case 'split':
           tabletWorkspace.toggleSplit();
           break;
+        case 'run':
+          void handleRunCode();
+          break;
+        case 'stop':
+          void handleStopTermux('tablet-header');
+          break;
       }
     };
     window.addEventListener('droidpy-native-toolbar-action', handleNativeToolbarAction);
@@ -2281,6 +2287,7 @@ export default function App() {
     tabletWorkspace,
     navigatePhoneWorkspace,
     handleRunCode,
+    handleStopTermux,
     termuxRunning,
   ]);
 

@@ -127,35 +127,37 @@ export function WorkspaceHeader({
         </nav>
       )}
 
-      <div className="relative z-30 flex items-center gap-1.5 shrink-0 overflow-visible">
-        {!isPhone && !nativeTabletChrome && (
-          <button
-            type="button"
-            onClick={onToggleSplit}
-            aria-pressed={tabletSplit}
-            className="dp-nav-item min-h-[40px] px-3 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
-          >
-            {tabletSplit ? <Maximize2 className="w-3.5 h-3.5" /> : <Columns2 className="w-3.5 h-3.5" />}
-            <span>{tabletSplit ? labels.focusEditor : labels.splitView}</span>
-          </button>
-        )}
-        {!isPhone && !nativeTabletChrome && onOpenSettings && (
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            aria-label={labels.openSettings}
-            title={labels.settings}
-            className="dp-icon-button min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl shrink-0"
-          >
-            <Settings className="w-4 h-4" />
-          </button>
-        )}
-        <WorkspaceExecutionControls
-          variant={variant}
-          showRun={!isPhone || activeTab === 'editor' || activeTab === 'console'}
-          {...execution}
-        />
-      </div>
+      {!nativeTabletChrome && (
+        <div className="relative z-30 flex items-center gap-1.5 shrink-0 overflow-visible">
+          {!isPhone && (
+            <button
+              type="button"
+              onClick={onToggleSplit}
+              aria-pressed={tabletSplit}
+              className="dp-nav-item min-h-[40px] px-3 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              {tabletSplit ? <Maximize2 className="w-3.5 h-3.5" /> : <Columns2 className="w-3.5 h-3.5" />}
+              <span>{tabletSplit ? labels.focusEditor : labels.splitView}</span>
+            </button>
+          )}
+          {!isPhone && onOpenSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              aria-label={labels.openSettings}
+              title={labels.settings}
+              className="dp-icon-button min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl shrink-0"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+          )}
+          <WorkspaceExecutionControls
+            variant={variant}
+            showRun={!isPhone || activeTab === 'editor' || activeTab === 'console'}
+            {...execution}
+          />
+        </div>
+      )}
     </header>
   );
 }

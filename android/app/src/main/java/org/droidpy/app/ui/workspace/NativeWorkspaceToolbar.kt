@@ -26,6 +26,8 @@ fun NativeWorkspaceToolbar(
     onNavigate: (WorkspaceDestination) -> Unit,
     onToggleSplit: () -> Unit,
     onOpenSettings: () -> Unit,
+    onRun: () -> Unit,
+    onStop: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val chinese = locale.startsWith("zh")
@@ -61,6 +63,12 @@ fun NativeWorkspaceToolbar(
         }
         TextButton(modifier = Modifier.height(40.dp), onClick = onOpenSettings) {
             Text(if (chinese) "設定" else "Settings")
+        }
+        TextButton(modifier = Modifier.height(40.dp), onClick = onRun) {
+            Text(if (chinese) "執行" else "Run")
+        }
+        TextButton(modifier = Modifier.height(40.dp), onClick = onStop) {
+            Text(if (chinese) "停止" else "Stop")
         }
     }
 }
