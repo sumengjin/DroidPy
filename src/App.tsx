@@ -2444,10 +2444,10 @@ export default function App() {
       const detail = (ev as CustomEvent<{ name?: string; content?: string; externalPath?: string }>).detail;
       const name = typeof detail?.name === 'string' ? detail.name.trim() : '';
       const content = typeof detail?.content === 'string' ? detail.content : '';
-      const externalPath = typeof detail?.externalPath === 'string' ? detail.externalPath.trim().replace(/^\\/+|\\/+$/g, '') : '';
+      const externalPath = typeof detail?.externalPath === 'string' ? detail.externalPath.split('/').filter(Boolean).join('/') : '';
       if (!name.toLowerCase().endsWith('.py') || !externalPath || content.length > 2 * 1024 * 1024) return;
       const pathParts = externalPath.split('/');
-      if (pathParts.some((part) => !part || part === '.' || part === '..') || externalPath.includes('\\\\')) return;
+      if (pathParts.some((part) => !part || part === '.' || part === '..') || externalPath.includes(String.fromCharCode(92))) return;
       handleSaveWorkspaceFile(name, content, true, externalPath);
       setMobileTab('editor');
       setTabletPaneTab('editor');
