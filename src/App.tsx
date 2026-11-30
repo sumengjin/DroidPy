@@ -297,6 +297,13 @@ export default function App() {
   const isPhoneLayout = deviceClass === 'phone' || (deviceClass === 'tablet' && !isLandscape);
   // On Android tablet landscape, Compose owns navigation chrome; React keeps only execution controls.
   const isNativeTabletChrome = deviceClass === 'tablet' && isLandscape && window.DroidPyNative?.isNativeApp?.() === true;
+  useEffect(() => {
+    // Compose's first SideEffect can run before the WebView document exists.
+    // Toggle the class from React after the document is mounted so the execution
+    // controls are positioned against the native toolbar on the first usable frame.
+    document.documentElement.classList.toggle('droidpy-native-toolbar-active', isNativeTabletChrome);
+    return () => document.documentElement.classList.remove('droidpy-native-toolbar-active');
+  }, [isNativeTabletChrome]);
 
   // Android WebView versions on Android 11 do not consistently apply 100dvh
   // when the IME opens. Mirror the actually visible viewport into the app shell
@@ -3424,7 +3431,6 @@ export default function App() {
 
       {/* Tablet workspace header: workspace navigation, split layout and shared execution controls. */}
       {deviceClass === 'tablet' && isLandscape && (
-        <div data-legacy-workspace-chrome="true">
         <WorkspaceHeader
           variant="tablet"
           nativeTabletChrome={isNativeTabletChrome}
@@ -3471,7 +3477,7 @@ export default function App() {
             onRun: () => void handleRunCode(),
           }}
         />
-        </div>
+
       )}
 
       {/* Phone workspace header: contextual destination and shared execution controls. */}

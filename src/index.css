@@ -412,6 +412,19 @@
 
 /* Compact translucent phone workspace dock. Keep the Android gesture area
    transparent and reserve it through the existing pb-safe utility. */
+/* Native tablet execution controls share the Compose toolbar's 48dp row.
+   The legacy header wrapper is intentionally not hidden: it now contains only
+   the execution state-machine controls when native tablet chrome is active. */
+html.droidpy-native-toolbar-active [data-native-tablet-execution-controls="true"] {
+  position: fixed !important;
+  top: calc(var(--droidpy-statusbar-inset, 0px) + 4px) !important;
+  right: 12px !important;
+  z-index: 1000 !important;
+  height: 40px !important;
+  display: flex !important;
+  align-items: center !important;
+}
+
 .dp-phone-navigation {
   box-sizing: border-box;
   align-items: stretch;
