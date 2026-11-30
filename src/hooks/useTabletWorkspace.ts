@@ -3,11 +3,19 @@ import type { TabletPaneTab } from '../types/ide';
 
 export type TabletWorkspaceDestination = 'editor' | TabletPaneTab;
 
+interface WorkspaceReturnState {
+  split: boolean;
+  activePane: TabletWorkspaceDestination;
+}
+
 export function useTabletWorkspace() {
   const [split, setSplitState] = useState(true);
   const splitRef = useRef(split);
-  const splitBeforeNavigationRef = useRef(split);
   const [activePane, setActivePane] = useState<TabletWorkspaceDestination>('terminal');
+  // Keep the complete workbench state from immediately before entering the
+  // file manager. File selection must return to that exact editor/terminal
+  // arrangement, not merely flip the split boolean back on.
+  const returnStateRef = useRef<WorkspaceReturnState | null>(null);
 
   const setSplit = useCallback((next: boolean | ((current: boolean) => boolean)) => {
     const resolved = typeof next === 'function' ? next(splitRef.current) : next;
@@ -16,13 +24,22 @@ export function useTabletWorkspace() {
   }, []);
 
   const navigate = useCallback((destination: TabletWorkspaceDestination) => {
-    splitBeforeNavigationRef.current = splitRef.current;
+    if (destination === 'files') {
+      returnStateRef.current = {
+        split: splitRef.current,
+        activePane,
+      };
+    }
     setActivePane(destination);
     setSplit(false);
-  }, [setSplit]);
+  }, [activePane, setSplit]);
 
   const restoreSplitAfterNavigation = useCallback(() => {
-    setSplit(splitBeforeNavigationRef.current);
+    const saved = returnStateRef.current;
+    returnStateRef.current = null;
+    if (!saved) return;
+    setActivePane(saved.activePane);
+    setSplit(saved.split);
   }, [setSplit]);
 
   const focusOutput = useCallback((pane: 'terminal' | 'browser' = 'terminal') => {
