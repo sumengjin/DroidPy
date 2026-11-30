@@ -114,24 +114,15 @@ class WorkspaceNavigationState(initial: WorkspaceNavigationSnapshot = WorkspaceN
             return BackDisposition.RETURN_TO_EDITOR
         }
         if (old.overlay == WorkspaceOverlay.FILE_BROWSER && old.phoneDestination == WorkspaceDestination.FILES) {
-            if (old.profile != WorkspaceProfile.TABLET_LANDSCAPE && old.phoneHistory.isNotEmpty()) {
-                mutableSnapshot.value = old.copy(
-                    overlay = WorkspaceOverlay.NONE,
-                    phoneDestination = old.phoneHistory.last(),
-                    phoneHistory = old.phoneHistory.dropLast(1)
-                )
-                return BackDisposition.POP_PHONE_HISTORY
-            }
-            if (old.profile != WorkspaceProfile.TABLET_LANDSCAPE) {
-                mutableSnapshot.value = old.copy(
-                    overlay = WorkspaceOverlay.NONE,
-                    phoneDestination = WorkspaceDestination.EDITOR,
-                    phoneHistory = emptyList()
-                )
-                return BackDisposition.RETURN_TO_EDITOR
-            }
-            mutableSnapshot.value = old.copy(overlay = WorkspaceOverlay.NONE)
-            return BackDisposition.CLOSE_OVERLAY
+            // The general file browser is a separate entry from project files.
+            // Returning to the old FILES tab would reopen the legacy project manager
+            // underneath the browser, so always return to the main editor workspace.
+            mutableSnapshot.value = old.copy(
+                overlay = WorkspaceOverlay.NONE,
+                phoneDestination = WorkspaceDestination.EDITOR,
+                phoneHistory = emptyList()
+            )
+            return BackDisposition.RETURN_TO_EDITOR
         }
         if (old.overlay != WorkspaceOverlay.NONE) {
             mutableSnapshot.value = old.copy(overlay = WorkspaceOverlay.NONE)
