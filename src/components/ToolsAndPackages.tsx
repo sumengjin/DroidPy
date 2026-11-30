@@ -51,7 +51,6 @@ import { PyodidePackageWorkspace } from './PyodidePackageWorkspace';
 import { InternalStoragePanel } from './InternalStoragePanel';
 import { getActiveAtmosphereState } from './DynamicAtmosphere3D';
 import { IDE_THEMES } from '../services/themes';
-import type { ThemeId } from '../services/themes';
 import { LOCALE_OPTIONS, TranslationKey, getLocalizedThemeText, useI18n } from '../services/i18n';
 import { generateGitHubApkProjectZip } from '../services/androidApkBuilder';
 import { downloadBlob } from '../utils/downloadBlob';
