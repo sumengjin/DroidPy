@@ -103,6 +103,7 @@ export interface TermuxHealthInfo {
   workspaceDir: string;
   embedded?: boolean;
   hasPython?: boolean;
+  hasStoragePermission?: boolean;
   installedPipPackages?: string[];
   installedPkgPackages?: string[];
 }
