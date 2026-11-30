@@ -53,8 +53,6 @@ import org.droidpy.app.ui.navigation.WorkspaceNavigationSnapshot
 import org.droidpy.app.ui.navigation.WorkspaceDestination
 import org.droidpy.app.ui.navigation.WorkspaceProfile
 import org.droidpy.app.ui.navigation.WorkspaceOverlay
-import org.droidpy.app.ui.layout.DroidPyAdaptiveWorkspace
-import org.droidpy.app.ui.layout.DroidPyWorkspacePane
 import org.droidpy.app.ui.theme.DroidPyTheme
 import org.droidpy.app.ui.theme.isDroidPyDarkPalette
 import org.droidpy.app.ui.settings.NativeEditorPreferences
@@ -67,7 +65,6 @@ import org.droidpy.app.ui.settings.NativeAboutScreen
 import org.droidpy.app.ui.settings.NativeUpdaterScreen
 import org.droidpy.app.ui.settings.NativeUpdaterDownloadState
 import org.droidpy.app.ui.settings.NativeWorkspaceFilesScreen
-import org.droidpy.app.ui.settings.NativeCodeEditorPrototypeScreen
 import org.droidpy.app.ui.settings.NativeTerminalScreen
 import org.droidpy.app.ui.settings.NativeEditorSaveUiState
 import org.droidpy.app.data.files.NativeEditorDraft
@@ -147,7 +144,6 @@ class MainActivity : AppCompatActivity() {
         val overlay = when (route) {
             "workspace" -> WorkspaceOverlay.WORKSPACE_FILES
             "files" -> WorkspaceOverlay.FILE_BROWSER
-            "native-editor-prototype" -> WorkspaceOverlay.NATIVE_EDITOR
             "terminal" -> WorkspaceOverlay.NATIVE_TERMINAL
             "packages" -> WorkspaceOverlay.PACKAGE_MANAGER
             "python" -> WorkspaceOverlay.PYTHON_ENVIRONMENT
@@ -159,10 +155,32 @@ class MainActivity : AppCompatActivity() {
         workspaceNavigationState.showOverlay(overlay)
     }
 
+    private fun openPythonFileInMainEditor(file: org.droidpy.app.data.files.NativePythonFile) {
+        val externalPath = file.externalPath?.trim('/')
+        if (externalPath.isNullOrBlank() || !file.name.endsWith(".py", ignoreCase = true) ||
+            file.content.toByteArray(Charsets.UTF_8).size > 2 * 1024 * 1024) {
+            Toast.makeText(this, "無法開啟此 Python 檔案", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val detail = JSONObject()
+            .put("name", file.name)
+            .put("content", file.content)
+            .put("externalPath", externalPath)
+        val script = "window.dispatchEvent(new CustomEvent('droidpy-open-external-python', { detail: JSON.parse(${JSONObject.quote(detail.toString())}) }));"
+        if (!::webView.isInitialized) {
+            Toast.makeText(this, "主編輯區尚未準備好，請稍後再試", Toast.LENGTH_SHORT).show()
+            return
+        }
+        webView.post {
+            webView.evaluateJavascript(script) {
+                runOnUiThread { showNativeWorkspaceRoute(null) }
+            }
+        }
+    }
+
     private fun nativeWorkspaceRoute(overlay: WorkspaceOverlay): String? = when (overlay) {
         WorkspaceOverlay.WORKSPACE_FILES -> "workspace"
         WorkspaceOverlay.FILE_BROWSER -> "files"
-        WorkspaceOverlay.NATIVE_EDITOR -> "native-editor-prototype"
         WorkspaceOverlay.NATIVE_TERMINAL -> "terminal"
         WorkspaceOverlay.PACKAGE_MANAGER -> "packages"
         WorkspaceOverlay.PYTHON_ENVIRONMENT -> "python"
@@ -170,41 +188,6 @@ class MainActivity : AppCompatActivity() {
         WorkspaceOverlay.ABOUT -> "about"
         WorkspaceOverlay.UPDATER -> "updater"
         else -> null
-    }
-
-    @Composable
-    private fun NativeEditorWorkspaceContent(modifier: Modifier = Modifier) {
-        nativeEditorPrototypeFile.value?.let { file ->
-            NativeCodeEditorPrototypeScreen(
-                file = file,
-                locale = nativeSettingsPreferences.value.locale,
-                saveStatus = nativeEditorSaveStatus.value,
-                initialDraft = nativeEditorRestoredDraft.value,
-                onDraftChanged = { draft -> nativeEditorCurrentDraft.value = draft },
-                onPersistDraft = if (nativeEditorExternalPath.value == null) ::persistNativeEditorDraft else { _ -> Unit },
-                onSave = ::requestNativeEditorSave,
-                canSave = nativeEditorExternalPath.value == null || nativeEditorExternalPath.value?.trim('/')?.substringBefore('/') == "DroidPy",
-                readOnlyNotice = if (nativeEditorExternalPath.value != null && nativeEditorExternalPath.value?.trim('/')?.substringBefore('/') != "DroidPy") {
-                    if (nativeSettingsPreferences.value.locale.startsWith("zh")) "此位置僅供檢視；請將檔案移入 DroidPy 資料夾後編輯。" else "Read-only here. Move this file into DroidPy to edit it."
-                } else null,
-                onClose = {
-                    nativeEditorCurrentDraft.value = null
-                    if (nativeEditorExternalPath.value == null) clearNativeEditorDraftJournal()
-                    nativeEditorRestoredDraft.value = null
-                    nativeEditorSaveStatus.value = null
-                    nativeEditorExternalPath.value = null
-                    showNativeWorkspaceRoute(nativeEditorReturnSection.value)
-                    nativeEditorReturnSection.value = null
-                },
-                modifier = modifier,
-                fontSizeSp = nativeSettingsPreferences.value.fontSize,
-                workspaceTransparency = nativeSettingsPreferences.value.workspaceTransparency,
-                enable3dBg = nativeSettingsPreferences.value.enable3dBg,
-                tabSize = nativeSettingsPreferences.value.tabSize,
-                showSymbolBar = nativeSettingsPreferences.value.showSymbolBar,
-                wordWrap = nativeSettingsPreferences.value.wordWrap
-            )
-        }
     }
 
     @Composable
@@ -876,37 +859,6 @@ class MainActivity : AppCompatActivity() {
                 nativeSettingsPreferences.value = next
                 nativeSettingsOpen.value = true
                 workspaceNavigationState.showOverlay(WorkspaceOverlay.SETTINGS)
-            }
-        }
-
-        /** Opens the active workspace file in the Kotlin editor from the main editor toolbar. */
-        @JavascriptInterface
-        fun openNativeWorkspaceEditor() {
-            val liveSnapshot = nativeWorkspaceSnapshotJson.value
-            stateIoExecutor.execute {
-                val repository = NativeWorkspaceRepository(
-                    File(filesDir, LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE)
-                )
-                val loaded = if (liveSnapshot != null) repository.loadJson(liveSnapshot) else repository.load()
-                val activeFile = (loaded as? org.droidpy.app.data.files.NativeWorkspaceRepository.LoadResult.Ready)
-                    ?.let { repository.activeFile(it.snapshot) }
-                runOnUiThread {
-                    if (activeFile == null) {
-                        Toast.makeText(
-                            this@MainActivity,
-                            "目前沒有可開啟的工作區檔案，請稍後再試",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        return@runOnUiThread
-                    }
-                    nativeEditorReturnSection.value = null
-                    nativeEditorPrototypeFile.value = activeFile
-                    nativeEditorCurrentDraft.value = NativeEditorDraft.from(activeFile)
-                    nativeEditorRestoredDraft.value = null
-                    nativeEditorSaveStatus.value = null
-                    showNativeWorkspaceRoute("native-editor-prototype")
-                    appendActivityLog("NativeEditor", "Opened active workspace file from the main editor")
-                }
             }
         }
 
@@ -1767,8 +1719,7 @@ class MainActivity : AppCompatActivity() {
                         }
                         val nativeManagerRoute = nativeWorkspaceRoute(nativeWorkspaceNavigation.overlay)
                         SideEffect {
-                            val nativeEditorWorkspaceVisible =
-                                nativeManagerRoute == "native-editor-prototype" || nativeManagerRoute == "terminal"
+                            val nativeEditorWorkspaceVisible = nativeManagerRoute == "terminal"
                             webView.evaluateJavascript(
                                 "document.documentElement.classList.toggle('droidpy-native-workspace-active', $nativeEditorWorkspaceVisible)",
                                 null
@@ -1789,36 +1740,11 @@ class MainActivity : AppCompatActivity() {
                                         webView.post { webView.evaluateJavascript(script, null) }
                                     }
                                 },
-                                onOpenNativeEditor = { file ->
-                                    nativeEditorExternalPath.value = null
-                                    nativeEditorReturnSection.value = "workspace"
-                                    nativeEditorPrototypeFile.value = file
-                                    nativeEditorCurrentDraft.value = NativeEditorDraft.from(file)
-                                    nativeEditorRestoredDraft.value = null
-                                    nativeEditorSaveStatus.value = null
-                                    showNativeWorkspaceRoute("native-editor-prototype")
-                                },
                                 locale = nativeSettingsPreferences.value.locale,
                                 onClose = { showNativeWorkspaceRoute(null) },
                                 modifier = Modifier.fillMaxSize()
                             )
-                            "native-editor-prototype", "terminal" -> DroidPyAdaptiveWorkspace(
-                                activePane = if (nativeManagerRoute == "terminal") {
-                                    DroidPyWorkspacePane.TERMINAL
-                                } else {
-                                    DroidPyWorkspacePane.EDITOR
-                                },
-                                editorContent = {
-                                    NativeEditorWorkspaceContent(Modifier.fillMaxSize())
-                                },
-                                terminalContent = {
-                                    NativeTerminalWorkspaceContent(Modifier.fillMaxSize())
-                                },
-                                splitEnabled = nativeWorkspaceNavigation.splitEnabled,
-                                splitRatio = nativeWorkspaceNavigation.splitRatio,
-                                onSplitRatioChange = { workspaceNavigationState.setSplitRatio(it) },
-                                modifier = Modifier.fillMaxSize()
-                            )
+                            "terminal" -> NativeTerminalWorkspaceContent(Modifier.fillMaxSize())
                             "files" -> NativeStorageManagerScreen(
                                 endpoint = "http://127.0.0.1:${bridgePort}",
                                 token = bridgeToken,
@@ -1834,15 +1760,7 @@ class MainActivity : AppCompatActivity() {
                                 initialPath = "DroidPy",
                                 screenTitle = if (nativeSettingsPreferences.value.locale.startsWith("zh")) "檔案" else "Files",
                                 showStorageTools = false,
-                                onOpenPythonFile = { file ->
-                                    nativeEditorExternalPath.value = file.externalPath
-                                    nativeEditorReturnSection.value = "files"
-                                    nativeEditorPrototypeFile.value = file
-                                    nativeEditorCurrentDraft.value = NativeEditorDraft.from(file)
-                                    nativeEditorRestoredDraft.value = null
-                                    nativeEditorSaveStatus.value = null
-                                    showNativeWorkspaceRoute("native-editor-prototype")
-                                },
+                                onOpenPythonFile = ::openPythonFileInMainEditor,
                                 modifier = Modifier.fillMaxSize()
                             )
                             "packages" -> NativePackageManagerScreen(
@@ -1966,7 +1884,7 @@ class MainActivity : AppCompatActivity() {
                 // as a duplicate divider over the Compose workspace.
                 val loadedNativeRoute = nativeWorkspaceRoute(workspaceNavigationState.snapshot.overlay)
                 val nativeWorkspaceVisibleAfterLoad =
-                    loadedNativeRoute == "native-editor-prototype" || loadedNativeRoute == "terminal"
+                    loadedNativeRoute == "terminal"
                 webView.evaluateJavascript(
                     "document.documentElement.classList.toggle('droidpy-native-workspace-active', ${nativeWorkspaceVisibleAfterLoad})",
                     null
