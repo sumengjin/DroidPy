@@ -48,7 +48,6 @@ fun NativeWorkspaceFilesScreen(
     selectionStatus: String?,
     onSelectFile: (String) -> Unit,
     onSnapshotChanged: (String) -> Unit,
-    onOpenNativeEditor: (org.droidpy.app.data.files.NativePythonFile) -> Unit,
     locale: String,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
@@ -245,12 +244,6 @@ fun NativeWorkspaceFilesScreen(
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(strings.get("workspace_open_in_editor"))
-                                    }
-                                    TextButton(
-                                        onClick = { onOpenNativeEditor(file) },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(strings.get("workspace_try_native_editor"))
                                     }
                                 }
                             }
