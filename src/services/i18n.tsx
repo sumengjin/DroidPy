@@ -2431,7 +2431,7 @@ const THEME_I18N: Record<
   },
   milktea: {
     'zh-TW': { name: '焦糖奶茶', subtitle: '溫柔暖杏咖啡廳風' },
-    'zh-CN': { name: '焦糖厚奶茶', subtitle: '温柔暖杏咖啡厅风' },
+    'zh-CN': { name: '焦糖奶茶', subtitle: '温柔暖杏咖啡厅风' },
     en: { name: 'Caramel Milk Tea', subtitle: 'Warm café cream tone' },
     ja: { name: 'キャラメルミルクティー', subtitle: '温かなカフェクリーム色' },
   },
@@ -2455,7 +2455,7 @@ const THEME_I18N: Record<
   },
   rosegold: {
     'zh-TW': { name: '黑曜玫金', subtitle: '輕奢深色金屬粉金' },
-    'zh-CN': { name: '黑曜玫瑰金', subtitle: '轻奢深色金属粉金' },
+    'zh-CN': { name: '黑曜玫金', subtitle: '轻奢深色金属粉金' },
     en: { name: 'Obsidian Rose Gold', subtitle: 'Dark metallic rose gold' },
     ja: { name: 'ローズゴールド夜', subtitle: '上品なダークローズ金' },
   },
