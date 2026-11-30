@@ -65,7 +65,7 @@ export function WorkspaceExecutionControls({
   onRun,
 }: WorkspaceExecutionControlsProps) {
   const isPhone = variant === 'phone';
-  const buttonSize = isPhone ? 'min-h-[44px] px-2' : 'min-h-[40px] px-2';
+  const buttonSize = isPhone ? 'h-[44px] min-h-[44px] px-2' : 'h-[40px] min-h-[40px] px-2';
   const compactText = 'text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap';
 
   return (

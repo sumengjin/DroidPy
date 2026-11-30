@@ -3427,6 +3427,7 @@ export default function App() {
         <div data-legacy-workspace-chrome="true">
         <WorkspaceHeader
           variant="tablet"
+          nativeTabletChrome={isNativeTabletChrome}
           activeTab={tabletPaneTab === 'terminal' ? 'console' : tabletPaneTab}
           labels={{
             editor: t('mob_editor'),
