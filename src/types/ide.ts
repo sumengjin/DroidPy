@@ -195,6 +195,8 @@ export interface DroidPyNativeBridge {
   getBridgeEndpoint?: () => string;
   downloadAndInstallApk?: (apkUrl: string, fileName: string) => void;
   readPersistedState?: () => string;
+  readScriptBackups?: () => string;
+  writeScriptBackups?: (json: string) => boolean;
   writePersistedState?: (json: string) => void;
   syncNativeWorkspaceSnapshot?: (json: string) => boolean;
   persistNativeWorkspaceSnapshot?: (json: string) => boolean;
