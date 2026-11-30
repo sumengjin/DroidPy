@@ -2337,11 +2337,16 @@ export default function App() {
 
   const handleCodeChange = useCallback(
     (nextContent: string) => {
-      setFiles((prev) =>
-        prev.map((f) =>
-          f.id === activeFile.id ? { ...f, content: nextContent, updatedAt: Date.now() } : f
-        )
+      // Keep the native bridge's source snapshot current in the same input turn.
+      // React state updates are scheduled; native CRUD/save operations must never
+      // serialize the previous editor revision during a rapid follow-up action.
+      const nextFiles = filesRef.current.map((file) =>
+        file.id === activeFile.id
+          ? { ...file, content: nextContent, updatedAt: Date.now() }
+          : file
       );
+      filesRef.current = nextFiles;
+      setFiles(nextFiles);
     },
     [activeFile.id]
   );

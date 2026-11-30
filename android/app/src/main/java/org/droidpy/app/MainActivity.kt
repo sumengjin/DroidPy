@@ -972,10 +972,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         /**
-         * Durably replaces the private workspace snapshot on the same serialized
-         * I/O queue used by ordinary snapshot writes. React remains the data owner.
-         */
-        /**
          * Commits project-file mutations through the native workspace repository.
          * The caller supplies its latest in-memory snapshot so delayed WebView
          * persistence cannot cause a file operation to discard recent edits.
@@ -1041,6 +1037,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        /**
+         * Durably replaces the private workspace snapshot on the same serialized
+         * I/O queue used by ordinary snapshot writes.
+         */
         @JavascriptInterface
         fun persistNativeWorkspaceSnapshot(json: String): Boolean {
             if (json.isBlank() || json.length > NativeWorkspaceSnapshotWriter.MAX_SNAPSHOT_BYTES) return false
