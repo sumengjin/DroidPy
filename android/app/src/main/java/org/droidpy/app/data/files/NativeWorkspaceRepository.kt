@@ -147,8 +147,8 @@ class NativeWorkspaceRepository(
         }
 
     /** Creates a project file in the native-owned snapshot and makes it active. */
-    fun createFile(name: String, content: String = "", updatedAtMillis: Long): MutationResult =
-        mutateSnapshot { root, files ->
+    fun createFile(name: String, content: String = "", updatedAtMillis: Long, sourceJson: String? = null): MutationResult =
+        mutateSnapshot(sourceJson) { root, files ->
             val safeName = name.trim()
             if (!isValidFileName(safeName)) return@mutateSnapshot MutationResult.Rejected(MutationRejection.INVALID_NAME)
             if ((0 until files.length()).any { files.optJSONObject(it)?.optString("name").equals(safeName, ignoreCase = true) }) {
@@ -169,8 +169,8 @@ class NativeWorkspaceRepository(
         }
 
     /** Renames only the workspace entry; unknown file metadata is retained. */
-    fun renameFile(fileId: String, name: String, updatedAtMillis: Long): MutationResult =
-        mutateSnapshot { root, files ->
+    fun renameFile(fileId: String, name: String, updatedAtMillis: Long, sourceJson: String? = null): MutationResult =
+        mutateSnapshot(sourceJson) { root, files ->
             val safeName = name.trim()
             if (!isValidFileName(safeName)) return@mutateSnapshot MutationResult.Rejected(MutationRejection.INVALID_NAME)
             if ((0 until files.length()).any { index ->
@@ -185,8 +185,8 @@ class NativeWorkspaceRepository(
         }
 
     /** Removes a project entry and repairs active/history references atomically. */
-    fun deleteFile(fileId: String): MutationResult =
-        mutateSnapshot { root, files ->
+    fun deleteFile(fileId: String, sourceJson: String? = null): MutationResult =
+        mutateSnapshot(sourceJson) { root, files ->
             val index = (0 until files.length()).firstOrNull { files.optJSONObject(it)?.optString("id") == fileId }
                 ?: return@mutateSnapshot MutationResult.Rejected(MutationRejection.MISSING_FILE)
             if (files.length() <= 1) return@mutateSnapshot MutationResult.Rejected(MutationRejection.LAST_FILE)
@@ -211,10 +211,11 @@ class NativeWorkspaceRepository(
 
     /** All workspace mutations share one lock, validation pass and atomic commit. */
     private fun mutateSnapshot(
+        sourceJson: String? = null,
         mutation: (JSONObject, org.json.JSONArray) -> MutationResult?
     ): MutationResult = synchronized(snapshotFile.absolutePath.intern()) {
-        if (!snapshotFile.exists()) return@synchronized MutationResult.Unavailable(IOException("Workspace snapshot is missing"))
-        val raw = try { snapshotFile.readText(Charsets.UTF_8) }
+        if (sourceJson == null && !snapshotFile.exists()) return@synchronized MutationResult.Unavailable(IOException("Workspace snapshot is missing"))
+        val raw = sourceJson ?: try { snapshotFile.readText(Charsets.UTF_8) }
         catch (error: IOException) { return@synchronized MutationResult.Unavailable(error) }
         val root = try { JSONObject(raw) }
         catch (_: JSONException) { return@synchronized MutationResult.InvalidSnapshot(LegacyWorkspaceReadResult.Reason.INVALID_JSON) }
