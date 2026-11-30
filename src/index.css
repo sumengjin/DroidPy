@@ -426,7 +426,7 @@ html.droidpy-native-toolbar-active [data-native-tablet-execution-header="true"] 
 html.droidpy-native-toolbar-active [data-native-tablet-execution-controls="true"] {
   position: fixed !important;
   top: calc(var(--droidpy-statusbar-inset, 0px) + 4px) !important;
-  right: 12px !important;
+  right: 152px !important;
   z-index: 1000 !important;
   height: 40px !important;
   display: flex !important;

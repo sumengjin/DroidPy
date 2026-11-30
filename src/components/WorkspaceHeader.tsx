@@ -127,9 +127,8 @@ export function WorkspaceHeader({
         </nav>
       )}
 
-      {!nativeTabletChrome && (
-        <div className="relative z-30 flex items-center gap-1.5 shrink-0 overflow-visible">
-          {!isPhone && (
+      <div className="relative z-30 flex items-center gap-1.5 shrink-0 overflow-visible">
+          {!isPhone && !nativeTabletChrome && (
             <button
               type="button"
               onClick={onToggleSplit}
@@ -140,7 +139,7 @@ export function WorkspaceHeader({
               <span>{tabletSplit ? labels.focusEditor : labels.splitView}</span>
             </button>
           )}
-          {!isPhone && onOpenSettings && (
+          {!isPhone && !nativeTabletChrome && onOpenSettings && (
             <button
               type="button"
               onClick={onOpenSettings}
@@ -154,10 +153,10 @@ export function WorkspaceHeader({
           <WorkspaceExecutionControls
             variant={variant}
             showRun={!isPhone || activeTab === 'editor' || activeTab === 'console'}
+            hideRunStop={nativeTabletChrome}
             {...execution}
           />
-        </div>
-      )}
+      </div>
     </header>
   );
 }

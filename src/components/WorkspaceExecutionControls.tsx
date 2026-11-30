@@ -22,6 +22,7 @@ const borderlessButtonStyle: CSSProperties = {
 interface WorkspaceExecutionControlsProps {
   variant: WorkspaceExecutionVariant;
   showRun: boolean;
+  hideRunStop?: boolean;
   pendingInput: boolean;
   termuxStopping: boolean;
   termuxRunning: boolean;
@@ -50,6 +51,7 @@ interface WorkspaceExecutionControlsProps {
 export function WorkspaceExecutionControls({
   variant,
   showRun,
+  hideRunStop = false,
   pendingInput,
   termuxStopping,
   termuxRunning,
@@ -77,7 +79,7 @@ export function WorkspaceExecutionControls({
         </button>
       )}
 
-      {termuxStopping ? (
+      {termuxStopping && !hideRunStop ? (
         <button style={borderlessButtonStyle} type="button" disabled aria-busy="true" className={`dp-execution-control ${buttonSize} text-red-600 dark:text-red-400 ${compactText}`}>
           <Loader2 className="w-3.5 h-3.5 animate-spin" />
           <span>{labels.stopping}</span>
@@ -103,12 +105,14 @@ export function WorkspaceExecutionControls({
               <span>{termuxPaused ? labels.resume : labels.pause}</span>
             </button>
           )}
-          <button style={borderlessButtonStyle} type="button" onClick={onStop} className={`dp-execution-control ${buttonSize} text-red-600 dark:text-red-400 ${compactText}`}>
-            <Square className="w-3.5 h-3.5 fill-current" />
-            <span>{labels.stop}</span>
-          </button>
+          {!hideRunStop && (
+            <button style={borderlessButtonStyle} type="button" onClick={onStop} className={`dp-execution-control ${buttonSize} text-red-600 dark:text-red-400 ${compactText}`}>
+              <Square className="w-3.5 h-3.5 fill-current" />
+              <span>{labels.stop}</span>
+            </button>
+          )}
         </>
-      ) : !pendingInput && showRun ? (
+      ) : !pendingInput && showRun && !hideRunStop ? (
         <button style={borderlessButtonStyle}
           type="button"
           onClick={onRun}
