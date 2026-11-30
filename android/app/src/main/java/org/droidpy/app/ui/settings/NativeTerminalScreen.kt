@@ -1,46 +1,68 @@
 package org.droidpy.app.ui.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.termux.terminal.TerminalEmulator
+import com.termux.terminal.TerminalSession
+import com.termux.terminal.TerminalSessionClient
+import com.termux.view.TerminalView
+import com.termux.view.TerminalViewClient
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.rememberCoroutineScope
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import org.droidpy.app.EmbeddedTermuxBridge
 
-private suspend fun terminalPost(
-    endpoint: String,
-    token: String,
-    path: String,
-    body: JSONObject
-): JSONObject = withContext(Dispatchers.IO) {
+private suspend fun terminalControl(endpoint: String, token: String, path: String) = withContext(Dispatchers.IO) {
     val connection = (URL(endpoint.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
         requestMethod = "POST"
-        connectTimeout = 10000
-        readTimeout = 15000
+        connectTimeout = 8000
+        readTimeout = 12000
         setRequestProperty("X-DroidPy-Token", token)
         setRequestProperty("Content-Type", "application/json; charset=utf-8")
         doOutput = true
     }
     try {
-        connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        connection.outputStream.use { it.write(JSONObject().toString().toByteArray(Charsets.UTF_8)) }
         val code = connection.responseCode
-        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-        val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
         if (code !in 200..299) {
-            val detail = try { JSONObject(raw).optString("error") } catch (_: Exception) { raw }
-            error("HTTP $code: ${detail.ifBlank { "Request failed" }}")
+            val raw = connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val message = try { JSONObject(raw).optString("error") } catch (_: Exception) { raw }
+            error("HTTP " + code + ": " + message.ifBlank { "Terminal control failed" })
         }
-        JSONObject(raw)
     } finally {
         connection.disconnect()
     }
@@ -48,180 +70,204 @@ private suspend fun terminalPost(
 
 @Composable
 fun NativeTerminalScreen(
+    bridge: EmbeddedTermuxBridge,
     endpoint: String,
     token: String,
     locale: String,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val zh = locale == "zh-TW" || locale == "zh-CN"
     val ja = locale == "ja"
     val title = when { zh -> "原生終端機"; ja -> "ネイティブ端末"; else -> "Native terminal" }
-    val hint = when { zh -> "輸入 Shell 指令，使用內嵌 Termux 執行環境" ; ja -> "組み込み Termux 環境で Shell コマンドを実行"; else -> "Run shell commands in the embedded Termux environment" }
-    val runLabel = when { zh -> "執行"; ja -> "実行"; else -> "Run" }
-    val stopLabel = when { zh -> "停止"; ja -> "停止"; else -> "Stop" }
+    val closeLabel = when { zh -> "返回"; ja -> "戻る"; else -> "Back" }
+    val stopLabel = when { zh -> "終止工作階段"; ja -> "セッション終了"; else -> "End session" }
     val pauseLabel = when { zh -> "暫停"; ja -> "一時停止"; else -> "Pause" }
     val resumeLabel = when { zh -> "繼續"; ja -> "再開"; else -> "Resume" }
-    val clearLabel = when { zh -> "清除"; ja -> "クリア"; else -> "Clear" }
-    val closeLabel = when { zh -> "返回"; ja -> "戻る"; else -> "Back" }
-    val commandHint = when { zh -> "輸入指令…"; ja -> "コマンドを入力…"; else -> "Enter command…" }
-    val readyLabel = when { zh -> "就緒"; ja -> "待機中"; else -> "Ready" }
-    val runningLabel = when { zh -> "執行中"; ja -> "実行中"; else -> "Running" }
-    val scope = rememberCoroutineScope()
-    var command by remember { mutableStateOf("") }
-    var output by remember { mutableStateOf("DroidPy native terminal\n") }
-    val outputScrollState = rememberScrollState()
+    val readyLabel = when { zh -> "正在啟動 PTY…"; ja -> "PTY を起動中…"; else -> "Starting PTY…" }
+    val runningLabel = when { zh -> "PTY 已連線"; ja -> "PTY 接続済み"; else -> "PTY connected" }
+    val endedLabel = when { zh -> "工作階段已結束"; ja -> "セッション終了"; else -> "Session ended" }
+    val busyLabel = when { zh -> "目前有其他 Termux 程序正在執行"; ja -> "別の Termux プロセスが実行中です"; else -> "Another Termux process is already running" }
+    val unavailableLabel = when { zh -> "無法啟動原生 PTY"; ja -> "ネイティブ PTY を起動できません"; else -> "Unable to start native PTY" }
 
-    LaunchedEffect(output) {
-        outputScrollState.animateScrollTo(outputScrollState.maxValue)
-    }
-    var running by remember { mutableStateOf(false) }
+    var session by remember(bridge) { mutableStateOf<TerminalSession?>(null) }
+    var status by remember(bridge) { mutableStateOf(readyLabel) }
+    var errorText by remember(bridge) { mutableStateOf<String?>(null) }
     var paused by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf(readyLabel) }
-    var activeJob by remember { mutableStateOf<Job?>(null) }
+    var confirmClose by remember { mutableStateOf(false) }
+    val terminalViewRef = remember { mutableStateOf<TerminalView?>(null) }
 
-    fun append(text: String) {
-        output = (output + text).takeLast(90000)
-    }
-
-    suspend fun control(path: String) {
-        try {
-            terminalPost(endpoint, token, path, JSONObject())
-            paused = path == "/pause"
-        } catch (error: Exception) {
-            append("\n[DroidPy] ${error.message ?: "Request failed"}\n")
-        }
-    }
-
-    fun executeCommand() {
-        val value = command.trim()
-        if (value.isEmpty() || running) return
-        command = ""
-        append("\n$ $value\n")
-        running = true
-        paused = false
-        status = runningLabel
-        activeJob = scope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    val connection = (URL(endpoint.trimEnd('/') + "/shell-stream").openConnection() as HttpURLConnection).apply {
-                        requestMethod = "POST"
-                        connectTimeout = 10000
-                        readTimeout = 0
-                        setRequestProperty("X-DroidPy-Token", token)
-                        setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                        doOutput = true
-                    }
-                    try {
-                        connection.outputStream.use {
-                            it.write(JSONObject().put("command", value).toString().toByteArray(Charsets.UTF_8))
-                        }
-                        val code = connection.responseCode
-                        if (code !in 200..299) {
-                            val errorText = connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-                            error("HTTP $code: $errorText")
-                        }
-                        connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                            while (true) {
-                                val line = reader.readLine() ?: break
-                                if (line.isBlank()) continue
-                                val event = try { JSONObject(line) } catch (_: Exception) { null } ?: continue
-                                when (event.optString("type")) {
-                                    "stdout" -> {
-                                        val chunk = event.optString("data")
-                                        withContext(Dispatchers.Main) { append(chunk) }
-                                    }
-                                    "done" -> {
-                                        val exit = event.optInt("exitCode", -1)
-                                        withContext(Dispatchers.Main) {
-                                            append("\n[Process finished: $exit]\n")
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    } finally {
-                        connection.disconnect()
-                    }
-                }
-            } catch (error: Exception) {
-                append("\n[DroidPy] ${error.message ?: "Terminal request failed"}\n")
-            } finally {
-                running = false
-                paused = false
-                status = readyLabel
-                activeJob = null
+    val sessionClient = remember(bridge) {
+        object : TerminalSessionClient {
+            override fun onTextChanged(changedSession: TerminalSession) {
+                terminalViewRef.value?.postInvalidate()
             }
+            override fun onTitleChanged(changedSession: TerminalSession) {
+                changedSession.getTitle()?.takeIf { it.isNotBlank() }?.let { status = it.take(80) }
+            }
+            override fun onSessionFinished(finishedSession: TerminalSession) {
+                status = endedLabel
+                paused = false
+            }
+            override fun onCopyTextToClipboard(session: TerminalSession, text: String) {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("DroidPy terminal", text))
+            }
+            override fun onPasteTextFromClipboard(session: TerminalSession?) {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val text = clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                if (text.isNotEmpty()) session?.getEmulator()?.paste(text)
+            }
+            override fun onBell(session: TerminalSession) {}
+            override fun onColorsChanged(session: TerminalSession) { terminalViewRef.value?.postInvalidate() }
+            override fun onTerminalCursorStateChange(state: Boolean) { terminalViewRef.value?.postInvalidate() }
+            override fun setTerminalShellPid(session: TerminalSession, pid: Int) {
+                status = if (pid > 0) runningLabel else endedLabel
+            }
+            override fun getTerminalCursorStyle(): Int = TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK
+            override fun logError(tag: String, message: String) {}
+            override fun logWarn(tag: String, message: String) {}
+            override fun logInfo(tag: String, message: String) {}
+            override fun logDebug(tag: String, message: String) {}
+            override fun logVerbose(tag: String, message: String) {}
+            override fun logStackTraceWithMessage(tag: String, message: String, e: Exception) {}
+            override fun logStackTrace(tag: String, e: Exception) {}
         }
     }
 
-    BackHandler(enabled = true) {
-        if (!running) onClose()
-        else append("\n[DroidPy] ${if (zh) "工作仍在執行；請先停止程序" else "Process is still running; stop it before leaving"}\n")
+    val viewClient = remember(context) {
+        object : TerminalViewClient {
+            override fun onScale(scale: Float): Float = scale.coerceIn(0.65f, 2.5f)
+            override fun onSingleTapUp(e: MotionEvent) {
+                val view = terminalViewRef.value ?: return
+                view.requestFocus()
+                (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                    .showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+            }
+            override fun shouldBackButtonBeMappedToEscape(): Boolean = true
+            override fun shouldEnforceCharBasedInput(): Boolean = true
+            override fun shouldUseCtrlSpaceWorkaround(): Boolean = false
+            override fun isTerminalViewSelected(): Boolean = true
+            override fun copyModeChanged(copyMode: Boolean) {}
+            override fun onKeyDown(keyCode: Int, e: KeyEvent, session: TerminalSession): Boolean = false
+            override fun onKeyUp(keyCode: Int, e: KeyEvent): Boolean = false
+            override fun onLongPress(event: MotionEvent): Boolean = false
+            override fun readControlKey(): Boolean = false
+            override fun readAltKey(): Boolean = false
+            override fun readShiftKey(): Boolean = false
+            override fun readFnKey(): Boolean = false
+            override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean = false
+            override fun onEmulatorSet() {}
+            override fun logError(tag: String, message: String) {}
+            override fun logWarn(tag: String, message: String) {}
+            override fun logInfo(tag: String, message: String) {}
+            override fun logDebug(tag: String, message: String) {}
+            override fun logVerbose(tag: String, message: String) {}
+            override fun logStackTraceWithMessage(tag: String, message: String, e: Exception) {}
+            override fun logStackTrace(tag: String, e: Exception) {}
+        }
+    }
+
+    fun requestClose() {
+        val current = session
+        if (current != null && current.getPid() > 0) confirmClose = true else onClose()
+    }
+
+    BackHandler(enabled = true) { requestClose() }
+
+    DisposableEffect(session) {
+        onDispose { session?.let(bridge::finishNativeTerminalSession) }
     }
 
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleLarge)
-                    Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = onClose, enabled = !running) { Text(closeLabel) }
+                TextButton(onClick = ::requestClose) { Text(closeLabel) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(status, modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge)
-                TextButton(onClick = { scope.launch { control(if (paused) "/resume" else "/pause") } }, enabled = running) {
+                TextButton(onClick = {
+                    scope.launch {
+                        try {
+                            terminalControl(endpoint, token, if (paused) "/resume" else "/pause")
+                            paused = !paused
+                        } catch (error: Exception) {
+                            errorText = error.message ?: unavailableLabel
+                        }
+                    }
+                }, enabled = session?.getPid()?.let { it > 0 } == true) {
                     Text(if (paused) resumeLabel else pauseLabel)
                 }
-                TextButton(onClick = { scope.launch { control("/stop") } }, enabled = running) { Text(stopLabel) }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { if (!running) output = "" }, enabled = !running) { Text(clearLabel) }
-            }
-            Surface(
-                Modifier.fillMaxWidth().weight(1f),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = MaterialTheme.shapes.medium
-            ) {
-                Text(
-                    output,
-                    Modifier.fillMaxSize().verticalScroll(outputScrollState).padding(12.dp),
-                    fontFamily = FontFamily.Monospace,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = command,
-                    onValueChange = { command = it },
-                    modifier = Modifier.weight(1f),
-                    enabled = true,
-                    singleLine = true,
-                    placeholder = { Text(commandHint) },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
-                )
-                Button(onClick = {
-                    if (running) {
-                        val input = command
-                        scope.launch {
-                            try {
-                                terminalPost(endpoint, token, "/stdin", JSONObject().put("data", input))
-                                command = ""
-                            } catch (error: Exception) {
-                                append("\n[DroidPy] ${error.message ?: "Input failed"}\n")
-                            }
+                TextButton(onClick = {
+                    scope.launch {
+                        try {
+                            terminalControl(endpoint, token, "/stop")
+                            status = endedLabel
+                        } catch (error: Exception) {
+                            errorText = error.message ?: unavailableLabel
                         }
-                    } else executeCommand()
-                }) {
-                    Text(if (running) if (zh) "送出" else "Send" else runLabel)
-                }
+                    }
+                }, enabled = session?.getPid()?.let { it > 0 } == true) { Text(stopLabel) }
+                Spacer(Modifier.weight(1f))
+                Text(if (session == null) readyLabel else if (session?.getPid()?.let { it > 0 } == true) runningLabel else status,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(
-                if (zh) "執行中的程序可透過輸入框傳送標準輸入；停止、暫停與繼續會控制同一個 Termux 程序。" else "Input is sent to the active process. Stop, pause and resume control the same Termux process.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            AndroidView(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                factory = { viewContext ->
+                    TerminalView(viewContext, null).apply {
+                        setTerminalViewClient(viewClient)
+                        setTextSize(14)
+                        setTypeface(Typeface.MONOSPACE)
+                        setBackgroundColor(Color.rgb(12, 14, 18))
+                        isFocusable = true
+                        isFocusableInTouchMode = true
+                        terminalViewRef.value = this
+                        try {
+                            val created = bridge.createNativeTerminalSession(sessionClient)
+                            if (created == null) {
+                                errorText = busyLabel
+                            } else {
+                                session = created
+                                attachSession(created)
+                            }
+                        } catch (error: Exception) {
+                            errorText = error.message ?: unavailableLabel
+                        }
+                    }
+                },
+                update = { view ->
+                    terminalViewRef.value = view
+                    session?.let { if (view.mTermSession !== it) view.attachSession(it) }
+                }
             )
+            errorText?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
         }
+    }
+
+    if (confirmClose) {
+        AlertDialog(
+            onDismissRequest = { confirmClose = false },
+            title = { Text(if (zh) "結束終端機？" else if (ja) "端末を終了しますか？" else "End terminal session?") },
+            text = { Text(if (zh) "結束後會終止這個 PTY Shell 工作階段。" else if (ja) "この PTY シェル セッションを終了します。" else "The active PTY shell session will be terminated.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    session?.let(bridge::finishNativeTerminalSession)
+                    confirmClose = false
+                    onClose()
+                }) { Text(if (zh) "結束" else if (ja) "終了" else "End") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClose = false }) { Text(if (zh) "取消" else if (ja) "キャンセル" else "Cancel") }
+            }
+        )
     }
 }
