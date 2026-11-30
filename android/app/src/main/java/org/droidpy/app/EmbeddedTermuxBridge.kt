@@ -1439,6 +1439,35 @@ def clipboard_set(text):
     }
 
     /**
+     * Check dpkg's authoritative package state rather than merely finding a
+     * python executable. Bootstrap files or an interrupted install can leave
+     * binaries behind without completing the Python package installation.
+     */
+    private fun isPythonPackageInstalled(): Boolean {
+        val statusFile = File(usrDir, "var/lib/dpkg/status")
+        if (!statusFile.isFile || !statusFile.canRead()) return false
+        return try {
+            statusFile.readText(Charsets.UTF_8)
+                .split(Regex("\\n\\s*\\n"))
+                .any { stanza ->
+                    var packageName: String? = null
+                    var packageStatus: String? = null
+                    stanza.lineSequence().forEach { line ->
+                        if (line.startsWith("Package:")) {
+                            packageName = line.substringAfter("Package:").trim()
+                        } else if (line.startsWith("Status:")) {
+                            packageStatus = line.substringAfter("Status:").trim()
+                        }
+                    }
+                    packageName == "python" && packageStatus == "install ok installed"
+                }
+        } catch (error: Exception) {
+            appendNativeLog("Health", "Python package-state check failed: ${error.javaClass.simpleName}: ${error.message}")
+            false
+        }
+    }
+
+    /**
      * A launcher file can survive an incomplete bootstrap or point to a broken runtime.
      * Only report Python as installed after the embedded interpreter actually starts.
      */
@@ -2120,10 +2149,12 @@ def clipboard_set(text):
 
             when {
                 method == "GET" && path == "/health" -> {
-                    // File presence alone is not proof of a working interpreter.
-                    // Verify the executable and its runtime libraries before showing "Ready".
-                    val pythonVersion = probePythonVersion()
-                    val hasPython = pythonVersion != null
+                    // A runnable binary alone is not proof that DroidPy's Python
+                    // environment has been initialized. Require both a registered,
+                    // fully-installed Termux package and a successful interpreter probe.
+                    val pythonPackageInstalled = isPythonPackageInstalled()
+                    val pythonVersion = if (pythonPackageInstalled) probePythonVersion() else null
+                    val hasPython = pythonPackageInstalled && pythonVersion != null
 
                     val pipInventory = collectInstalledPipInventory()
                     val pipList = pipInventory.names
