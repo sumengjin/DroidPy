@@ -3548,11 +3548,11 @@ export default function App() {
 
               <div className="mt-4 rounded-xl bg-[var(--ide-panel)] px-3.5 py-3">
                 <div className="flex items-center justify-between gap-3 text-sm">
-                  <span className="text-[var(--ide-text-muted)]">APT / Termux 套件</span>
+                  <span className="text-[var(--ide-text-muted)]">{t('backup_apt_count')}</span>
                   <span className="font-semibold tabular-nums">{backupStatus.missingPkgPackages?.length ?? 0}</span>
                 </div>
                 <div className="mt-2 flex items-center justify-between gap-3 text-sm">
-                  <span className="text-[var(--ide-text-muted)]">PyPI / pip 套件</span>
+                  <span className="text-[var(--ide-text-muted)]">{t('backup_pip_count')}</span>
                   <span className="font-semibold tabular-nums">{backupStatus.missingPipPackages?.length ?? 0}</span>
                 </div>
               </div>
@@ -3563,7 +3563,7 @@ export default function App() {
                   onClick={() => setDismissedBackupBanner(true)}
                   className="min-h-[44px] px-4 rounded-xl border border-[var(--ide-border)] text-sm font-medium hover:bg-[var(--ide-hover)]"
                 >
-                  稍後處理
+                  {t('backup_prompt_later')}
                 </button>
                 <button
                   type="button"
@@ -3576,7 +3576,7 @@ export default function App() {
                   ) : (
                     <Download className="w-4 h-4" />
                   )}
-                  <span>{restoringBackup ? t('backup_restoring_btn') : '一鍵恢復套件'}</span>
+                  <span>{restoringBackup ? t('backup_restoring_btn') : t('backup_restore_btn')}</span>
                 </button>
               </div>
             </section>
