@@ -26,8 +26,7 @@ fun NativeWorkspaceToolbar(
     onNavigate: (WorkspaceDestination) -> Unit,
     onToggleSplit: () -> Unit,
     onOpenSettings: () -> Unit,
-    onRun: () -> Unit,
-    onStop: () -> Unit,
+    onExecuteToggle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val chinese = locale.startsWith("zh")
@@ -68,11 +67,9 @@ fun NativeWorkspaceToolbar(
             TextButton(onClick = onOpenSettings) {
                 Text(if (chinese) "設定" else "Settings")
             }
-            TextButton(onClick = onRun) {
-                Text(if (chinese) "執行" else "Run")
-            }
-            TextButton(onClick = onStop) {
-                Text(if (chinese) "停止" else "Stop")
+            // One shared execution control keeps Run/Stop together and outside the editor pane.
+            TextButton(onClick = onExecuteToggle) {
+                Text(if (chinese) "執行 / 停止" else "Run / Stop")
             }
         }
     }

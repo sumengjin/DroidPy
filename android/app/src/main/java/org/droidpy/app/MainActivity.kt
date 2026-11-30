@@ -1869,18 +1869,10 @@ class MainActivity : AppCompatActivity() {
                                     nativeSettingsOpen.value = true
                                     workspaceNavigationState.showOverlay(WorkspaceOverlay.SETTINGS)
                                 },
-                                onRun = {
+                                onExecuteToggle = {
                                     webView.post {
                                         webView.evaluateJavascript(
-                                            "window.dispatchEvent(new CustomEvent('droidpy-native-toolbar-action', { detail: { action: 'run' } }));",
-                                            null
-                                        )
-                                    }
-                                },
-                                onStop = {
-                                    webView.post {
-                                        webView.evaluateJavascript(
-                                            "window.dispatchEvent(new CustomEvent('droidpy-native-toolbar-action', { detail: { action: 'stop' } }));",
+                                            "window.dispatchEvent(new CustomEvent('droidpy-native-toolbar-action', { detail: { action: 'execute-toggle' } }));",
                                             null
                                         )
                                     }
