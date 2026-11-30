@@ -43,11 +43,16 @@ assert.ok(executionLogModalSource.includes('const requestId = ++nativeRequestIdR
 
 const catalogItems = catalogSource.split(/\n  \{\n    id: '/).slice(1);
 assert.ok(catalogItems.length >= 70, 'package catalog should retain its complete inventory');
-const themeCardNamesBlock = exportSource.match(/const THEME_CARD_NAMES:[\s\S]*?\n};/)?.[0];
-assert.ok(themeCardNamesBlock, 'theme selector must define compact card labels');
-const themeCardLabels = [...themeCardNamesBlock.matchAll(/'zh-TW': '([^']+)'/g)].map((match) => match[1]);
-assert.equal(themeCardLabels.length, 14, 'all 14 built-in themes must have a card label');
-assert.ok(themeCardLabels.every((label) => [...label].length === 4), 'Traditional Chinese theme card labels must be exactly four characters');
+const localizedThemeNamesBlock = i18nSource.match(/const THEME_I18N:[\s\S]*?= \{([\s\S]*?)\n\};/)?.[1];
+assert.ok(localizedThemeNamesBlock, 'all theme cards must use the shared localized theme-name catalog');
+assert.doesNotMatch(exportSource, /THEME_CARD_NAMES/, 'theme cards must not maintain a duplicate label catalog');
+assert.match(exportSource, /const localized = getLocalizedThemeText\(themeItem\.id, locale\)/, 'theme cards must read names from the shared localized catalog');
+assert.match(exportSource, /const cardName = localized\.name/, 'theme card labels must use the shared localized name');
+for (const locale of ['zh-TW', 'zh-CN']) {
+  const themeCardLabels = [...localizedThemeNamesBlock.matchAll(new RegExp(\`'\${locale}': \\\\{ name: '([^']+)'\\\\}\`, 'g'))].map((match) => match[1]);
+  assert.equal(themeCardLabels.length, 14, \`\${locale} must define a label for all 14 built-in themes\`);
+  assert.ok(themeCardLabels.every((label) => [...label].length === 4), \`\${locale} theme names must all be exactly four characters\`);
+}
 
 // Verify readable foreground colors against every built-in theme background (WCAG AA).
 const themeBlocks = [...themeCssSource.matchAll(/(?:^|\n)\s*(?::root,\s*html\[data-theme="light"\]|html\[data-theme="[^"]+"\])\s*\{([^}]+)\}/g)];
