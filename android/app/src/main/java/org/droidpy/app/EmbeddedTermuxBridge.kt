@@ -1439,6 +1439,15 @@ def clipboard_set(text):
     }
 
     /**
+     * Python is considered initialized only after DroidPy's first-use bootstrap
+     * has completed. This prevents a preloaded package or leftover binary from
+     * making a fresh app appear ready before the user starts initialization.
+     */
+    private fun isPythonEnvironmentInitialized(): Boolean {
+        return File(usrDir, "var/lib/droidpy/python-initialized").isFile
+    }
+
+    /**
      * Check dpkg's authoritative package state rather than merely finding a
      * python executable. Bootstrap files or an interrupted install can leave
      * binaries behind without completing the Python package installation.
@@ -2152,9 +2161,10 @@ def clipboard_set(text):
                     // A runnable binary alone is not proof that DroidPy's Python
                     // environment has been initialized. Require both a registered,
                     // fully-installed Termux package and a successful interpreter probe.
-                    val pythonPackageInstalled = isPythonPackageInstalled()
+                    val pythonInitialized = isPythonEnvironmentInitialized()
+                    val pythonPackageInstalled = pythonInitialized && isPythonPackageInstalled()
                     val pythonVersion = if (pythonPackageInstalled) probePythonVersion() else null
-                    val hasPython = pythonPackageInstalled && pythonVersion != null
+                    val hasPython = pythonInitialized && pythonPackageInstalled && pythonVersion != null
 
                     val pipInventory = collectInstalledPipInventory()
                     val pipList = pipInventory.names
