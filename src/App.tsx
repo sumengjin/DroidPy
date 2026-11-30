@@ -875,7 +875,7 @@ export default function App() {
                 : destination === 'BROWSER' ? 'browser' : 'editor';
               setTabletPaneTab(nextPane);
               if (nativeBack.disposition === 'RETURN_TO_EDITOR') {
-                tabletWorkspace.restoreSplitAfterNavigation();
+                tabletWorkspace.restoreWorkspaceAfterNavigation();
               }
             } else {
               const destination = nativeBack.phoneDestination;
@@ -2441,7 +2441,7 @@ export default function App() {
       setTabletPaneTab('editor');
       // Opening a file returns from the file-management destination. Restore
       // the user's previous landscape split instead of leaving the editor alone.
-      tabletWorkspace.restoreSplitAfterNavigation();
+      tabletWorkspace.restoreWorkspaceAfterNavigation();
       window.DroidPyNative?.completeNativeWorkspaceFileSelection?.(requestId, true, fileId);
     };
     const onExternalPythonFileOpen = (ev: Event) => {
@@ -2457,7 +2457,7 @@ export default function App() {
       setTabletPaneTab('editor');
       // Keep the editor/terminal workbench split when returning from the
       // general storage browser after opening an external Python file.
-      tabletWorkspace.restoreSplitAfterNavigation();
+      tabletWorkspace.restoreWorkspaceAfterNavigation();
     };
     const onNativeWorkspaceMutated = (ev: Event) => {
       const detail = (ev as CustomEvent<{ snapshotJson?: string }>).detail;
