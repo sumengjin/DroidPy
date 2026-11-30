@@ -1117,7 +1117,14 @@ python ${entryFile}
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 min-w-0">
-                      <span className="text-sm font-semibold text-[var(--ide-text)] truncate" title={localized.name}>
+                      <span
+                        className={`text-sm font-semibold truncate rounded-md transition-colors ${
+                          isSelected
+                            ? 'text-[var(--ide-accent-text)] bg-[var(--ide-accent-soft)] px-1.5 py-0.5'
+                            : 'text-[var(--ide-text)]'
+                        }`}
+                        title={localized.name}
+                      >
                         {cardName}
                       </span>
                       {isSelected && (
