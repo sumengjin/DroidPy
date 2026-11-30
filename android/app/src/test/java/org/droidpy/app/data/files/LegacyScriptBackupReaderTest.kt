@@ -111,4 +111,69 @@ class LegacyScriptBackupReaderTest {
         )
         assertTrue(result is LegacyBackupImportReadResult.Invalid)
     }
+
+    @Test
+    fun exportsLegacyEnvelopeWithCompleteMetadataAndUtf8Content() {
+        val files = listOf(
+            NativePythonFile(
+                id = "file-1",
+                name = "main.py",
+                content = "print('繁體中文')",
+                updatedAt = 42L,
+                externalPath = "DroidPy/main.py"
+            )
+        )
+        val backup = NativeScriptBackup(
+            id = "bak-1",
+            createdAt = 100L,
+            label = "原生匯出",
+            reason = NativeBackupReason.PRE_RESTORE,
+            fileCount = 1,
+            totalBytes = NativeWorkspaceDataContract.calculateUtf8Bytes(files),
+            files = files
+        )
+
+        val encoded = NativeScriptBackupExporter.encode(backup, 123456L)
+        val root = org.json.JSONObject(encoded)
+        val snapshot = root.getJSONObject("snapshot")
+        val exportedFile = snapshot.getJSONArray("files").getJSONObject(0)
+
+        assertEquals(NativeScriptBackupExporter.FORMAT, root.getString("format"))
+        assertEquals(123456L, root.getLong("exportedAt"))
+        assertEquals("bak-1", snapshot.getString("id"))
+        assertEquals("原生匯出", snapshot.getString("label"))
+        assertEquals("pre-restore", snapshot.getString("reason"))
+        assertEquals(1, snapshot.getInt("fileCount"))
+        assertEquals(backup.totalBytes, snapshot.getLong("totalBytes"))
+        assertEquals("print('繁體中文')", exportedFile.getString("content"))
+        assertEquals("DroidPy/main.py", exportedFile.getString("externalPath"))
+
+        val imported = LegacyScriptBackupReader.readImportCandidate(encoded)
+        assertTrue(imported is LegacyBackupImportReadResult.Valid)
+        val candidate = (imported as LegacyBackupImportReadResult.Valid).candidate
+        assertEquals("原生匯出", candidate.label)
+        assertEquals("main.py", candidate.files.single().name)
+        assertEquals("print('繁體中文')", candidate.files.single().content)
+    }
+
+    @Test
+    fun exporterRejectsInvalidBackupMetadataInsteadOfWritingCorruptJson() {
+        val backup = NativeScriptBackup(
+            id = "bak-invalid",
+            createdAt = 100L,
+            label = "Invalid",
+            reason = NativeBackupReason.MANUAL,
+            fileCount = 2,
+            totalBytes = 0L,
+            files = listOf(NativePythonFile("f1", "main.py", "x", 1L))
+        )
+
+        try {
+            NativeScriptBackupExporter.encode(backup, 123L)
+            throw AssertionError("Invalid backup should not be exported")
+        } catch (_: IllegalArgumentException) {
+            // Expected: invalid metadata must never be serialized as a backup.
+        }
+    }
+
 }
