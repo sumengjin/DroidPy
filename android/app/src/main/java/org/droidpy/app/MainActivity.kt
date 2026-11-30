@@ -873,10 +873,10 @@ class MainActivity : AppCompatActivity() {
         fun readScriptBackups(): String {
             val future = stateIoExecutor.submit<String> {
                 try { nativeScriptBackupRepository.readRawStore() ?: "" }
-                catch (_: Exception) { "" }
+                catch (_: Exception) { "__DROIDPY_NATIVE_BACKUP_STORE_ERROR__" }
             }
             return try { future.get(30, java.util.concurrent.TimeUnit.SECONDS) }
-            catch (_: Exception) { "" }
+            catch (_: Exception) { "__DROIDPY_NATIVE_BACKUP_STORE_ERROR__" }
         }
 
         @JavascriptInterface
