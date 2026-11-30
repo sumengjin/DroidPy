@@ -1492,7 +1492,7 @@ async function termuxFetch<T>(
   timeoutMs = 15000
 ): Promise<T> {
   const base = config.endpointUrl.replace(/\/+$/, '');
-  const requestStartedAtMs = Date.now();\n  const controller = new AbortController();
+  const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(`${base}${path}`, {
@@ -1582,6 +1582,7 @@ async function termuxStreamRequest(
   callbacks: TermuxStreamCallbacks
 ): Promise<{ exitCode: number; durationMs: number }> {
   const base = config.endpointUrl.replace(/\/+$/, '');
+  const requestStartedAtMs = Date.now();
   if (activeStreamController) {
     throw new Error('已有 Termux 工作正在執行；請先停止目前工作後再試。');
   }
