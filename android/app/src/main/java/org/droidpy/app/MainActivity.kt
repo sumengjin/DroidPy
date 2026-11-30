@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.viewinterop.AndroidView
@@ -50,6 +51,7 @@ import org.droidpy.app.ui.navigation.WorkspaceDestination
 import org.droidpy.app.ui.navigation.WorkspaceProfile
 import org.droidpy.app.ui.navigation.WorkspaceOverlay
 import org.droidpy.app.ui.theme.DroidPyTheme
+import org.droidpy.app.ui.theme.isDroidPyDarkPalette
 import org.droidpy.app.ui.settings.NativeEditorPreferences
 import org.droidpy.app.ui.settings.NativeSettingsScreen
 import org.droidpy.app.ui.settings.NativeSettingsCategoryContent
@@ -1556,8 +1558,9 @@ class MainActivity : AppCompatActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         WindowInsetsControllerCompat(window, window.decorView).apply {
-            isAppearanceLightStatusBars = true
-            isAppearanceLightNavigationBars = true
+            // The selected Compose palette applies the correct contrast below.
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
         }
 
         appendActivityLog("Startup", "Creating root container")
@@ -1572,6 +1575,13 @@ class MainActivity : AppCompatActivity() {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 DroidPyTheme(themeId = nativeSettingsPreferences.value.theme) {
+                    SideEffect {
+                        val useDarkIcons = !isDroidPyDarkPalette(nativeSettingsPreferences.value.theme)
+                        WindowInsetsControllerCompat(window, window.decorView).apply {
+                            isAppearanceLightStatusBars = useDarkIcons
+                            isAppearanceLightNavigationBars = useDarkIcons
+                        }
+                    }
                     Box(Modifier.fillMaxSize()) {
                         AndroidView(
                             factory = { webView },
