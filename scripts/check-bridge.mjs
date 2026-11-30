@@ -276,7 +276,7 @@ assert.ok(nativeStreamShell.indexOf('val reserved = synchronized(activeProcessLo
 assert.ok(nativeStreamShell.indexOf('out.write((') < nativeStreamShell.indexOf('beforeStart?.invoke()'), 'native stream readiness must be sent only after reserving the operation, but before staging');
 assert.ok(androidBuilder.includes('writeFileAtomically(target, bytes)') && androidBuilder.includes('committed.contentEquals(bytes)'), 'native Bridge must verify the committed file bytes before execution');
 assert.ok(generated.includes('committed.read() != content.encode("utf-8")'), 'external Bridge must verify committed file bytes before execution');
-assert.ok(androidBuilder.includes('processSnapshot = synchronized(activeProcessLock)'), 'native Stop must read process and starting state atomically');
+assert.ok(androidBuilder.includes('var snapshot = synchronized(activeProcessLock)') && androidBuilder.includes('Triple(activeProcess, activeTerminalSession, activeProcessStarting)'), 'native Stop must atomically snapshot the process, PTY session and starting state');
 const runLoggingSource = await readFile('src/App.tsx', 'utf8');
 assert.ok(runLoggingSource.includes('${entryFile.name} exited with code ${res.exitCode}'));
 assert.ok(runLoggingSource.includes('Finished ${entryFile.name}'));
