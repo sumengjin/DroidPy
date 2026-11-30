@@ -12,6 +12,8 @@ const requiredFiles = [
   'android/app/src/main/res/drawable/ic_launcher.xml',
   'android/app/src/main/java/org/droidpy/app/MainActivity.kt',
   'android/app/src/main/java/org/droidpy/app/data/files/NativeEditorSaveContract.kt',
+  'android/app/src/main/java/org/droidpy/app/data/files/NativeWorkspaceRepository.kt',
+  'android/app/src/test/java/org/droidpy/app/data/files/NativeWorkspaceRepositoryTest.kt',
   'android/app/src/main/java/org/droidpy/app/data/files/NativeEditorSaveRecovery.kt',
   'android/app/src/main/java/org/droidpy/app/data/files/NativeEditorDraftStore.kt',
   'android/app/src/main/java/org/droidpy/app/ui/settings/NativeCodeEditorPrototypeScreen.kt',
@@ -44,6 +46,7 @@ assert.ok(manifest.includes('android:windowSoftInputMode="adjustResize"'));
 assert.ok(manifest.includes('android:name="androidx.core.content.FileProvider"'));
 
 const activity = read('android/app/src/main/java/org/droidpy/app/MainActivity.kt');
+const repository = read('android/app/src/main/java/org/droidpy/app/data/files/NativeWorkspaceRepository.kt');
 const bridge = read('android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt');
 assert.ok(activity.startsWith('package org.droidpy.app'));
 assert.ok(bridge.startsWith('package org.droidpy.app'));
@@ -141,10 +144,8 @@ assert.ok(activity.includes('fun persistNativeWorkspaceSnapshot(json: String): B
 assert.ok(activity.includes('android.system.Os.rename(temp.absolutePath, target.absolutePath)'), 'Native snapshot persistence must atomically replace the private snapshot');
 assert.ok(activity.includes('future.get(30, java.util.concurrent.TimeUnit.SECONDS)'), 'Native persistence must wait for the serialized disk write');
 assert.ok(activity.includes('fun completeNativeEditorSave(requestId: String, status: String, savedAtMillis: Long)'), 'Native editor must receive a correlated save acknowledgement');
-assert.ok(app.includes("window.addEventListener('droidpy-native-editor-save', onNativeEditorSave)"), 'React must receive native editor save requests');
 assert.ok(app.includes('source.name !== fileName') && app.includes('source.updatedAt !== sourceUpdatedAt') && app.includes('source.content !== originalContent'), 'React must compare the exact source file revision before saving');
 assert.ok(app.includes('encoder.encode(content).byteLength > maxContentBytes'), 'React must enforce the UTF-8 file-size limit');
-assert.ok(app.includes('window.DroidPyNative?.persistNativeWorkspaceSnapshot?.(snapshot) === true'), 'React must wait for durable native snapshot persistence before acknowledging success');
 assert.ok(app.includes('filesRef.current = nextFiles') && app.includes('setFiles(nextFiles)'), 'React must remain the workspace state owner after successful persistence');
 assert.ok(nativeEditorDraft.includes('fun markSaved(savedAtMillis: Long)'), 'A successful save must advance the draft baseline');
 assert.ok(nativeEditorScreen.includes('enabled = draft.isDirty && !savePending') && nativeEditorScreen.includes('onSave(draft)'), 'The native editor save control must be gated by dirty and pending state');
@@ -207,3 +208,8 @@ assert.ok(terminalAppGradle.includes('com.termux.termux-app:terminal-view:0.118.
 assert.equal((nativeStrings.match(/"open_native_terminal" to/g) ?? []).length, 4, 'Native terminal entry must be localized in all four languages');
 
 console.log('Canonical Kotlin Android project, protected native bridge and direct Gradle build checks passed.');
+
+assert.ok(repository.includes('fun saveDraft(draft: NativeEditorDraft, savedAtMillis: Long): SaveDraftResult'), 'Native workspace repository must own native editor draft commits');
+assert.ok(activity.includes('repository.saveDraft(draft, System.currentTimeMillis())'), 'Native editor saves must commit directly through the Kotlin repository');
+assert.ok(!activity.includes('droidpy-native-editor-save'), 'Native editor saves must not round-trip through the React event bridge');
+assert.ok(!app.includes('droidpy-native-editor-save'), 'Legacy React editor-save ownership must be retired');
