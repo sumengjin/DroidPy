@@ -275,7 +275,7 @@ class EmbeddedTermuxBridge(
                 activeTerminalSession = session
                 if (activeProcessStopRequested) activeProcessStarting = true
             }
-            appendNativeLog("Terminal", "Native PTY session created shell=\${shell.name}")
+            appendNativeLog("Terminal", "Native PTY session created shell=${shell.name}")
             session
         } catch (error: Exception) {
             synchronized(activeProcessLock) {
@@ -283,7 +283,7 @@ class EmbeddedTermuxBridge(
                 activeProcessPaused = false
                 activeProcessStopRequested = false
             }
-            appendNativeLog("Terminal", "Native PTY session creation failed: \${error.javaClass.simpleName}: \${error.message}")
+            appendNativeLog("Terminal", "Native PTY session creation failed: ${error.javaClass.simpleName}: ${error.message}")
             throw error
         }
     }
@@ -313,7 +313,7 @@ class EmbeddedTermuxBridge(
         if (released) {
             activeProcessStartedAt.set(0L)
             try { activeProcessPidFile.delete() } catch (_: Exception) {}
-            appendNativeLog("Terminal", "Native PTY session released pid=\${session.getPid()}")
+            appendNativeLog("Terminal", "Native PTY session released pid=${session.getPid()}")
         }
     }
 
@@ -2310,28 +2310,48 @@ def clipboard_set(text):
                     val stopSource = bodyJson.optString("source", "unknown").take(40)
                     val stopOperation = bodyJson.optString("operation", "unknown").take(40)
                     appendNativeLog("Exec", "Stop endpoint invoked source=$stopSource operation=$stopOperation")
-                    var processSnapshot = synchronized(activeProcessLock) {
-                        activeProcess to activeProcessStarting
+
+                    var snapshot = synchronized(activeProcessLock) {
+                        Triple(activeProcess, activeTerminalSession, activeProcessStarting)
                     }
-                    var proc = processSnapshot.first
-                    val starting = processSnapshot.second
-                    if (proc != null || starting) {
+                    if (snapshot.first != null || snapshot.second != null || snapshot.third) {
                         synchronized(activeProcessLock) { activeProcessStopRequested = true }
                     }
-                    // Stop can arrive before ProcessBuilder publishes the child PID.
-                    if (proc == null && starting) {
-                        val startDeadline = System.currentTimeMillis() + 3500L
-                        while (System.currentTimeMillis() < startDeadline) {
-                            processSnapshot = synchronized(activeProcessLock) {
-                                activeProcess to activeProcessStarting
-                            }
-                            proc = processSnapshot.first
-                            if (proc != null || !processSnapshot.second) break
-                            try { Thread.sleep(20L) } catch (_: InterruptedException) { break }
+
+                    val startDeadline = System.currentTimeMillis() + 3500L
+                    while (snapshot.first == null && snapshot.second == null && snapshot.third &&
+                        System.currentTimeMillis() < startDeadline) {
+                        try { Thread.sleep(20L) } catch (_: InterruptedException) { break }
+                        snapshot = synchronized(activeProcessLock) {
+                            Triple(activeProcess, activeTerminalSession, activeProcessStarting)
                         }
                     }
+
+                    val proc = snapshot.first
+                    val terminalSession = snapshot.second
                     var stopped = true
-                    if (proc != null) {
+                    if (terminalSession != null) {
+                        val ptyPidDeadline = System.currentTimeMillis() + 3500L
+                        while (terminalSession.getPid() <= 0 && terminalSession.isRunning() &&
+                            System.currentTimeMillis() < ptyPidDeadline) {
+                            try { Thread.sleep(20L) } catch (_: InterruptedException) { break }
+                        }
+                        if (terminalSession.getPid() > 0) {
+                            appendNativeLog("Terminal", "Stopping native PTY session pid=\${terminalSession.getPid()}")
+                            terminalSession.finishIfRunning()
+                        }
+                        val cleanupDeadline = System.currentTimeMillis() + 3000L
+                        while (System.currentTimeMillis() < cleanupDeadline) {
+                            val stillActive = synchronized(activeProcessLock) {
+                                activeTerminalSession === terminalSession || activeProcessStarting
+                            }
+                            if (!stillActive) break
+                            try { Thread.sleep(20L) } catch (_: InterruptedException) { break }
+                        }
+                        stopped = synchronized(activeProcessLock) {
+                            activeTerminalSession !== terminalSession && !activeProcessStarting
+                        }
+                    } else if (proc != null) {
                         appendNativeLog("Exec", "Stop request: force stopping process tree pid=" + processPid(proc))
                         killProcessTree(proc)
                         try {
@@ -2349,12 +2369,10 @@ def clipboard_set(text):
                         stopped = synchronized(activeProcessLock) {
                             !proc.isAlive && activeProcess !== proc && !activeProcessStarting
                         }
-                        if (!stopped) {
-                            appendNativeLog("Exec", "Stop did not complete process/stream cleanup before timeout pid=" + processPid(proc))
-                        }
                     } else {
-                        stopped = synchronized(activeProcessLock) { !activeProcessStarting }
-                        appendNativeLog("Exec", if (stopped) "Stop request received; no active process" else "Stop timed out while waiting for process launch")
+                        stopped = synchronized(activeProcessLock) {
+                            activeTerminalSession == null && activeProcess == null && !activeProcessStarting
+                        }
                     }
                     if (stopped) activeProcessPaused = false
                     writeJson(
@@ -2363,7 +2381,7 @@ def clipboard_set(text):
                         JSONObject()
                             .put("ok", stopped)
                             .put("stopped", stopped)
-                            .put("error", if (stopped) "" else "停止逾時：原生程序或串流尚未完成清理")
+                            .put("error", if (stopped) "" else "停止逾時：原生程序或 PTY 工作階段尚未完成清理")
                     )
                 }
 
@@ -3111,9 +3129,12 @@ def clipboard_set(text):
 
     private fun signalActiveProcess(signal: Int): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
-        val proc = activeProcess ?: return false
+        val proc = activeProcess
+        val terminalSession = activeTerminalSession
         return try {
-            if (!proc.isAlive) return false
+            val processAlive = proc?.isAlive == true
+            val terminalAlive = (terminalSession?.getPid() ?: -1) > 0
+            if (!processAlive && !terminalAlive) return false
             val rootPid = activeProcessPidFile.takeIf { it.isFile }
                 ?.readText(Charsets.US_ASCII)?.trim()?.toIntOrNull() ?: return false
             if (rootPid <= 0) return false
@@ -3247,7 +3268,7 @@ def clipboard_set(text):
         appendNativeLog("Exec", "Stream shell start: ${normalizedCommand.take(180)}")
 
         val reserved = synchronized(activeProcessLock) {
-            if (activeProcess != null || activeProcessStarting) {
+            if (activeProcess != null || activeTerminalSession != null || activeProcessStarting) {
                 false
             } else {
                 activeProcessStopRequested = false
