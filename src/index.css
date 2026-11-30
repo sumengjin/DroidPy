@@ -415,6 +415,14 @@
 /* Native tablet execution controls share the Compose toolbar's 48dp row.
    The legacy header wrapper is intentionally not hidden: it now contains only
    the execution state-machine controls when native tablet chrome is active. */
+html.droidpy-native-toolbar-active [data-native-tablet-execution-header="true"] {
+  height: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  pointer-events: none !important;
+}
+
 html.droidpy-native-toolbar-active [data-native-tablet-execution-controls="true"] {
   position: fixed !important;
   top: calc(var(--droidpy-statusbar-inset, 0px) + 4px) !important;
@@ -423,6 +431,7 @@ html.droidpy-native-toolbar-active [data-native-tablet-execution-controls="true"
   height: 40px !important;
   display: flex !important;
   align-items: center !important;
+  pointer-events: auto !important;
 }
 
 .dp-phone-navigation {

@@ -75,6 +75,7 @@ export function WorkspaceHeader({
 
   return (
     <header
+      data-native-tablet-execution-header={nativeTabletChrome ? 'true' : undefined}
       className={`relative z-30 isolate flex h-auto items-center ${nativeTabletChrome ? 'justify-end px-3' : 'justify-between gap-2'} pt-safe bg-transparent shrink-0 overflow-visible ${
         isPhone ? 'px-2' : 'px-3 gap-3'
       }`}
