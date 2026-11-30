@@ -207,7 +207,7 @@ class NativeWorkspaceRepository(
 
     private fun isValidFileName(name: String): Boolean =
         name.isNotBlank() && name.length <= 128 && name != "." && name != ".." &&
-            name.none { it == '/' || it == '\\\\' || it.isISOControl() }
+            name.none { it == '/' || it == '\\' || it.isISOControl() }
 
     /** All workspace mutations share one lock, validation pass and atomic commit. */
     private fun mutateSnapshot(
