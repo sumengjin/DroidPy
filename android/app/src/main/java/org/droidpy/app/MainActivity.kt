@@ -889,6 +889,85 @@ class MainActivity : AppCompatActivity() {
             catch (_: Exception) { false }
         }
 
+        private fun awaitNativeBackupOperation(operation: () -> String): String {
+            val future = stateIoExecutor.submit<String> {
+                try { operation() } catch (_: Exception) { "$sentinel" }
+            }
+            return try { future.get(30, java.util.concurrent.TimeUnit.SECONDS) }
+            catch (_: Exception) { "$sentinel" }
+        }
+
+        private fun encodeNativeBackupMutation(result: NativeScriptBackupRepository.MutationResult): String =
+            when (result) {
+                is NativeScriptBackupRepository.MutationResult.Updated -> nativeScriptBackupRepository.encodeBackups(result.backups)
+                else -> "$sentinel"
+            }
+
+        /** Creates a backup from the current editor/workspace file payload using native validation and storage. */
+        @JavascriptInterface
+        fun createScriptBackup(filesJson: String, label: String, reason: String, createdAtMillis: Long): String {
+            if (filesJson.isBlank() || filesJson.length > 16 * 1024 * 1024) return "$sentinel"
+            return awaitNativeBackupOperation {
+                val rows = org.json.JSONArray(filesJson)
+                if (rows.length() == 0) return@awaitNativeBackupOperation "$sentinel"
+                val files = ArrayList<NativePythonFile>(rows.length())
+                for (index in 0 until rows.length()) {
+                    val item = rows.optJSONObject(index) ?: return@awaitNativeBackupOperation "$sentinel"
+                    val id = item.optString("id", "")
+                    val name = item.optString("name", "")
+                    if (id.isBlank() || name.isBlank() || !item.has("content") || item.isNull("content")) {
+                        return@awaitNativeBackupOperation "$sentinel"
+                    }
+                    val content = item.opt("content") as? String ?: return@awaitNativeBackupOperation "$sentinel"
+                    val updatedAt = item.opt("updatedAt") as? Number
+                    files += NativePythonFile(id, name, content, updatedAt?.toLong() ?: createdAtMillis)
+                }
+                val backupReason = when (reason) {
+                    "pre-restore" -> org.droidpy.app.data.files.NativeBackupReason.PRE_RESTORE
+                    "import" -> org.droidpy.app.data.files.NativeBackupReason.IMPORT
+                    else -> org.droidpy.app.data.files.NativeBackupReason.MANUAL
+                }
+                encodeNativeBackupMutation(nativeScriptBackupRepository.create(files, label, backupReason, createdAtMillis))
+            }
+        }
+
+        /** Deletes exactly one selected snapshot; invalid/corrupt stores are never rewritten. */
+        @JavascriptInterface
+        fun deleteScriptBackup(id: String): String {
+            if (id.isBlank() || id.length > 256) return "$sentinel"
+            return awaitNativeBackupOperation {
+                encodeNativeBackupMutation(nativeScriptBackupRepository.delete(id))
+            }
+        }
+
+        /** Imports only the legacy-supported envelope/flat JSON formats after native parsing. */
+        @JavascriptInterface
+        fun importScriptBackup(rawJson: String, importedAtMillis: Long): String {
+            if (rawJson.isBlank() || rawJson.length > 16 * 1024 * 1024) return "$sentinel"
+            return awaitNativeBackupOperation {
+                val candidate = when (val parsed = org.droidpy.app.data.files.LegacyScriptBackupReader.readImportCandidate(rawJson)) {
+                    is org.droidpy.app.data.files.LegacyBackupImportReadResult.Valid -> parsed.candidate
+                    org.droidpy.app.data.files.LegacyBackupImportReadResult.Invalid -> return@awaitNativeBackupOperation "$sentinel"
+                }
+                encodeNativeBackupMutation(nativeScriptBackupRepository.import(candidate, importedAtMillis))
+            }
+        }
+
+        /** Exports the selected native snapshot using the established v1 JSON envelope. */
+        @JavascriptInterface
+        fun exportScriptBackup(id: String, exportedAtMillis: Long): String {
+            if (id.isBlank() || id.length > 256) return "$sentinel"
+            return awaitNativeBackupOperation {
+                val backups = when (val loaded = nativeScriptBackupRepository.load()) {
+                    is NativeScriptBackupRepository.LoadResult.Ready -> loaded.backups
+                    else -> return@awaitNativeBackupOperation "$sentinel"
+                }
+                val backup = backups.firstOrNull { it.id == id }
+                    ?: return@awaitNativeBackupOperation "$sentinel"
+                org.droidpy.app.data.files.NativeScriptBackupExporter.encode(backup, exportedAtMillis)
+            }
+        }
+
         /**
          * Durably replaces the private workspace snapshot on the same serialized
          * I/O queue used by ordinary snapshot writes. React remains the data owner.
