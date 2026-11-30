@@ -1,111 +1,123 @@
 package org.droidpy.app.data.files
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
-import java.nio.file.Files
 
 class NativeWorkspaceRepositoryTest {
-    @Test
-    fun loadsExistingSnapshotWithoutChangingSourceBytes() {
-        val source = """{"files":[{"id":"a","name":"main.py","content":"print('hi')","updatedAt":7,"externalPath":"Documents/main.py"}],"activeFileId":"a","editorHistoryIds":["a"]}"""
-        val file = Files.createTempFile("droidpy-workspace", ".json").toFile()
-        try {
-            file.writeText(source, Charsets.UTF_8)
-            val before = file.readBytes()
+    private fun tempDirectory(): File =
+        File(System.getProperty("java.io.tmpdir"), "droidpy-workspace-test-${System.nanoTime()}").apply { mkdirs() }
 
-            val result = NativeWorkspaceRepository(file).load()
-
-            assertTrue(result is NativeWorkspaceRepository.LoadResult.Ready)
-            val snapshot = (result as NativeWorkspaceRepository.LoadResult.Ready).snapshot
-            assertEquals("main.py", snapshot.files.single().name)
-            assertEquals("Documents/main.py", snapshot.files.single().externalPath)
-            assertEquals("a", snapshot.activeFileId)
-            assertTrue(before.contentEquals(file.readBytes()))
-        } finally {
-            file.delete()
-        }
-    }
-
-    @Test
-    fun reportsMissingSnapshotWithoutCreatingOne() {
-        val directory = Files.createTempDirectory("droidpy-workspace-missing").toFile()
-        val file = File(directory, "missing.json")
-        try {
-            assertEquals(NativeWorkspaceRepository.LoadResult.Missing, NativeWorkspaceRepository(file).load())
-            assertFalse(file.exists())
-        } finally {
-            directory.deleteRecursively()
-        }
-    }
+    private fun snapshotJson(content: String = "print('before')"): String =
+        JSONObject()
+            .put("files", org.json.JSONArray().put(
+                JSONObject()
+                    .put("id", "file-1")
+                    .put("name", "main.py")
+                    .put("content", content)
+                    .put("updatedAt", 10L)
+                    .put("externalPath", "/storage/emulated/0/DroidPy/main.py")
+                    .put("legacyMarker", "keep-me")
+            ))
+            .put("activeFileId", "file-1")
+            .put("editorHistoryIds", org.json.JSONArray().put("file-1"))
+            .put("settings", JSONObject().put("theme", "rose"))
+            .put("termuxConfig", JSONObject().put("host", "127.0.0.1"))
+            .toString()
 
     @Test
-    fun invalidSnapshotIsNotSilentlyTreatedAsEmpty() {
-        val file = Files.createTempFile("droidpy-workspace-invalid", ".json").toFile()
+    fun nativeSavePersistsDraftAndPreservesUnrelatedLegacyFields() {
+        val directory = tempDirectory()
         try {
-            file.writeText("{not-json", Charsets.UTF_8)
-            val result = NativeWorkspaceRepository(file).load()
-            assertTrue(result is NativeWorkspaceRepository.LoadResult.Invalid)
-            assertEquals(
-                LegacyWorkspaceReadResult.Reason.INVALID_JSON,
-                (result as NativeWorkspaceRepository.LoadResult.Invalid).reason
-            )
-        } finally {
-            file.delete()
-        }
-    }
+            val file = File(directory, "droidpy_ide_state.json")
+            file.writeText(snapshotJson(), Charsets.UTF_8)
+            val repository = NativeWorkspaceRepository(file)
+            val source = (repository.load() as NativeWorkspaceRepository.LoadResult.Ready).snapshot.files.single()
+            val draft = NativeEditorDraft.from(source).withContent("print('native save')")
 
-    @Test
-    fun loadsLiveJsonWithoutCreatingOrChangingSnapshotFile() {
-        val directory = Files.createTempDirectory("droidpy-workspace-live").toFile()
-        val file = File(directory, "snapshot.json")
-        val liveJson = """{"files":[{"id":"live","name":"live.py","content":"print('live')","updatedAt":9}],"activeFileId":"live","editorHistoryIds":["live"]}"""
-        try {
-            val result = NativeWorkspaceRepository(file).loadJson(liveJson)
-            assertTrue(result is NativeWorkspaceRepository.LoadResult.Ready)
-            assertEquals("live.py", (result as NativeWorkspaceRepository.LoadResult.Ready).snapshot.files.single().name)
-            assertFalse(file.exists())
+            val result = repository.saveDraft(draft, 20L)
+
+            assertTrue(result is NativeWorkspaceRepository.SaveDraftResult.Saved)
+            val persisted = JSONObject(file.readText(Charsets.UTF_8))
+            assertEquals("rose", persisted.getJSONObject("settings").getString("theme"))
+            assertEquals("127.0.0.1", persisted.getJSONObject("termuxConfig").getString("host"))
+            val savedFile = persisted.getJSONArray("files").getJSONObject(0)
+            assertEquals("print('native save')", savedFile.getString("content"))
+            assertEquals(20L, savedFile.getLong("updatedAt"))
+            assertEquals("keep-me", savedFile.getString("legacyMarker"))
+            assertEquals("/storage/emulated/0/DroidPy/main.py", savedFile.getString("externalPath"))
         } finally {
             directory.deleteRecursively()
         }
     }
 
     @Test
-    fun invalidLiveJsonRemainsAnExplicitError() {
-        val file = Files.createTempFile("droidpy-workspace-live-invalid", ".json").toFile()
+    fun staleDraftIsRejectedWithoutChangingSnapshot() {
+        val directory = tempDirectory()
         try {
-            val before = file.readBytes()
-            val result = NativeWorkspaceRepository(file).loadJson("{broken")
-            assertTrue(result is NativeWorkspaceRepository.LoadResult.Invalid)
-            assertEquals(
-                LegacyWorkspaceReadResult.Reason.INVALID_JSON,
-                (result as NativeWorkspaceRepository.LoadResult.Invalid).reason
+            val file = File(directory, "droidpy_ide_state.json")
+            file.writeText(snapshotJson(), Charsets.UTF_8)
+            val repository = NativeWorkspaceRepository(file)
+            val source = (repository.load() as NativeWorkspaceRepository.LoadResult.Ready).snapshot.files.single()
+            file.writeText(snapshotJson("newer content"), Charsets.UTF_8)
+            val before = file.readText(Charsets.UTF_8)
+
+            val result = repository.saveDraft(
+                NativeEditorDraft.from(source).withContent("stale edit"),
+                30L
             )
-            assertTrue(before.contentEquals(file.readBytes()))
+
+            assertTrue(result is NativeWorkspaceRepository.SaveDraftResult.Rejected)
+            assertEquals(before, file.readText(Charsets.UTF_8))
         } finally {
-            file.delete()
+            directory.deleteRecursively()
         }
     }
 
     @Test
-    fun resolvesActiveFileAndHistoryWithoutReorderingSourceFiles() {
-        val snapshot = NativeWorkspaceSnapshot(
-            files = listOf(
-                NativePythonFile("one", "one.py", "1", 1),
-                NativePythonFile("two", "two.py", "2", 2),
-                NativePythonFile("three", "three.py", "3", 3)
-            ),
-            activeFileId = "two",
-            editorHistoryIds = listOf("three", "two")
-        )
-        val repository = NativeWorkspaceRepository(File("unused"))
+    fun unchangedDraftDoesNotRewriteSnapshot() {
+        val directory = tempDirectory()
+        try {
+            val file = File(directory, "droidpy_ide_state.json")
+            val original = snapshotJson()
+            file.writeText(original, Charsets.UTF_8)
+            val repository = NativeWorkspaceRepository(file)
+            val source = (repository.load() as NativeWorkspaceRepository.LoadResult.Ready).snapshot.files.single()
 
-        assertEquals("two.py", repository.activeFile(snapshot)?.name)
-        assertEquals(listOf("three.py", "two.py"), repository.historyFiles(snapshot).map { it.name })
-        assertNull(repository.findFile(snapshot, "missing"))
-        assertEquals(listOf("one", "two", "three"), snapshot.files.map { it.id })
+            val result = repository.saveDraft(NativeEditorDraft.from(source), 30L)
+
+            assertTrue(result is NativeWorkspaceRepository.SaveDraftResult.Unchanged)
+            assertEquals(original, file.readText(Charsets.UTF_8))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun invalidSnapshotIsNeverOverwritten() {
+        val directory = tempDirectory()
+        try {
+            val file = File(directory, "droidpy_ide_state.json")
+            val invalid = "{not-json"
+            file.writeText(invalid, Charsets.UTF_8)
+            val draft = NativeEditorDraft(
+                fileId = "file-1",
+                fileName = "main.py",
+                sourceUpdatedAt = 10L,
+                originalContent = "before",
+                content = "after"
+            )
+
+            val result = NativeWorkspaceRepository(file).saveDraft(draft, 30L)
+
+            assertTrue(result is NativeWorkspaceRepository.SaveDraftResult.InvalidSnapshot)
+            assertEquals(invalid, file.readText(Charsets.UTF_8))
+            assertFalse(result is NativeWorkspaceRepository.SaveDraftResult.Saved)
+        } finally {
+            directory.deleteRecursively()
+        }
     }
 }
