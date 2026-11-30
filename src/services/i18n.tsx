@@ -199,7 +199,7 @@ const zhTW = {
   tmx_env_embedded: '內建引擎',
   tmx_env_external: '外部 Termux',
   tmx_py_ready: 'Python 已就緒',
-  tmx_py_missing: '尚未就緒；首次使用前需先完成存取權限與 Python 初始化。',
+  tmx_py_missing: '首次使用前需先完成存取權限與 Python 初始化。',
   tmx_py_unknown: '尚未確認 Python 狀態；首次執行前會先檢查環境。',
 
   // Settings, Storage, Packages & Android Deployment
