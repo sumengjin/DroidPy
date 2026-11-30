@@ -3809,6 +3809,7 @@ export default function App() {
                   engine={executionEngine}
                   onChangeEngine={setExecutionEngine}
                   termuxConnected={termuxConnectionState === 'connected'}
+                  termuxPythonReady={termuxHealth?.hasPython === true && termuxHealth?.hasStoragePermission !== false}
                   embeddedMissingPython={Boolean(termuxHealth?.embedded && termuxHealth.hasPython === false)}
                   runStartedAt={runStartedAt}
                   lastDurationMs={lastDurationMs}
