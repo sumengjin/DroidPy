@@ -65,11 +65,11 @@ fun NativeCodeEditorPrototypeScreen(
     }
     var showDiscardDialog by remember { mutableStateOf(false) }
 
-    fun insertAtCursor(insertText: String) {
+    fun insertAtCursor(insertText: String, cursorOffset: Int = insertText.length) {
         val start = selection.min.coerceIn(0, draft.content.length)
         val end = selection.max.coerceIn(start, draft.content.length)
         val updated = draft.content.replaceRange(start, end, insertText)
-        val nextSelection = TextRange(start + insertText.length)
+        val nextSelection = TextRange(start + cursorOffset.coerceIn(0, insertText.length))
         val nextDraft = draft.withContent(updated)
         draft = nextDraft
         selection = nextSelection
@@ -138,17 +138,17 @@ fun NativeCodeEditorPrototypeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 listOf(
-                    "Tab" to " ".repeat(tabSize.coerceIn(2, 8)),
-                    "()" to "()",
-                    "[]" to "[]",
-                    "{}" to "{}",
-                    ":" to ":",
-                    "=" to "=",
-                    "#" to "#",
-                    "\"" to "\"\"\""
-                ).forEach { (label, insertion) ->
+                    Triple("Tab", " ".repeat(tabSize.coerceIn(2, 8)), tabSize.coerceIn(2, 8)),
+                    Triple("()", "()", 1),
+                    Triple("[]", "[]", 1),
+                    Triple("{}", "{}", 1),
+                    Triple(":", ":", 1),
+                    Triple("=", "=", 1),
+                    Triple("#", "#", 1),
+                    Triple("\"", "\"\"\"\"\"\"", 3)
+                ).forEach { (label, insertion, cursorOffset) ->
                     TextButton(
-                        onClick = { insertAtCursor(insertion) },
+                        onClick = { insertAtCursor(insertion, cursorOffset) },
                         enabled = !savePending
                     ) { Text(label) }
                 }
@@ -174,8 +174,14 @@ fun NativeCodeEditorPrototypeScreen(
             label = { Text(file.name) }
         )
 
+        val caretOffset = selection.end.coerceIn(0, draft.content.length)
+        val caretPrefix = draft.content.substring(0, caretOffset)
+        val caretLine = caretPrefix.count { it == '\n' } + 1
+        val caretColumn = caretPrefix.substringAfterLast('\n').length + 1
         Text(
-            strings.get("native_editor_metrics").replace("%1", draft.lineCount.toString()).replace("%2", draft.characterCount.toString()),
+            strings.get("native_editor_metrics")
+                .replace("%1", draft.lineCount.toString())
+                .replace("%2", draft.characterCount.toString()) + " · Ln $caretLine, Col $caretColumn",
             modifier = Modifier.padding(top = 8.dp),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
