@@ -96,7 +96,7 @@ class NativeScriptBackupRepositoryTest {
         val directory = tempDirectory()
         try {
             val file = File(directory, "script_backups.json")
-            val legacy = """[{"id":"legacy-1","createdAt":100,"label":"舊備份","reason":"manual","fileCount":1,"totalBytes":7,"files":[{"id":"file-1","name":"main.py","content":"print(1)","updatedAt":42}]}]"""
+            val legacy = """[{"id":"legacy-1","createdAt":100,"label":"舊備份","reason":"manual","fileCount":1,"totalBytes":8,"files":[{"id":"file-1","name":"main.py","content":"print(1)","updatedAt":42}]}]"""
             val repository = NativeScriptBackupRepository(file)
             assertTrue(repository.replaceFromLegacyJson(legacy))
             assertEquals(legacy, repository.readRawStore())
