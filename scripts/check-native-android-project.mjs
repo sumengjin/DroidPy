@@ -174,6 +174,9 @@ assert.ok(activity.includes('import org.droidpy.app.ui.settings.NativeTerminalSc
 assert.ok(nativeSettingsPreferences.includes('onOpenManager("terminal")'), 'Native terminal must have a reachable workspace settings entry');
 assert.ok(nativeTerminal.includes('AndroidView') && nativeTerminal.includes('TerminalView') && nativeTerminal.includes('TerminalSession'), 'Native terminal must render the Termux PTY emulator through Android View interop');
 assert.ok(nativeTerminal.includes('setTerminalViewClient') && nativeTerminal.includes('attachSession'), 'Native terminal must attach a real Termux terminal session to the native view');
+assert.ok(nativeTerminal.includes('onScreenUpdated()') && nativeTerminal.includes('override fun onEmulatorSet()'), 'Native terminal must refresh emulator state and cursor through Termux callbacks');
+assert.ok(nativeTerminal.includes('imm.restartInput(view)') && nativeTerminal.includes('imm.showSoftInput(view'), 'Native terminal must refresh the focused IME input connection on tap');
+assert.ok(nativeTerminal.includes('shouldEnforceCharBasedInput(): Boolean = false'), 'Native terminal must use Termux default IME input mode');
 assert.ok(nativeTerminal.includes('onCopyTextToClipboard') && nativeTerminal.includes('onPasteTextFromClipboard'), 'Native terminal must preserve terminal copy and paste');
 assert.ok(nativeTerminal.includes('terminalControl(endpoint, token, "/stop")') && nativeTerminal.includes('if (paused) "/resume" else "/pause"'), 'Native terminal must use shared process lifecycle controls');
 assert.ok(nativeTerminalBridge.includes('createNativeTerminalSession') && nativeTerminalBridge.includes('activeTerminalSession'), 'Embedded bridge must own and track native PTY sessions');
