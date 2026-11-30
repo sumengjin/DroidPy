@@ -1914,7 +1914,7 @@ class MainActivity : AppCompatActivity() {
                                   if (!style) {
                                     style = document.createElement('style');
                                     style.id = 'droidpy-native-toolbar-style';
-                                    style.textContent = 'html.droidpy-native-toolbar-active [data-legacy-workspace-chrome="true"]{display:none!important} html.droidpy-native-toolbar-active main[data-legacy-workspace-content="true"]{margin-top:calc(48px + var(--droidpy-statusbar-inset, 0px))!important}';
+                                    style.textContent = 'html.droidpy-native-toolbar-active [data-legacy-workspace-chrome="true"]{display:none!important} html.droidpy-native-toolbar-active main[data-legacy-workspace-content="true"]{margin-top:calc(48px + var(--droidpy-statusbar-inset, 0px))!important} html.droidpy-native-toolbar-active [data-native-tablet-execution-controls="true"]{position:fixed!important;top:calc(var(--droidpy-statusbar-inset, 0px) + 4px)!important;right:12px!important;z-index:1000!important;height:40px!important;display:flex!important;align-items:center!important}';
                                     document.head.appendChild(style);
                                   }
                                   root.classList.toggle('droidpy-native-toolbar-active', $nativeToolbarActive);
