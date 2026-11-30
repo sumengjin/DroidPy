@@ -33,7 +33,7 @@ import org.droidpy.app.ui.interaction.GestureCoordinator
 import org.droidpy.app.ui.interaction.GestureOwner
 import org.droidpy.app.ui.theme.DroidPySpace
 
-enum class DroidPyWorkspacePane { EDITOR, TERMINAL, FILES }
+enum class DroidPyWorkspacePane { EDITOR, TERMINAL }
 
 /**
  * Divider movement is measured against the width actually shared by the panes.
@@ -54,7 +54,6 @@ fun DroidPyAdaptiveWorkspace(
     activePane: DroidPyWorkspacePane,
     editorContent: @Composable () -> Unit,
     terminalContent: @Composable () -> Unit,
-    filesContent: @Composable () -> Unit = {},
     splitEnabled: Boolean = true,
     splitRatio: Float = 0.58f,
     onSplitRatioChange: (Float) -> Unit = {},
@@ -65,10 +64,7 @@ fun DroidPyAdaptiveWorkspace(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        // File browsing is a focused single-pane task; editor/terminal retain
-        // the tablet split workspace without squeezing the file list.
-        val useSplit = splitEnabled && activePane != DroidPyWorkspacePane.FILES &&
-            isLandscape && maxWidth >= 840.dp
+        val useSplit = splitEnabled && isLandscape && maxWidth >= 840.dp
         val workspaceHeight = maxHeight
         var localSplitRatio by rememberSaveable { mutableFloatStateOf(splitRatio.coerceIn(0.32f, 0.72f)) }
         var committedRatio by rememberSaveable { mutableFloatStateOf(splitRatio.coerceIn(0.32f, 0.72f)) }
@@ -145,7 +141,6 @@ fun DroidPyAdaptiveWorkspace(
                 when (activePane) {
                     DroidPyWorkspacePane.EDITOR -> editorContent()
                     DroidPyWorkspacePane.TERMINAL -> terminalContent()
-                    DroidPyWorkspacePane.FILES -> filesContent()
                 }
             }
         }
