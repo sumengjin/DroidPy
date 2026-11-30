@@ -37,6 +37,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
+import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -99,7 +100,8 @@ fun NativeTerminalScreen(
     var errorText by remember(bridge) { mutableStateOf<String?>(null) }
     var paused by remember { mutableStateOf(false) }
     var confirmClose by remember { mutableStateOf(false) }
-    val terminalViewRef = remember { mutableStateOf<DroidPyTerminalView?>(null) }
+    val terminalViewRef = remember { mutableStateOf<TerminalView?>(null) }
+    val terminalInputHostRef = remember { mutableStateOf<DroidPyTerminalInputHost?>(null) }
     val controlKeyState = remember { mutableStateOf(false) }
     val altKeyState = remember { mutableStateOf(false) }
     val shiftKeyState = remember { mutableStateOf(false) }
@@ -149,14 +151,13 @@ fun NativeTerminalScreen(
         object : TerminalViewClient {
             override fun onScale(scale: Float): Float = scale.coerceIn(0.65f, 2.5f)
             override fun onSingleTapUp(e: MotionEvent) {
-                val view = terminalViewRef.value ?: return
-                view.post {
-                    view.requestFocus()
+                val host = terminalInputHostRef.value ?: return
+                host.post {
+                    host.requestFocus()
                     val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-                    // Recreate the terminal InputConnection after focus changes so Gboard/IME
-                    // sends characters, Enter and Delete to TerminalView instead of a stale target.
-                    imm.restartInput(view)
-                    imm.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+                    // The wrapper owns the IME connection; Termux TerminalView remains the renderer.
+                    imm.restartInput(host)
+                    imm.showSoftInput(host, InputMethodManager.SHOW_IMPLICIT)
                 }
             }
             override fun shouldBackButtonBeMappedToEscape(): Boolean = true
@@ -174,10 +175,10 @@ fun NativeTerminalScreen(
             override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean = false
             override fun onEmulatorSet() {
                 terminalViewRef.value?.post {
-                    terminalViewRef.value?.requestFocus()
-                    val view = terminalViewRef.value ?: return@post
-                    (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).restartInput(view)
-                    view.onScreenUpdated()
+                    terminalViewRef.value?.onScreenUpdated()
+                    val host = terminalInputHostRef.value ?: return@post
+                    host.requestFocus()
+                    (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).restartInput(host)
                 }
             }
             override fun logError(tag: String, message: String) {}
@@ -267,31 +268,33 @@ fun NativeTerminalScreen(
             AndroidView(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 factory = { viewContext ->
-                    DroidPyTerminalView(viewContext).apply {
+                    val terminalView = TerminalView(viewContext, null).apply {
                         setTerminalViewClient(viewClient)
                         setTextSize(14)
                         setTypeface(Typeface.MONOSPACE)
                         setBackgroundColor(Color.rgb(12, 14, 18))
-                        isFocusable = true
-                        isFocusableInTouchMode = true
                         isClickable = true
-                        terminalViewRef.value = this
-                        try {
-                            val created = bridge.createNativeTerminalSession(sessionClient)
-                            if (created == null) {
-                                errorText = busyLabel
-                            } else {
-                                session = created
-                                attachSession(created)
-                            }
-                        } catch (error: Exception) {
-                            errorText = error.message ?: unavailableLabel
-                        }
                     }
+                    val host = DroidPyTerminalInputHost(viewContext, terminalView) { session }
+                    terminalViewRef.value = terminalView
+                    terminalInputHostRef.value = host
+                    try {
+                        val created = bridge.createNativeTerminalSession(sessionClient)
+                        if (created == null) {
+                            errorText = busyLabel
+                        } else {
+                            session = created
+                            terminalView.attachSession(created)
+                        }
+                    } catch (error: Exception) {
+                        errorText = error.message ?: unavailableLabel
+                    }
+                    host
                 },
-                update = { view ->
-                    terminalViewRef.value = view
-                    session?.let { if (view.mTermSession !== it) view.attachSession(it) }
+                update = { host ->
+                    terminalViewRef.value = host.terminalView
+                    terminalInputHostRef.value = host
+                    session?.let { if (host.terminalView.mTermSession !== it) host.terminalView.attachSession(it) }
                 }
             )
             errorText?.let {
