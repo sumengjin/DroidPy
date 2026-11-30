@@ -976,30 +976,12 @@ class MainActivity : AppCompatActivity() {
          */
         @JavascriptInterface
         fun persistNativeWorkspaceSnapshot(json: String): Boolean {
-            if (json.isBlank() || json.length > 8 * 1024 * 1024) return false
+            if (json.isBlank() || json.length > NativeWorkspaceSnapshotWriter.MAX_SNAPSHOT_BYTES) return false
             val future = stateIoExecutor.submit<Boolean> {
-                try {
-                    val parsed = JSONObject(json)
-                    if (parsed.optJSONArray("files") == null) return@submit false
-                    val bytes = json.toByteArray(Charsets.UTF_8)
-                    if (bytes.size > 8 * 1024 * 1024) return@submit false
-                    val target = File(filesDir, LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE)
-                    val temp = File(filesDir, "${LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE}.native-save.tmp")
-                    try {
-                        java.io.FileOutputStream(temp).use { output ->
-                            output.write(bytes)
-                            output.flush()
-                            output.fd.sync()
-                        }
-                        android.system.Os.rename(temp.absolutePath, target.absolutePath)
-                        true
-                    } catch (_: Exception) {
-                        temp.delete()
-                        false
-                    }
-                } catch (_: Exception) {
-                    false
-                }
+                NativeWorkspaceSnapshotWriter.write(
+                    File(filesDir, LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE),
+                    json
+                )
             }
             return try {
                 future.get(30, java.util.concurrent.TimeUnit.SECONDS)
@@ -1351,16 +1333,12 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun writePersistedState(json: String) {
             stateIoExecutor.execute {
-                try {
-                    val target = File(filesDir, "droidpy_ide_state.json")
-                    val tmp = File(filesDir, "droidpy_ide_state.json.tmp")
-                    tmp.writeText(json, Charsets.UTF_8)
-                    if (!tmp.renameTo(target)) {
-                        target.writeText(json, Charsets.UTF_8)
-                        tmp.delete()
-                    }
-                } catch (_: Exception) {
-                }
+                val target = File(filesDir, "droidpy_ide_state.json")
+                // Never replace the last known-good workspace with malformed or partial JSON.
+                // The native writer validates the workspace, fsyncs a same-directory temp file,
+                // then atomically swaps it into place.
+                if (!NativeWorkspaceSnapshotWriter.write(target, json)) return@execute
+
                 if (hasStoragePermission()) {
                     try {
                         // The shared-storage recovery copy must not contain the per-install bridge credential.
@@ -1371,12 +1349,8 @@ class MainActivity : AppCompatActivity() {
                         }.toString()
                         val backupDir = File(Environment.getExternalStorageDirectory(), "DroidPy/.droidpy_backup").apply { mkdirs() }
                         val backup = File(backupDir, "droidpy_ide_state.json")
-                        val backupTmp = File(backupDir, "droidpy_ide_state.json.tmp")
-                        backupTmp.writeText(backupJson, Charsets.UTF_8)
-                        if (!backupTmp.renameTo(backup)) {
-                            backup.writeText(backupJson, Charsets.UTF_8)
-                            backupTmp.delete()
-                        }
+                        // Keep the shared recovery copy on the same validated atomic-write path.
+                        NativeWorkspaceSnapshotWriter.write(backup, backupJson)
                     } catch (_: Exception) {
                     }
                 }
