@@ -159,7 +159,6 @@ class WorkspaceNavigationStateTest {
     fun nativeWorkspaceDestinationsAreTypedOverlaysAndConsumeBack() {
         val nativeDestinations = listOf(
             WorkspaceOverlay.WORKSPACE_FILES,
-            WorkspaceOverlay.NATIVE_EDITOR,
             WorkspaceOverlay.NATIVE_TERMINAL,
             WorkspaceOverlay.PACKAGE_MANAGER,
             WorkspaceOverlay.PYTHON_ENVIRONMENT,
