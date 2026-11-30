@@ -341,6 +341,7 @@
 
 
 ### N10 原生 Termux 終端機第一階段（2026-11-29）
+- 歷史階段：此處記錄第一版 HTTP 串流原生終端；目前已由 N11 的真正 PTY + Termux TerminalView 取代，以下內容只保留當時的實作背景，不代表現行原生終端能力。
 - 新增 Compose 原生終端機畫面，從原生設定「工作區與操作」分類提供直接入口；不再要求使用者依賴 WebView 終端機 UI 才能操作 Termux。
 - 指令執行沿用既有 EmbeddedTermuxBridge 的 /shell-stream，以 NDJSON 逐段顯示 stdout 並讀取完成事件/退出碼；沒有另建 Python 執行程序或改變現有 workspace staging。
 - 執行中輸入沿用 /stdin；停止、暫停、繼續分別呼叫既有 /stop、/pause、/resume，與原生及舊 UI 共用同一個 active process 鎖及生命週期。
