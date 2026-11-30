@@ -62,11 +62,15 @@ private fun storageBytes(value: Long): String {
 fun NativeStorageManagerScreen(
     endpoint: String, token: String, locale: String, onClose: () -> Unit,
     onRequestPermission: () -> Unit, refreshKey: Int,
+    initialPath: String = "DroidPy",
+    screenTitle: String? = null,
+    showStorageTools: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val zh = locale.startsWith("zh")
     val scope = rememberCoroutineScope()
-    var currentPath by remember { mutableStateOf("DroidPy") }
+    val canMutateCurrentPath = currentPathIsInsideDroidPy(initialPath)
+    var currentPath by remember(initialPath) { mutableStateOf(initialPath) }
     var entries by remember { mutableStateOf(emptyList<StorageEntry>()) }
     var rootPath by remember { mutableStateOf("") }
     var granted by remember { mutableStateOf(false) }
@@ -117,7 +121,7 @@ fun NativeStorageManagerScreen(
     LaunchedEffect(endpoint, token, refreshKey) { refresh() }
     BackHandler(enabled = true) {
         if (editorPath != null) { editorPath = null; editorText = "" }
-        else if (currentPath != "DroidPy" && currentPath.isNotBlank()) {
+        else if (currentPath != initialPath) {
             currentPath = currentPath.substringBeforeLast('/', "")
             scope.launch { refresh() }
         } else onClose()
@@ -125,7 +129,7 @@ fun NativeStorageManagerScreen(
 
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(if (zh) "原生儲存管理" else "Native storage manager", style = MaterialTheme.typography.titleLarge)
+            Text(screenTitle ?: if (zh) "原生儲存管理" else "Native storage manager", style = MaterialTheme.typography.titleLarge)
             Text(rootPath + if (currentPath.isBlank()) "" else "/$currentPath", style = MaterialTheme.typography.bodySmall)
             Text(
                 (if (zh) "可用空間 " else "Free ") + storageBytes(freeBytes) + " / " + storageBytes(totalBytes),
@@ -141,12 +145,14 @@ fun NativeStorageManagerScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(enabled = !busy, onClick = { scope.launch { refresh() } }) { Text(if (zh) "重新整理" else "Refresh") }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(newFolder, { newFolder = it }, Modifier.weight(1f), singleLine = true, label = { Text(if (zh) "新資料夾名稱" else "New folder") })
-                    Button(enabled = !busy && newFolder.isNotBlank() && !newFolder.contains('/') && !newFolder.contains(".."), onClick = {
-                        val target = listOf(currentPath, newFolder.trim()).filter(String::isNotBlank).joinToString("/")
-                        scope.launch { perform("/sdcard/mkdir", JSONObject().put("path", target), if (zh) "資料夾已建立" else "Folder created"); newFolder = "" }
-                    }) { Text(if (zh) "建立" else "Create") }
+                if (canMutateCurrentPath) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(newFolder, { newFolder = it }, Modifier.weight(1f), singleLine = true, label = { Text(if (zh) "新資料夾名稱" else "New folder") })
+                        Button(enabled = !busy && newFolder.isNotBlank() && !newFolder.contains('/') && !newFolder.contains(".."), onClick = {
+                            val target = listOf(currentPath, newFolder.trim()).filter(String::isNotBlank).joinToString("/")
+                            scope.launch { perform("/sdcard/mkdir", JSONObject().put("path", target), if (zh) "資料夾已建立" else "Folder created"); newFolder = "" }
+                        }) { Text(if (zh) "建立" else "Create") }
+                    }
                 }
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     items(entries, key = { it.path }) { entry ->
@@ -166,29 +172,34 @@ fun NativeStorageManagerScreen(
                                 Text((if (entry.directory) "📁 " else "📄 ") + entry.name)
                                 if (!entry.directory) Text(storageBytes(entry.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            TextButton(enabled = !busy, onClick = { deleteTarget = entry }) { Text(if (zh) "刪除" else "Delete") }
+                            TextButton(
+                                enabled = !busy && currentPathIsInsideDroidPy(entry.path),
+                                onClick = { deleteTarget = entry }
+                            ) { Text(if (zh) "刪除" else "Delete") }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
-                OutlinedButton(enabled = !busy, onClick = {
-                    scope.launch {
-                        busy = true
-                        try {
-                            val result = storageRequest(endpoint, token, "/storage/cleanup", "POST", JSONObject())
-                            message = (if (zh) "清理完成，釋放 " else "Cleanup complete, freed ") + storageBytes(result.optLong("freedBytes"))
-                            refresh()
-                        } catch (e: Exception) { message = e.message ?: "Cleanup failed" }
-                        finally { busy = false }
-                    }
-                }) { Text(if (zh) "清理暫存與快取" else "Clean temporary files and cache") }
-                Text(if (zh) "應用程式儲存用量" else "App storage usage", style = MaterialTheme.typography.titleSmall)
-                Text(appUsage, style = MaterialTheme.typography.bodySmall)
+                if (showStorageTools) {
+                    OutlinedButton(enabled = !busy, onClick = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                val result = storageRequest(endpoint, token, "/storage/cleanup", "POST", JSONObject())
+                                message = (if (zh) "清理完成，釋放 " else "Cleanup complete, freed ") + storageBytes(result.optLong("freedBytes"))
+                                refresh()
+                            } catch (e: Exception) { message = e.message ?: "Cleanup failed" }
+                            finally { busy = false }
+                        }
+                    }) { Text(if (zh) "清理暫存與快取" else "Clean temporary files and cache") }
+                    Text(if (zh) "應用程式儲存用量" else "App storage usage", style = MaterialTheme.typography.titleSmall)
+                    Text(appUsage, style = MaterialTheme.typography.bodySmall)
+                }
             } else {
                 Text(editorPath ?: "", style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(editorText, { editorText = it }, Modifier.weight(1f).fillMaxWidth(), minLines = 8)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(enabled = !busy, onClick = {
+                    Button(enabled = !busy && currentPathIsInsideDroidPy(editorPath ?: ""), onClick = {
                         val path = editorPath ?: return@Button
                         scope.launch { perform("/sdcard/write", JSONObject().put("path", path).put("content", editorText), if (zh) "檔案已儲存" else "File saved") }
                     }) { Text(if (zh) "儲存" else "Save") }
