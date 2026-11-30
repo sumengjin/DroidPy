@@ -19,7 +19,6 @@ import {
   Sparkles,
   Download,
   BookOpen,
-  Smartphone,
 } from 'lucide-react';
 import { registerSW } from 'virtual:pwa-register';
 import { DEFAULT_FILES, STARTER_EXAMPLES } from './data/defaultFiles';
@@ -2441,6 +2440,18 @@ export default function App() {
       setMobileTab('editor');
       window.DroidPyNative?.completeNativeWorkspaceFileSelection?.(requestId, true, fileId);
     };
+    const onExternalPythonFileOpen = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ name?: string; content?: string; externalPath?: string }>).detail;
+      const name = typeof detail?.name === 'string' ? detail.name.trim() : '';
+      const content = typeof detail?.content === 'string' ? detail.content : '';
+      const externalPath = typeof detail?.externalPath === 'string' ? detail.externalPath.trim().replace(/^\\/+|\\/+$/g, '') : '';
+      if (!name.toLowerCase().endsWith('.py') || !externalPath || content.length > 2 * 1024 * 1024) return;
+      const pathParts = externalPath.split('/');
+      if (pathParts.some((part) => !part || part === '.' || part === '..') || externalPath.includes('\\\\')) return;
+      handleSaveWorkspaceFile(name, content, true, externalPath);
+      setMobileTab('editor');
+      setTabletPaneTab('editor');
+    };
     const onNativeWorkspaceMutated = (ev: Event) => {
       const detail = (ev as CustomEvent<{ snapshotJson?: string }>).detail;
       const raw = detail?.snapshotJson;
@@ -2464,9 +2475,11 @@ export default function App() {
       }
     };
     window.addEventListener('droidpy-native-select-file', onNativeWorkspaceSelect);
+    window.addEventListener('droidpy-open-external-python', onExternalPythonFileOpen);
     window.addEventListener('droidpy-native-workspace-mutated', onNativeWorkspaceMutated);
     return () => {
       window.removeEventListener('droidpy-native-select-file', onNativeWorkspaceSelect);
+      window.removeEventListener('droidpy-open-external-python', onExternalPythonFileOpen);
       window.removeEventListener('droidpy-native-workspace-mutated', onNativeWorkspaceMutated);
     };
   }, []);
@@ -3493,15 +3506,6 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { flushNativeStateNow(); window.DroidPyNative?.openNativeWorkspaceEditor?.(); }}
-                    aria-label={settings.locale.startsWith('zh') ? '原生編輯器' : 'Native editor'}
-                    title={settings.locale.startsWith('zh') ? '原生編輯器' : 'Native editor'}
-                    className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
-                  >
-                    <Smartphone className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => handleUpdateSettings({ showSymbolBar: !settings.showSymbolBar })}
                     aria-label={t('toolbar_symbol_bar_title')}
                     title={t('toolbar_symbol_bar_title')}
@@ -3660,15 +3664,6 @@ export default function App() {
                       className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
                     >
                       <BookOpen className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { flushNativeStateNow(); window.DroidPyNative?.openNativeWorkspaceEditor?.(); }}
-                      aria-label={settings.locale.startsWith('zh') ? '原生編輯器' : 'Native editor'}
-                      title={settings.locale.startsWith('zh') ? '原生編輯器' : 'Native editor'}
-                      className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
-                    >
-                      <Smartphone className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
