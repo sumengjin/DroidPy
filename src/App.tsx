@@ -3651,6 +3651,7 @@ export default function App() {
                       engine={executionEngine}
                       onChangeEngine={setExecutionEngine}
                       termuxConnected={termuxConnectionState === 'connected'}
+                      termuxPythonReady={termuxHealth?.hasPython === true && termuxHealth?.hasStoragePermission !== false}
                       embeddedMissingPython={Boolean(termuxHealth?.embedded && termuxHealth.hasPython === false)}
                       runStartedAt={runStartedAt}
                       lastDurationMs={lastDurationMs}
@@ -3672,6 +3673,7 @@ export default function App() {
                       activeFileId={activeFile.id}
                       linkedDirName={linkedDirHandle?.name ?? null}
                       termuxConnected={termuxConnectionState === 'connected'}
+                      termuxPythonReady={termuxHealth?.hasPython === true && termuxHealth?.hasStoragePermission !== false}
                       onPullFromTermux={() => syncFilesFromTermux(true)}
                       onLinkDirectory={handleLinkDirectory}
                       onSaveToDirectory={handleSaveToDirectory}
@@ -3690,6 +3692,7 @@ export default function App() {
                       onChangeSession={setCrawlerSession}
                       termuxConfig={termuxConfig}
                       termuxConnected={termuxConnectionState === 'connected'}
+                      termuxPythonReady={termuxHealth?.hasPython === true && termuxHealth?.hasStoragePermission !== false}
                       onSaveWorkspaceFile={handleSaveWorkspaceFile}
                       onNotify={showToast}
                     />
@@ -3808,6 +3811,7 @@ export default function App() {
                   engine={executionEngine}
                   onChangeEngine={setExecutionEngine}
                   termuxConnected={termuxConnectionState === 'connected'}
+                      termuxPythonReady={termuxHealth?.hasPython === true && termuxHealth?.hasStoragePermission !== false}
                   embeddedMissingPython={Boolean(termuxHealth?.embedded && termuxHealth.hasPython === false)}
                   runStartedAt={runStartedAt}
                   lastDurationMs={lastDurationMs}
@@ -3831,6 +3835,7 @@ export default function App() {
                 onChangeSession={setCrawlerSession}
                 termuxConfig={termuxConfig}
                 termuxConnected={termuxConnectionState === 'connected'}
+                      termuxPythonReady={termuxHealth?.hasPython === true && termuxHealth?.hasStoragePermission !== false}
                 onSaveWorkspaceFile={handleSaveWorkspaceFile}
                 onNotify={showToast}
               />
@@ -3844,6 +3849,7 @@ export default function App() {
                   showHeaderTitle={false}
                   linkedDirName={linkedDirHandle?.name ?? null}
                   termuxConnected={termuxConnectionState === 'connected'}
+                      termuxPythonReady={termuxHealth?.hasPython === true && termuxHealth?.hasStoragePermission !== false}
                   onPullFromTermux={() => syncFilesFromTermux(true)}
                   onLinkDirectory={handleLinkDirectory}
                   onSaveToDirectory={handleSaveToDirectory}
@@ -3977,6 +3983,7 @@ export default function App() {
         onClose={() => setShowLogsModal(false)}
         termuxConfig={termuxConfig}
         termuxConnected={termuxConnectionState === 'connected'}
+                      termuxPythonReady={termuxHealth?.hasPython === true && termuxHealth?.hasStoragePermission !== false}
         onNotify={showToast}
       />
 
