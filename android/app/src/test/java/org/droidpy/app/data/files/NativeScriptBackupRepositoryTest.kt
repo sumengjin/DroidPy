@@ -73,6 +73,27 @@ class NativeScriptBackupRepositoryTest {
     }
 
     @Test
+    fun exportsAndReimportsTheEstablishedV1Envelope() {
+        val directory = tempDirectory()
+        try {
+            val repository = NativeScriptBackupRepository(File(directory, "script_backups.json"))
+            val created = repository.create(sampleFiles(), "匯出相容", NativeBackupReason.MANUAL, 500L)
+            val backup = (created as NativeScriptBackupRepository.MutationResult.Updated).backups.single()
+            val exported = NativeScriptBackupExporter.encode(backup, 600L)
+            val root = org.json.JSONObject(exported)
+            assertEquals(NativeScriptBackupExporter.FORMAT, root.getString("format"))
+            assertEquals(600L, root.getLong("exportedAt"))
+            val imported = LegacyScriptBackupReader.readImportCandidate(exported)
+            assertTrue(imported is LegacyBackupImportReadResult.Valid)
+            val candidate = (imported as LegacyBackupImportReadResult.Valid).candidate
+            assertEquals("匯出相容", candidate.label)
+            assertEquals("print('繁體中文')", candidate.files.single().content)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun rejectsEmptyBackupWithoutCreatingStore() {
         val directory = tempDirectory()
         try {
