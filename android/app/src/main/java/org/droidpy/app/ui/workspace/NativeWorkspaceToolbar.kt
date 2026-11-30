@@ -26,21 +26,14 @@ fun NativeWorkspaceToolbar(
     onStop: () -> Unit,
     onToggleSplit: () -> Unit,
     showSplitAction: Boolean,
-    workspaceTransparency: Int = 35,
-    enable3dBg: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val isChinese = locale.startsWith("zh")
-    val surfaceAlpha = if (enable3dBg) {
-        1f - workspaceTransparency.coerceIn(0, 100) / 100f
-    } else {
-        1f
-    }
     Surface(
         modifier = modifier.fillMaxWidth().statusBarsPadding(),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = surfaceAlpha),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        tonalElevation = 1.dp,
+        shadowElevation = 1.dp
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().height(48.dp)
