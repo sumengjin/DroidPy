@@ -1438,6 +1438,70 @@ def clipboard_set(text):
             .put("message", "Read-only process scan; no Python process is terminated based on age.")
     }
 
+    /**
+     * A launcher file can survive an incomplete bootstrap or point to a broken runtime.
+     * Only report Python as installed after the embedded interpreter actually starts.
+     */
+    private fun probePythonVersion(): String? {
+        val binDir = File(usrDir, "bin")
+        val pyBin = listOf(
+            File(binDir, "python"),
+            File(binDir, "python3")
+        ).firstOrNull { it.isFile && it.canExecute() }
+            ?: binDir.listFiles()?.firstOrNull {
+                it.name.startsWith("python3.") &&
+                    !it.name.endsWith("-config") &&
+                    it.isFile &&
+                    it.canExecute()
+            }
+            ?: return null
+
+        var process: Process? = null
+        var outputFile: File? = null
+        return try {
+            val tmpDir = File(workspaceDir.parentFile!!, "tmp").apply { mkdirs() }
+            outputFile = File.createTempFile("droidpy-python-health-", ".txt", tmpDir)
+            val pb = ProcessBuilder(
+                pyBin.absolutePath,
+                "-c",
+                "import sys; print('.'.join(str(part) for part in sys.version_info[:3]))"
+            )
+            pb.directory(workspaceDir)
+            pb.redirectErrorStream(true)
+            pb.redirectOutput(outputFile)
+            pb.environment().putAll(buildEnv())
+            process = pb.start()
+            val finished = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                process.waitFor(6, TimeUnit.SECONDS)
+            } else {
+                process.waitFor()
+                true
+            }
+            if (!finished) {
+                process.destroy()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                    !process.waitFor(1, TimeUnit.SECONDS)
+                ) {
+                    process.destroyForcibly()
+                }
+                null
+            } else if (process.exitValue() != 0 || !outputFile.isFile) {
+                null
+            } else {
+                outputFile.readText(Charsets.UTF_8)
+                    .lineSequence()
+                    .map { it.trim() }
+                    .firstOrNull { it.matches(Regex("\\d+\\.\\d+\\.\\d+")) }
+            }
+        } catch (error: Exception) {
+            appendNativeLog("Health", "Python runtime probe failed: ${error.javaClass.simpleName}: ${error.message}")
+            null
+        } finally {
+            try { process?.destroy() } catch (_: Exception) {}
+            try { outputFile?.delete() } catch (_: Exception) {}
+        }
+    }
+
     private fun buildEnv(): Map<String, String> {
         val homeDir = workspaceDir.parentFile!!
         val wrapperBin = ensurePrefixWrappers().absolutePath
@@ -2054,13 +2118,10 @@ def clipboard_set(text):
 
             when {
                 method == "GET" && path == "/health" -> {
-                    val binDir = File(usrDir, "bin")
-                    val pyBin = listOf(File(binDir, "python"), File(binDir, "python3")).firstOrNull {
-                        it.isFile && it.canExecute()
-                    } ?: binDir.listFiles()?.firstOrNull {
-                        it.name.startsWith("python3.") && !it.name.endsWith("-config") && it.isFile && it.canExecute()
-                    }
-                    val hasPython = pyBin != null
+                    // File presence alone is not proof of a working interpreter.
+                    // Verify the executable and its runtime libraries before showing "Ready".
+                    val pythonVersion = probePythonVersion()
+                    val hasPython = pythonVersion != null
 
                     val pipInventory = collectInstalledPipInventory()
                     val pipList = pipInventory.names
@@ -2077,7 +2138,7 @@ def clipboard_set(text):
                         .put("streaming", true)
                         .put("embedded", true)
                         .put("hasPython", hasPython)
-                        .put("pythonVersion", if (hasPython) "Termux Embedded" else "Bootstrap Ready")
+                        .put("pythonVersion", pythonVersion?.let { "Python $it" } ?: "Python not initialized")
                         .put("arch", System.getProperty("os.arch") ?: "aarch64")
                         .put("hasClang", File(usrDir, "bin/clang").exists())
                         .put("hasFfmpeg", File(usrDir, "bin/ffmpeg").exists())
