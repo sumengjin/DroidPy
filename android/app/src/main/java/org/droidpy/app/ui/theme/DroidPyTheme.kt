@@ -35,6 +35,15 @@ data class DroidPyMotion(
 val DroidPySpace = DroidPyDimensions()
 val DroidPyMotionTokens = DroidPyMotion()
 
+/** Shared alpha mapping for native workspace paper surfaces. */
+fun workspaceSurfaceColor(
+    surface: Color,
+    workspaceTransparency: Int,
+    enable3dBg: Boolean,
+): Color = surface.copy(
+    alpha = if (enable3dBg) 1f - workspaceTransparency.coerceIn(0, 100) / 100f else 1f
+)
+
 private val DroidPyShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
     small = RoundedCornerShape(10.dp),
