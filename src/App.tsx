@@ -2439,6 +2439,9 @@ export default function App() {
       setActiveFileId(fileId);
       setMobileTab('editor');
       setTabletPaneTab('editor');
+      // Opening a file returns from the file-management destination. Restore
+      // the user's previous landscape split instead of leaving the editor alone.
+      tabletWorkspace.restoreSplitAfterNavigation();
       window.DroidPyNative?.completeNativeWorkspaceFileSelection?.(requestId, true, fileId);
     };
     const onExternalPythonFileOpen = (ev: Event) => {
@@ -2452,6 +2455,9 @@ export default function App() {
       handleSaveWorkspaceFile(name, content, true, externalPath);
       setMobileTab('editor');
       setTabletPaneTab('editor');
+      // Keep the editor/terminal workbench split when returning from the
+      // general storage browser after opening an external Python file.
+      tabletWorkspace.restoreSplitAfterNavigation();
     };
     const onNativeWorkspaceMutated = (ev: Event) => {
       const detail = (ev as CustomEvent<{ snapshotJson?: string }>).detail;
