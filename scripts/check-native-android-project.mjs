@@ -171,7 +171,7 @@ const nativeTerminalBridge = read('android/app/src/main/java/org/droidpy/app/Emb
 const nativeSettingsPreferences = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeSettingsPreferences.kt');
 const terminalAppGradle = read('android/app/build.gradle.kts');
 const androidSettings = read('android/settings.gradle.kts');
-assert.ok(activity.includes('import org.droidpy.app.ui.settings.NativeTerminalScreen') && activity.includes('"terminal" -> localBridge?.let'), 'Native terminal must be wired into the Compose manager route');
+assert.ok(activity.includes('import org.droidpy.app.ui.settings.NativeTerminalScreen') && activity.includes('private fun NativeTerminalWorkspaceContent') && activity.includes('"native-editor-prototype", "terminal" -> DroidPyAdaptiveWorkspace'), 'Native terminal must be wired into the adaptive Compose workspace panes');
 assert.ok(nativeSettingsPreferences.includes('onOpenManager("terminal")'), 'Native terminal must have a reachable workspace settings entry');
 assert.ok(nativeTerminal.includes('AndroidView') && nativeTerminal.includes('TerminalView') && nativeTerminal.includes('TerminalSession'), 'Native terminal must render the Termux PTY emulator through Android View interop');
 assert.ok(nativeTerminal.includes('setTerminalViewClient') && nativeTerminal.includes('attachSession'), 'Native terminal must attach a real Termux terminal session to the native view');
