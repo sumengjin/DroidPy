@@ -3531,7 +3531,7 @@ export default function App() {
               // The full-screen paper layer is the sole transparency surface.
               // Keep tablet panes transparent to avoid compositing alpha twice.
             >
-              <div className="flex items-center justify-between gap-2 px-2 pt-1 h-9 bg-transparent shrink-0">
+              <div className="flex h-9 min-h-9 items-center justify-between gap-2 px-2 py-0 bg-transparent shrink-0">
                 <div className="min-w-0 flex-1 flex items-center gap-2 overflow-hidden px-1">
                   <Code2 className="w-[18px] h-[18px] shrink-0 text-[var(--ide-accent-text)]" />
                   <span className="min-w-0 truncate text-xs font-mono text-[var(--ide-text)]" title={activeFile.name}>
@@ -3554,7 +3554,7 @@ export default function App() {
                     data-dp-search-trigger="true"
                     aria-label={t('toolbar_search_title')}
                     title={t('toolbar_search_title')}
-                    className="min-h-[32px] min-w-[32px] p-1 inline-flex items-center justify-center rounded-md text-[var(--ide-text-muted)] hover:text-[var(--ide-text)]"
+                    className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
                   >
                     <Search className="w-[18px] h-[18px]" />
                   </button>
@@ -3584,7 +3584,7 @@ export default function App() {
                     aria-label={t('toolbar_symbol_bar_title')}
                     title={t('toolbar_symbol_bar_title')}
                     aria-pressed={settings.showSymbolBar}
-                    className={`min-h-[32px] min-w-[32px] p-1 inline-flex items-center justify-center rounded-md ${
+                    className={`h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl transition-colors ${
                       settings.showSymbolBar
                         ? 'text-[var(--ide-accent-text)]'
                         : 'text-[var(--ide-text-muted)]'
