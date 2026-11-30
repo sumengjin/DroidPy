@@ -2438,6 +2438,7 @@ export default function App() {
       }
       setActiveFileId(fileId);
       setMobileTab('editor');
+      setTabletPaneTab('editor');
       window.DroidPyNative?.completeNativeWorkspaceFileSelection?.(requestId, true, fileId);
     };
     const onExternalPythonFileOpen = (ev: Event) => {
