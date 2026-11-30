@@ -1935,6 +1935,18 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 appendActivityLog("WebView", "Main document load finished: ${url ?: "(unknown)"}")
+                // A page navigation replaces documentElement and clears classes
+                // previously applied by Compose SideEffect. Re-apply the native
+                // workspace marker after every completed WebView document load so
+                // the legacy body-level TabletSplitLayout portal cannot reappear
+                // as a duplicate divider over the Compose workspace.
+                val loadedNativeRoute = nativeWorkspaceRoute(workspaceNavigationState.snapshot.overlay)
+                val nativeWorkspaceVisibleAfterLoad =
+                    loadedNativeRoute == "native-editor-prototype" || loadedNativeRoute == "terminal"
+                webView.evaluateJavascript(
+                    "document.documentElement.classList.toggle('droidpy-native-workspace-active', ${nativeWorkspaceVisibleAfterLoad})",
+                    null
+                )
                 webView.evaluateJavascript(
                     """
                     (function() {
