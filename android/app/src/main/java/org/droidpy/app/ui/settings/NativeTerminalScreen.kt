@@ -37,7 +37,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
-import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -100,7 +99,7 @@ fun NativeTerminalScreen(
     var errorText by remember(bridge) { mutableStateOf<String?>(null) }
     var paused by remember { mutableStateOf(false) }
     var confirmClose by remember { mutableStateOf(false) }
-    val terminalViewRef = remember { mutableStateOf<TerminalView?>(null) }
+    val terminalViewRef = remember { mutableStateOf<DroidPyTerminalView?>(null) }
     val controlKeyState = remember { mutableStateOf(false) }
     val altKeyState = remember { mutableStateOf(false) }
     val shiftKeyState = remember { mutableStateOf(false) }
@@ -268,7 +267,7 @@ fun NativeTerminalScreen(
             AndroidView(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 factory = { viewContext ->
-                    TerminalView(viewContext, null).apply {
+                    DroidPyTerminalView(viewContext).apply {
                         setTerminalViewClient(viewClient)
                         setTextSize(14)
                         setTypeface(Typeface.MONOSPACE)
