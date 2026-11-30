@@ -292,7 +292,7 @@ assert.ok(nativeStreamShell.indexOf('val reserved = synchronized(activeProcessLo
 assert.ok(nativeStreamShell.indexOf('out.write((') < nativeStreamShell.indexOf('beforeStart?.invoke()'), 'native stream readiness must be sent only after reserving the operation, but before staging');
 assert.ok(androidBuilder.includes('writeFileAtomically(target, bytes)') && androidBuilder.includes('committed.contentEquals(bytes)'), 'native Bridge must verify the committed file bytes before execution');
 assert.ok(generated.includes('committed.read() != content.encode("utf-8")'), 'external Bridge must verify committed file bytes before execution');
-assert.ok(androidBuilder.includes('var snapshot = synchronized(activeProcessLock)') && androidBuilder.includes('Triple(activeProcess, activeTerminalSession, activeProcessStarting)'), 'native Stop must atomically snapshot the process, PTY session and starting state');
+assert.ok(androidBuilder.includes('var snapshot = synchronized(activeProcessLock)') && androidBuilder.includes('Pair(activeProcess, activeProcessStarting)'), 'native Stop must atomically snapshot the active process and starting state');
 const runLoggingSource = await readFile('src/App.tsx', 'utf8');
 assert.ok(runLoggingSource.includes('${entryFile.name} exited with code ${res.exitCode}'));
 assert.ok(runLoggingSource.includes('Finished ${entryFile.name}'));
@@ -422,7 +422,7 @@ assert.ok(androidBuilder.includes('Stop arrived during process launch'));
 const streamReservation = androidBuilder.indexOf('activeProcessStarting = true', streamShellStart);
 const streamHeaders = androidBuilder.indexOf('HTTP/1.1 200 OK', streamShellStart);
 assert.ok(streamReservation >= 0 && streamHeaders > streamReservation, 'native process start must be reserved before acknowledging the stream');
-const streamReservationGuard = androidBuilder.indexOf('if (activeProcess != null || activeTerminalSession != null || activeProcessStarting)', streamShellStart);
+const streamReservationGuard = androidBuilder.indexOf('if (activeProcess != null || activeProcessStarting)', streamShellStart);
 const workspaceStageCall = androidBuilder.indexOf('beforeStart?.invoke()', streamShellStart);
 assert.ok(streamReservationGuard >= 0 && streamReservationGuard < workspaceStageCall, 'overlapping streamed operations must be rejected before touching workspace files');
 assert.ok(androidBuilder.includes('Rejected overlapping streamed operation'));
