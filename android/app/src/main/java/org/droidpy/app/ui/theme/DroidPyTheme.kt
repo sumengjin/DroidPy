@@ -75,6 +75,10 @@ private val palettes = mapOf(
 private fun paletteFor(themeId: String, systemDark: Boolean): ThemePalette =
     palettes[themeId] ?: palettes[if (systemDark) "dark" else "light"]!!
 
+/** Returns whether Android system-bar icons should use a light foreground. */
+fun isDroidPyDarkPalette(themeId: String): Boolean =
+    palettes[themeId]?.dark ?: (themeId == "dark")
+
 @Composable
 fun DroidPyTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
