@@ -79,7 +79,8 @@ fun NativeTerminalScreen(
     token: String,
     locale: String,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    workspaceTransparency: Int = 35
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -216,7 +217,12 @@ fun NativeTerminalScreen(
         }
     }
 
-    Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+    Surface(
+        modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.surface.copy(
+            alpha = 1f - workspaceTransparency.coerceIn(0, 100) / 100f
+        )
+    ) {
         Column(Modifier.fillMaxSize().padding(DroidPySpace.medium), verticalArrangement = Arrangement.spacedBy(DroidPySpace.small)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
@@ -271,7 +277,6 @@ fun NativeTerminalScreen(
                         setTerminalViewClient(viewClient)
                         setTextSize(14)
                         setTypeface(Typeface.MONOSPACE)
-                        setBackgroundColor(Color.rgb(12, 14, 18))
                         isClickable = true
                     }
                     val host = DroidPyTerminalInputHost(viewContext, terminalView) { session }
