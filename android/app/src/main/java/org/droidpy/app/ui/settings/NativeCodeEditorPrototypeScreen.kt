@@ -2,6 +2,7 @@ package org.droidpy.app.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.horizontalScroll
@@ -9,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -27,6 +29,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -54,7 +57,8 @@ fun NativeCodeEditorPrototypeScreen(
     modifier: Modifier = Modifier,
     fontSizeSp: Int = 14,
     tabSize: Int = 4,
-    showSymbolBar: Boolean = true
+    showSymbolBar: Boolean = true,
+    wordWrap: Boolean = true
 ) {
     val strings = NativeSettingsStrings(locale)
     var draft by remember(file.id, file.updatedAt, file.content, initialDraft) {
@@ -155,24 +159,39 @@ fun NativeCodeEditorPrototypeScreen(
             }
         }
 
-        OutlinedTextField(
-            value = TextFieldValue(text = draft.content, selection = selection),
-            onValueChange = { fieldValue ->
-                selection = fieldValue.selection
-                val nextDraft = draft.withContent(fieldValue.text)
-                draft = nextDraft
-                onDraftChanged(nextDraft)
-            },
-            enabled = !savePending,
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            textStyle = MaterialTheme.typography.bodyLarge.copy(
-                fontFamily = FontFamily.Monospace,
-                fontSize = fontSizeSp.coerceIn(11, 22).sp
-            ),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
-            maxLines = Int.MAX_VALUE,
-            label = { Text(file.name) }
+        Text(
+            file.name,
+            modifier = Modifier.padding(bottom = 6.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        Surface(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            BasicTextField(
+                value = TextFieldValue(text = draft.content, selection = selection),
+                onValueChange = { fieldValue ->
+                    selection = fieldValue.selection
+                    val nextDraft = draft.withContent(fieldValue.text)
+                    draft = nextDraft
+                    onDraftChanged(nextDraft)
+                },
+                enabled = !savePending,
+                modifier = Modifier.fillMaxSize().padding(12.dp),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = fontSizeSp.coerceIn(11, 22).sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                ),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
+                maxLines = Int.MAX_VALUE,
+                softWrap = wordWrap
+            )
+        }
 
         val caretOffset = selection.end.coerceIn(0, draft.content.length)
         val caretPrefix = draft.content.substring(0, caretOffset)
