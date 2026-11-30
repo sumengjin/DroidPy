@@ -1760,6 +1760,14 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                         val nativeManagerRoute = nativeWorkspaceRoute(nativeWorkspaceNavigation.overlay)
+                        SideEffect {
+                            val nativeEditorWorkspaceVisible =
+                                nativeManagerRoute == "native-editor-prototype" || nativeManagerRoute == "terminal"
+                            webView.evaluateJavascript(
+                                "document.documentElement.classList.toggle('droidpy-native-workspace-active', $nativeEditorWorkspaceVisible)",
+                                null
+                            )
+                        }
                         when (nativeManagerRoute) {
                             "workspace" -> NativeWorkspaceFilesScreen(
                                 snapshotFile = File(filesDir, LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE),
