@@ -797,18 +797,20 @@ export default function App() {
     }
   }, [sandboxPackages]);
 
+  const createWorkspaceSnapshotJson = useCallback(() => JSON.stringify({
+    files: filesRef.current,
+    activeFileId: activeFileIdRef.current,
+    editorHistoryIds: editorHistoryIdsRef.current,
+    settings: settingsRef.current,
+    executionEngine: executionEngineRef.current,
+    termuxConfig: termuxConfigRef.current,
+    crawlerSession: crawlerSessionRef.current,
+    sandboxPackages: sandboxPackagesRef.current,
+  }), []);
+
   const flushNativeStateNow = useCallback(() => {
     try {
-      const snapshot = JSON.stringify({
-        files: filesRef.current,
-        activeFileId: activeFileIdRef.current,
-        editorHistoryIds: editorHistoryIdsRef.current,
-        settings: settingsRef.current,
-        executionEngine: executionEngineRef.current,
-        termuxConfig: termuxConfigRef.current,
-        crawlerSession: crawlerSessionRef.current,
-        sandboxPackages: sandboxPackagesRef.current,
-      });
+      const snapshot = createWorkspaceSnapshotJson();
       // Native Compose receives the live in-memory workspace independently
       // of the delayed disk snapshot. React/localStorage remains the owner.
       window.DroidPyNative?.syncNativeWorkspaceSnapshot?.(snapshot);
@@ -816,7 +818,7 @@ export default function App() {
     } catch {
       // ignore bridge errors
     }
-  }, []);
+  }, [createWorkspaceSnapshotJson]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -2344,9 +2346,56 @@ export default function App() {
     [activeFile.id]
   );
 
+  const applyNativeWorkspaceFileMutation = useCallback((
+    operation: 'create' | 'rename' | 'delete',
+    fileId: string,
+    name: string,
+    content = ''
+  ): boolean | null => {
+    const mutate = window.DroidPyNative?.mutateNativeWorkspaceFile;
+    if (!mutate) return null;
+    try {
+      const response = JSON.parse(mutate(
+        operation, fileId, name, content, createWorkspaceSnapshotJson()
+      )) as { ok?: boolean; reason?: string; snapshotJson?: string };
+      if (!response.ok || !response.snapshotJson) {
+        showToast(t('files_clipboard_err'));
+        return false;
+      }
+      const snapshot = JSON.parse(response.snapshotJson) as PersistedIdeSnapshot;
+      if (!Array.isArray(snapshot.files) || snapshot.files.length === 0) {
+        showToast(t('files_clipboard_err'));
+        return false;
+      }
+      const nextFiles = upgradeLegacyDefaultFiles(snapshot.files);
+      const validIds = new Set(nextFiles.map((file) => file.id));
+      const nextActiveId = snapshot.activeFileId && validIds.has(snapshot.activeFileId)
+        ? snapshot.activeFileId
+        : nextFiles[0].id;
+      const nextHistory = Array.isArray(snapshot.editorHistoryIds)
+        ? snapshot.editorHistoryIds.filter((id): id is string => typeof id === 'string' && validIds.has(id))
+        : [];
+      filesRef.current = nextFiles;
+      activeFileIdRef.current = nextActiveId;
+      editorHistoryIdsRef.current = nextHistory.length > 0 ? nextHistory : [nextActiveId];
+      setFiles(nextFiles);
+      setActiveFileId(nextActiveId);
+      setEditorHistoryIds(editorHistoryIdsRef.current);
+      return true;
+    } catch {
+      showToast(t('files_clipboard_err'));
+      return false;
+    }
+  }, [createWorkspaceSnapshotJson, showToast, t]);
+
   const handleCreateFile = useCallback((name: string, content = '') => {
     const clean = sanitizeFileName(name);
     if (!clean) return;
+    const nativeResult = applyNativeWorkspaceFileMutation('create', '', clean, content);
+    if (nativeResult !== null) {
+      if (nativeResult) setMobileTab('editor');
+      return;
+    }
     const newFile: PythonFile = {
       id: makeId(),
       name: clean,
@@ -2356,19 +2405,26 @@ export default function App() {
     setFiles((prev) => [...prev, newFile]);
     setActiveFileId(newFile.id);
     setMobileTab('editor');
-  }, []);
+  }, [applyNativeWorkspaceFileMutation]);
 
   const handleRenameFile = useCallback((id: string, nextName: string) => {
     const clean = sanitizeFileName(nextName);
     if (!clean) return;
+    const nativeResult = applyNativeWorkspaceFileMutation('rename', id, clean);
+    if (nativeResult !== null) return;
     setFiles((prev) =>
       prev.map((f) => (f.id === id ? { ...f, name: clean, updatedAt: Date.now() } : f))
     );
-  }, []);
+  }, [applyNativeWorkspaceFileMutation]);
 
   const handleDeleteFile = useCallback(
     (id: string) => {
       if (filesRef.current.length <= 1) return;
+      const nativeResult = applyNativeWorkspaceFileMutation('delete', id, '');
+      if (nativeResult !== null) {
+        if (nativeResult) showToast(t('toast_deleted_file'));
+        return;
+      }
       setFiles((prev) => {
         if (prev.length <= 1) return prev;
         const filtered = prev.filter((f) => f.id !== id);
@@ -2379,7 +2435,7 @@ export default function App() {
       });
       showToast(t('toast_deleted_file'));
     },
-    [activeFileId, showToast, t]
+    [activeFileId, applyNativeWorkspaceFileMutation, showToast, t]
   );
 
   const handleSaveWorkspaceFile = useCallback(

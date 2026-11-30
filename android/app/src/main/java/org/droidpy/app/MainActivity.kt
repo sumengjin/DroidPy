@@ -975,6 +975,72 @@ class MainActivity : AppCompatActivity() {
          * Durably replaces the private workspace snapshot on the same serialized
          * I/O queue used by ordinary snapshot writes. React remains the data owner.
          */
+        /**
+         * Commits project-file mutations through the native workspace repository.
+         * The caller supplies its latest in-memory snapshot so delayed WebView
+         * persistence cannot cause a file operation to discard recent edits.
+         */
+        @JavascriptInterface
+        fun mutateNativeWorkspaceFile(
+            operation: String,
+            fileId: String,
+            name: String,
+            content: String,
+            sourceJson: String
+        ): String {
+            if (sourceJson.isBlank() || sourceJson.toByteArray(Charsets.UTF_8).size > NativeWorkspaceSnapshotWriter.MAX_SNAPSHOT_BYTES) {
+                return JSONObject().put("ok", false).put("reason", "INVALID_SNAPSHOT").toString()
+            }
+            if (operation !in setOf("create", "rename", "delete") || fileId.length > 256 ||
+                name.length > 128 || content.toByteArray(Charsets.UTF_8).size > 2 * 1024 * 1024) {
+                return JSONObject().put("ok", false).put("reason", "INVALID_REQUEST").toString()
+            }
+
+            val future = stateIoExecutor.submit<String> {
+                val repository = NativeWorkspaceRepository(
+                    File(filesDir, LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE)
+                )
+                val outcome = when (operation) {
+                    "create" -> repository.createFile(name, content, System.currentTimeMillis(), sourceJson)
+                    "rename" -> repository.renameFile(fileId, name, System.currentTimeMillis(), sourceJson)
+                    else -> repository.deleteFile(fileId, sourceJson)
+                }
+                when (outcome) {
+                    is NativeWorkspaceRepository.MutationResult.Updated -> JSONObject()
+                        .put("ok", true)
+                        .put("snapshotJson", outcome.rawJson)
+                        .toString()
+                    is NativeWorkspaceRepository.MutationResult.Rejected -> JSONObject()
+                        .put("ok", false)
+                        .put("reason", outcome.reason.name)
+                        .toString()
+                    is NativeWorkspaceRepository.MutationResult.InvalidSnapshot -> JSONObject()
+                        .put("ok", false)
+                        .put("reason", "INVALID_SNAPSHOT")
+                        .toString()
+                    is NativeWorkspaceRepository.MutationResult.Unavailable -> JSONObject()
+                        .put("ok", false)
+                        .put("reason", "UNAVAILABLE")
+                        .toString()
+                }
+            }
+
+            return try {
+                val response = future.get(30, java.util.concurrent.TimeUnit.SECONDS)
+                val parsed = JSONObject(response)
+                if (parsed.optBoolean("ok")) {
+                    val committedJson = parsed.getString("snapshotJson")
+                    runOnUiThread {
+                        nativeWorkspaceSnapshotJson.value = committedJson
+                        nativeWorkspaceSnapshotRevision.value += 1L
+                    }
+                }
+                response
+            } catch (_: Exception) {
+                JSONObject().put("ok", false).put("reason", "UNAVAILABLE").toString()
+            }
+        }
+
         @JavascriptInterface
         fun persistNativeWorkspaceSnapshot(json: String): Boolean {
             if (json.isBlank() || json.length > NativeWorkspaceSnapshotWriter.MAX_SNAPSHOT_BYTES) return false
