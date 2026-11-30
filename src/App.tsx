@@ -3872,18 +3872,20 @@ export default function App() {
 
       {/* Phone navigation is the compact presentation of the same workspace model used on tablets. */}
       {isPhoneLayout && (
-        <WorkspaceNavigation
-          variant="phone"
-          activeDestination={mobileTab === 'console' ? 'terminal' : mobileTab === 'files' ? 'files' : mobileTab === 'browser' ? 'browser' : 'editor'}
-          labels={{
-            editor: t('mob_editor'),
-            terminal: t('mob_console'),
-            files: t('mob_files'),
-            browser: t('mob_browser'),
-          }}
-          onNavigate={navigatePhoneWorkspace}
-          ariaLabel={t('nav_workspace')}
-        />
+        <div data-legacy-workspace-chrome="true">
+          <WorkspaceNavigation
+            variant="phone"
+            activeDestination={mobileTab === 'console' ? 'terminal' : mobileTab === 'files' ? 'files' : mobileTab === 'browser' ? 'browser' : 'editor'}
+            labels={{
+              editor: t('mob_editor'),
+              terminal: t('mob_console'),
+              files: t('mob_files'),
+              browser: t('mob_browser'),
+            }}
+            onNavigate={navigatePhoneWorkspace}
+            ariaLabel={t('nav_workspace')}
+          />
+        </div>
       )}
 
       {/* Full-screen Settings workspace, independent of the editor navigation shell. */}
