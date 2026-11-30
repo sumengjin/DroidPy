@@ -124,6 +124,7 @@ class MainActivity : AppCompatActivity() {
     private val nativeWorkspaceSnapshotJson = mutableStateOf<String?>(null)
     private val nativeWorkspaceSnapshotRevision = mutableStateOf(0L)
     private val nativeEditorPrototypeFile = mutableStateOf<NativePythonFile?>(null)
+    private val nativeEditorReturnSection = mutableStateOf<String?>(null)
     private val nativeEditorRestoredDraft = mutableStateOf<NativeEditorDraft?>(null)
     private val nativeEditorCurrentDraft = mutableStateOf<NativeEditorDraft?>(null)
     private val nativeEditorDraftStore by lazy {
@@ -759,6 +760,37 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 nativeSettingsPreferences.value = next
                 nativeSettingsOpen.value = true
+            }
+        }
+
+        /** Opens the active workspace file in the Kotlin editor from the main editor toolbar. */
+        @JavascriptInterface
+        fun openNativeWorkspaceEditor() {
+            val liveSnapshot = nativeWorkspaceSnapshotJson.value
+            stateIoExecutor.execute {
+                val repository = NativeWorkspaceRepository(
+                    File(filesDir, LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE)
+                )
+                val loaded = if (liveSnapshot != null) repository.loadJson(liveSnapshot) else repository.load()
+                val activeFile = (loaded as? org.droidpy.app.data.files.NativeWorkspaceRepository.LoadResult.Ready)
+                    ?.let { repository.activeFile(it.snapshot) }
+                runOnUiThread {
+                    if (activeFile == null) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "目前沒有可開啟的工作區檔案，請稍後再試",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        return@runOnUiThread
+                    }
+                    nativeEditorReturnSection.value = null
+                    nativeEditorPrototypeFile.value = activeFile
+                    nativeEditorCurrentDraft.value = NativeEditorDraft.from(activeFile)
+                    nativeEditorRestoredDraft.value = null
+                    nativeEditorSaveStatus.value = null
+                    nativeManagerSection.value = "native-editor-prototype"
+                    appendActivityLog("NativeEditor", "Opened active workspace file from the main editor")
+                }
             }
         }
 
@@ -1640,6 +1672,7 @@ class MainActivity : AppCompatActivity() {
                                 selectionStatus = nativeWorkspaceSelectionStatus.value,
                                 onSelectFile = ::requestNativeWorkspaceFileSelection,
                                 onOpenNativeEditor = { file ->
+                                    nativeEditorReturnSection.value = "workspace"
                                     nativeEditorPrototypeFile.value = file
                                     nativeEditorCurrentDraft.value = NativeEditorDraft.from(file)
                                     nativeEditorRestoredDraft.value = null
@@ -1664,7 +1697,8 @@ class MainActivity : AppCompatActivity() {
                                         clearNativeEditorDraftJournal()
                                         nativeEditorRestoredDraft.value = null
                                         nativeEditorSaveStatus.value = null
-                                        nativeManagerSection.value = "workspace"
+                                        nativeManagerSection.value = nativeEditorReturnSection.value
+                                        nativeEditorReturnSection.value = null
                                     },
                                     modifier = Modifier.fillMaxSize(),
                                     fontSizeSp = nativeSettingsPreferences.value.fontSize,
