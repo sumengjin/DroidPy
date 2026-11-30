@@ -875,6 +875,9 @@ export default function App() {
                 : destination === 'FILES' ? 'files'
                 : destination === 'BROWSER' ? 'browser' : 'editor';
               setTabletPaneTab(nextPane);
+              if (nativeBack.disposition === 'RETURN_TO_EDITOR') {
+                tabletWorkspace.restoreSplitAfterNavigation();
+              }
             } else {
               const destination = nativeBack.phoneDestination;
               const nextTab: MobileTab = destination === 'TERMINAL' ? 'console'
