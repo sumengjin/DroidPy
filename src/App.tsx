@@ -3516,41 +3516,70 @@ export default function App() {
         </div>
       )}
 
-      {/* Missing Backed-up Packages Quick Restore Bar */}
+      {/* Backed-up package recovery is a top-layer prompt so workspace content cannot bury it. */}
       {!dismissedBackupBanner &&
         backupStatus?.hasBackup &&
         ((backupStatus.missingPipPackages?.length ?? 0) > 0 ||
           (backupStatus.missingPkgPackages?.length ?? 0) > 0) && (
-          <div className="relative z-20 flex items-center justify-between gap-2 px-3 py-2 border-b border-amber-300/70 dark:border-amber-800/70 bg-amber-50/95 dark:bg-amber-950/60 text-amber-950 dark:text-amber-100 shrink-0">
-            <div className="min-w-0 flex-1 text-xs leading-snug">
-              <span className="font-semibold">{t('backup_banner_title')}</span>
-              <span className="ml-1.5 font-mono text-[11px] opacity-85 truncate inline-block max-w-full align-bottom">
-                {[...backupStatus.missingPkgPackages, ...backupStatus.missingPipPackages].join(', ')}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                disabled={restoringBackup || termuxRunning}
-                onClick={() => void handleRestoreBackedUpPackages()}
-                className="min-h-[34px] px-3 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
-              >
-                {restoringBackup ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Download className="w-3.5 h-3.5" />
-                )}
-                <span>{restoringBackup ? t('backup_restoring_btn') : t('backup_restore_btn')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setDismissedBackupBanner(true)}
-                aria-label={t('files_cancel')}
-                className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-amber-800 dark:text-amber-200 hover:bg-amber-200/50 dark:hover:bg-amber-900/40"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
+          <div
+            className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="droidpy-package-recovery-title"
+            aria-describedby="droidpy-package-recovery-description"
+          >
+            <section className="w-full max-w-md rounded-2xl border border-[var(--ide-border)] bg-[var(--ide-surface)] text-[var(--ide-text)] shadow-2xl p-5">
+              <div className="flex items-start gap-3">
+                <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 bg-[var(--ide-accent)]/12 text-[var(--ide-accent-text)]">
+                  <Download className="w-5 h-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 id="droidpy-package-recovery-title" className="text-base font-semibold leading-snug">
+                    {t('backup_banner_title')}
+                  </h2>
+                  <p id="droidpy-package-recovery-description" className="mt-1.5 text-sm leading-relaxed text-[var(--ide-text-muted)]">
+                    {t('backup_banner_desc', {
+                      pipCount: backupStatus.missingPipPackages?.length ?? 0,
+                      pkgCount: backupStatus.missingPkgPackages?.length ?? 0,
+                    })}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 rounded-xl bg-[var(--ide-panel)] px-3.5 py-3">
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <span className="text-[var(--ide-text-muted)]">APT / Termux 套件</span>
+                  <span className="font-semibold tabular-nums">{backupStatus.missingPkgPackages?.length ?? 0}</span>
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-3 text-sm">
+                  <span className="text-[var(--ide-text-muted)]">PyPI / pip 套件</span>
+                  <span className="font-semibold tabular-nums">{backupStatus.missingPipPackages?.length ?? 0}</span>
+                </div>
+              </div>
+
+              <div className="mt-5 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDismissedBackupBanner(true)}
+                  className="min-h-[44px] px-4 rounded-xl border border-[var(--ide-border)] text-sm font-medium hover:bg-[var(--ide-hover)]"
+                >
+                  稍後處理
+                </button>
+                <button
+                  type="button"
+                  disabled={restoringBackup || termuxRunning}
+                  onClick={() => void handleRestoreBackedUpPackages()}
+                  className="min-h-[44px] px-5 rounded-xl bg-[var(--ide-accent)] hover:brightness-110 disabled:opacity-50 text-white text-sm font-semibold inline-flex items-center justify-center gap-2"
+                >
+                  {restoringBackup ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Download className="w-4 h-4" />
+                  )}
+                  <span>{restoringBackup ? t('backup_restoring_btn') : '一鍵恢復套件'}</span>
+                </button>
+              </div>
+            </section>
           </div>
         )}
 
