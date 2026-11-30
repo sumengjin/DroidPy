@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import org.droidpy.app.data.files.NativeEditorDraft
 import org.droidpy.app.data.files.NativePythonFile
 import org.droidpy.app.ui.theme.DroidPySpace
+import org.droidpy.app.ui.theme.workspaceSurfaceColor
 
 data class NativeEditorSaveUiState(
     val requestId: String,
@@ -190,9 +191,7 @@ fun NativeCodeEditorPrototypeScreen(
         Surface(
             modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 2.dp),
             shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surface.copy(
-                alpha = if (enable3dBg) 1f - workspaceTransparency.coerceIn(0, 100) / 100f else 1f
-            ),
+            color = workspaceSurfaceColor(MaterialTheme.colorScheme.surface, workspaceTransparency, enable3dBg),
             contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
             val editorFontSize = fontSizeSp.coerceIn(11, 22).sp
