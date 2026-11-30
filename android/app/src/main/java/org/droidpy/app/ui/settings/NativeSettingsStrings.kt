@@ -184,8 +184,8 @@ internal class NativeSettingsStrings(locale: String) {
         "open_update_manager" to "查看版本与更新状态",
         "open_update_manager_summary" to "查看当前版本及原生更新功能迁移状态。",
         "theme_rose" to "樱花蜜桃", "theme_peony" to "胭脂牡丹", "theme_champagne" to "香槟珍珠",
-        "theme_lavender" to "薰衣草紫", "theme_matcha" to "抹茶生乳", "theme_milktea" to "焦糖厚奶茶",
-        "theme_sky" to "海盐苏打", "theme_berry" to "丝绒莓果", "theme_rosegold" to "黑曜玫瑰金",
+        "theme_lavender" to "薰衣草紫", "theme_matcha" to "抹茶生乳", "theme_milktea" to "焦糖奶茶",
+        "theme_sky" to "海盐苏打", "theme_berry" to "丝绒莓果", "theme_rosegold" to "黑曜玫金",
         "theme_moonrose" to "月影蔷薇", "theme_aurorapink" to "极光粉雾", "theme_starry" to "星夜紫梦",
         "theme_dark" to "极夜深灰", "theme_light" to "晨光纯白"
     )
