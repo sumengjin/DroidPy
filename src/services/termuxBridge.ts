@@ -1703,7 +1703,8 @@ export async function checkTermuxHealth(config: TermuxConfig): Promise<TermuxHea
     hasFfmpeg: res.hasFfmpeg,
     workspaceDir: res.workspaceDir,
     embedded: Boolean(res.embedded),
-    hasPython: res.hasPython ?? true,
+    // Older embedded bridges may omit hasPython. Treat that as not installed so first-use bootstrap is never skipped.
+    hasPython: typeof res.hasPython === 'boolean' ? res.hasPython : !Boolean(res.embedded),
     installedPipPackages,
     installedPkgPackages,
   };
