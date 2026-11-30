@@ -40,7 +40,7 @@ export const IDE_THEMES: ThemeMeta[] = [
   },
   {
     id: 'lavender',
-    name: '薰衣草霧紫',
+    name: '薰衣草紫',
     subtitle: '莫蘭迪粉紫氣質',
     isDark: false,
     category: 'feminine',
@@ -51,7 +51,7 @@ export const IDE_THEMES: ThemeMeta[] = [
   },
   {
     id: 'milktea',
-    name: '焦糖厚奶茶',
+    name: '焦糖奶茶',
     subtitle: '溫柔暖杏咖啡廳風',
     isDark: false,
     category: 'feminine',
@@ -62,7 +62,7 @@ export const IDE_THEMES: ThemeMeta[] = [
   },
   {
     id: 'matcha',
-    name: '抹茶生乳捲',
+    name: '抹茶生乳',
     subtitle: '清新森系淡雅綠',
     isDark: false,
     category: 'feminine',
@@ -73,7 +73,7 @@ export const IDE_THEMES: ThemeMeta[] = [
   },
   {
     id: 'sky',
-    name: '海鹽蘇打糖',
+    name: '海鹽蘇打',
     subtitle: '澄澈晴空馬卡龍藍',
     isDark: false,
     category: 'feminine',
@@ -84,7 +84,7 @@ export const IDE_THEMES: ThemeMeta[] = [
   },
   {
     id: 'berry',
-    name: '絲絨莓果夜',
+    name: '絲絨莓果',
     subtitle: '微甜深紫夜讀模式',
     isDark: true,
     category: 'feminine',
@@ -95,7 +95,7 @@ export const IDE_THEMES: ThemeMeta[] = [
   },
   {
     id: 'rosegold',
-    name: '黑曜玫瑰金',
+    name: '黑曜玫金',
     subtitle: '輕奢深色金屬粉金',
     isDark: true,
     category: 'feminine',
@@ -106,7 +106,7 @@ export const IDE_THEMES: ThemeMeta[] = [
   },
   {
     id: 'starry',
-    name: '星夜紫羅蘭',
+    name: '星夜紫夢',
     subtitle: '夢幻深藍星辰夜景',
     isDark: true,
     category: 'feminine',
