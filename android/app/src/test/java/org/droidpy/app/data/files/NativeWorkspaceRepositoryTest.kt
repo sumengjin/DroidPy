@@ -120,4 +120,57 @@ class NativeWorkspaceRepositoryTest {
             directory.deleteRecursively()
         }
     }
+    @Test
+    fun createFileAddsUniqueActiveFileAndPreservesRootMetadata() {
+        val directory = tempDirectory()
+        try {
+            val file = File(directory, "droidpy_ide_state.json")
+            file.writeText(snapshotJson(), Charsets.UTF_8)
+            val result = NativeWorkspaceRepository(file).createFile("tool.py", "print('new')", 40L)
+            assertTrue(result is NativeWorkspaceRepository.MutationResult.Updated)
+            val updated = result as NativeWorkspaceRepository.MutationResult.Updated
+            assertEquals("tool.py", updated.snapshot.files.last().name)
+            assertEquals(updated.snapshot.files.last().id, updated.snapshot.activeFileId)
+            val persisted = JSONObject(file.readText(Charsets.UTF_8))
+            assertEquals("rose", persisted.getJSONObject("settings").getString("theme"))
+            assertEquals("keep-me", persisted.getJSONArray("files").getJSONObject(0).getString("legacyMarker"))
+        } finally { directory.deleteRecursively() }
+    }
+
+    @Test
+    fun renameFilePreservesContentAndUnknownMetadataAndRejectsDuplicates() {
+        val directory = tempDirectory()
+        try {
+            val file = File(directory, "droidpy_ide_state.json")
+            file.writeText(snapshotJson(), Charsets.UTF_8)
+            val repository = NativeWorkspaceRepository(file)
+            val renamed = repository.renameFile("file-1", "renamed.py", 50L)
+            assertTrue(renamed is NativeWorkspaceRepository.MutationResult.Updated)
+            val item = JSONObject(file.readText(Charsets.UTF_8)).getJSONArray("files").getJSONObject(0)
+            assertEquals("renamed.py", item.getString("name"))
+            assertEquals("print('before')", item.getString("content"))
+            assertEquals("keep-me", item.getString("legacyMarker"))
+            assertTrue(repository.createFile("RENAMED.PY", "", 60L) is NativeWorkspaceRepository.MutationResult.Rejected)
+        } finally { directory.deleteRecursively() }
+    }
+
+    @Test
+    fun deleteFileRepairsActiveAndHistoryAndProtectsLastFile() {
+        val directory = tempDirectory()
+        try {
+            val file = File(directory, "droidpy_ide_state.json")
+            val root = JSONObject(snapshotJson())
+            root.getJSONArray("files").put(JSONObject().put("id", "file-2").put("name", "two.py").put("content", "").put("updatedAt", 20L))
+            root.getJSONArray("editorHistoryIds").put("file-2")
+            file.writeText(root.toString(), Charsets.UTF_8)
+            val repository = NativeWorkspaceRepository(file)
+            val deleted = repository.deleteFile("file-1")
+            assertTrue(deleted is NativeWorkspaceRepository.MutationResult.Updated)
+            val updated = deleted as NativeWorkspaceRepository.MutationResult.Updated
+            assertEquals("file-2", updated.snapshot.activeFileId)
+            assertEquals(listOf("file-2"), updated.snapshot.editorHistoryIds)
+            assertTrue(repository.deleteFile("file-2") is NativeWorkspaceRepository.MutationResult.Rejected)
+        } finally { directory.deleteRecursively() }
+    }
+
 }
