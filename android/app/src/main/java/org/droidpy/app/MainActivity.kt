@@ -129,6 +129,7 @@ class MainActivity : AppCompatActivity() {
     private val nativeWorkspaceSnapshotJson = mutableStateOf<String?>(null)
     private val nativeWorkspaceSnapshotRevision = mutableStateOf(0L)
     private val nativeEditorPrototypeFile = mutableStateOf<NativePythonFile?>(null)
+    private val nativeEditorExternalPath = mutableStateOf<String?>(null)
     private val nativeEditorReturnSection = mutableStateOf<String?>(null)
     private val nativeEditorRestoredDraft = mutableStateOf<NativeEditorDraft?>(null)
     private val nativeEditorCurrentDraft = mutableStateOf<NativeEditorDraft?>(null)
@@ -180,13 +181,18 @@ class MainActivity : AppCompatActivity() {
                 saveStatus = nativeEditorSaveStatus.value,
                 initialDraft = nativeEditorRestoredDraft.value,
                 onDraftChanged = { draft -> nativeEditorCurrentDraft.value = draft },
-                onPersistDraft = ::persistNativeEditorDraft,
+                onPersistDraft = if (nativeEditorExternalPath.value == null) ::persistNativeEditorDraft else { _ -> Unit },
                 onSave = ::requestNativeEditorSave,
+                canSave = nativeEditorExternalPath.value == null || nativeEditorExternalPath.value?.trim('/')?.substringBefore('/') == "DroidPy",
+                readOnlyNotice = if (nativeEditorExternalPath.value != null && nativeEditorExternalPath.value?.trim('/')?.substringBefore('/') != "DroidPy") {
+                    if (nativeSettingsPreferences.value.locale.startsWith("zh")) "此位置僅供檢視；請將檔案移入 DroidPy 資料夾後編輯。" else "Read-only here. Move this file into DroidPy to edit it."
+                } else null,
                 onClose = {
                     nativeEditorCurrentDraft.value = null
-                    clearNativeEditorDraftJournal()
+                    if (nativeEditorExternalPath.value == null) clearNativeEditorDraftJournal()
                     nativeEditorRestoredDraft.value = null
                     nativeEditorSaveStatus.value = null
+                    nativeEditorExternalPath.value = null
                     showNativeWorkspaceRoute(nativeEditorReturnSection.value)
                     nativeEditorReturnSection.value = null
                 },
@@ -319,6 +325,12 @@ class MainActivity : AppCompatActivity() {
         pendingNativeEditorSaveRequestId = requestId
         nativeEditorSaveStatus.value = NativeEditorSaveUiState(requestId, "pending")
 
+        val externalPath = nativeEditorExternalPath.value
+        if (externalPath != null) {
+            requestNativeExternalEditorSave(draft, externalPath, requestId)
+            return
+        }
+
         // Kotlin now commits the native editor draft directly. The WebView is
         // no longer the save authority for the native editor surface.
         stateIoExecutor.execute {
@@ -388,6 +400,52 @@ class MainActivity : AppCompatActivity() {
                         pendingNativeEditorSaveRequestId = null
                         appendActivityLog("NativeEditor", "Native save failed: ${result.cause.message}")
                     }
+                }
+            }
+        }
+    }
+
+    private fun requestNativeExternalEditorSave(draft: NativeEditorDraft, path: String, requestId: String) {
+        val normalizedPath = path.trim().trim('/')
+        val segments = normalizedPath.split('/')
+        if (segments.size < 2 || segments.first() != "DroidPy" || segments.any { it.isBlank() || it == "." || it == ".." || it.contains('\\\\') }) {
+            nativeEditorSaveStatus.value = NativeEditorSaveUiState(requestId, "failed")
+            pendingNativeEditorSaveRequestId = null
+            return
+        }
+        stateIoExecutor.execute {
+            try {
+                val connection = (URL("http://127.0.0.1:${bridgePort}/sdcard/write").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 10000
+                    readTimeout = 30000
+                    setRequestProperty("X-DroidPy-Token", bridgeToken)
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    doOutput = true
+                }
+                val payload = JSONObject().put("path", normalizedPath).put("content", draft.content)
+                val responseCode = try {
+                    connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                    connection.responseCode
+                } finally { connection.disconnect() }
+                if (responseCode !in 200..299) error("Storage write failed (HTTP $responseCode)")
+                runOnUiThread {
+                    if (pendingNativeEditorSaveRequestId != requestId) return@runOnUiThread
+                    val savedAt = System.currentTimeMillis()
+                    val savedDraft = draft.markSaved(savedAt)
+                    nativeEditorPrototypeFile.value = nativeEditorPrototypeFile.value?.copy(content = draft.content, updatedAt = savedAt)
+                    nativeEditorCurrentDraft.value = savedDraft
+                    nativeEditorRestoredDraft.value = savedDraft
+                    nativeEditorSaveStatus.value = NativeEditorSaveUiState(requestId, "saved", savedAt)
+                    pendingNativeEditorSaveRequestId = null
+                    appendActivityLog("NativeEditor", "External Python file saved through the shared-storage bridge")
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (pendingNativeEditorSaveRequestId != requestId) return@runOnUiThread
+                    nativeEditorSaveStatus.value = NativeEditorSaveUiState(requestId, "failed")
+                    pendingNativeEditorSaveRequestId = null
+                    appendActivityLog("NativeEditor", "External Python file save failed: ${error.message}")
                 }
             }
         }
@@ -1732,6 +1790,7 @@ class MainActivity : AppCompatActivity() {
                                     }
                                 },
                                 onOpenNativeEditor = { file ->
+                                    nativeEditorExternalPath.value = null
                                     nativeEditorReturnSection.value = "workspace"
                                     nativeEditorPrototypeFile.value = file
                                     nativeEditorCurrentDraft.value = NativeEditorDraft.from(file)
@@ -1772,9 +1831,18 @@ class MainActivity : AppCompatActivity() {
                                 },
                                 onRequestPermission = { requestExternalStoragePermissionIfNeeded(force = true) },
                                 refreshKey = storagePermissionRefreshKey.value,
-                                initialPath = "",
+                                initialPath = "DroidPy",
                                 screenTitle = if (nativeSettingsPreferences.value.locale.startsWith("zh")) "檔案" else "Files",
                                 showStorageTools = false,
+                                onOpenPythonFile = { file ->
+                                    nativeEditorExternalPath.value = file.externalPath
+                                    nativeEditorReturnSection.value = "files"
+                                    nativeEditorPrototypeFile.value = file
+                                    nativeEditorCurrentDraft.value = NativeEditorDraft.from(file)
+                                    nativeEditorRestoredDraft.value = null
+                                    nativeEditorSaveStatus.value = null
+                                    showNativeWorkspaceRoute("native-editor-prototype")
+                                },
                                 modifier = Modifier.fillMaxSize()
                             )
                             "packages" -> NativePackageManagerScreen(
