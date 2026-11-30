@@ -12,6 +12,7 @@ const requiredFiles = [
   'android/app/src/main/res/drawable/ic_launcher.xml',
   'android/app/src/main/java/org/droidpy/app/MainActivity.kt',
   'android/app/src/main/java/org/droidpy/app/ui/settings/NativeEditorSaveUiState.kt',
+  'android/app/src/main/java/org/droidpy/app/ui/settings/NativeEditorSaveUiState.kt',
   'android/app/src/main/java/org/droidpy/app/data/files/NativeEditorSaveContract.kt',
   'android/app/src/main/java/org/droidpy/app/data/files/NativeWorkspaceRepository.kt',
   'android/app/src/test/java/org/droidpy/app/data/files/NativeWorkspaceRepositoryTest.kt',
@@ -167,7 +168,7 @@ const terminalAppGradle = read('android/app/build.gradle.kts');
 const androidSettings = read('android/settings.gradle.kts');
 assert.ok(activity.includes('import org.droidpy.app.ui.settings.NativeTerminalScreen') && activity.includes('private fun NativeTerminalWorkspaceContent') && activity.includes('"terminal" -> NativeTerminalWorkspaceContent'), 'The native terminal must remain independently reachable after removing the duplicate native editor surface');
 assert.ok(!activity.includes('NativeCodeEditorPrototypeScreen') && !activity.includes('native-editor-prototype') && !activity.includes('openNativeWorkspaceEditor') && !app.includes('openNativeWorkspaceEditor'), 'The duplicate native editor surface, route and toolbar entry must be removed');
-assert.ok(activity.includes('"files" -> NativeStorageManagerScreen') && activity.includes('initialPath = "DroidPy"') && activity.includes('screenTitle = if (nativeSettingsPreferences.value.locale.startsWith("zh")) "檔案"'), 'The main Files entry must open a general shared-storage browser at the storage root');
+assert.ok(activity.includes('"files" -> NativeStorageManagerScreen') && activity.includes('initialPath = "DroidPy"') && activity.includes('screenTitle = if (nativeSettingsPreferences.value.locale.startsWith("zh")) "檔案"'), 'The main Files entry must open the general shared-storage browser in DroidPy by default while retaining root navigation');
 assert.ok(activity.includes('"workspace" -> NativeWorkspaceFilesScreen'), 'Project files must remain a separate workspace-only destination');
 const nativeWorkspaceFiles = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeWorkspaceFilesScreen.kt');
 assert.ok(nativeWorkspaceFiles.includes('it.createFile(nextName') && nativeWorkspaceFiles.includes('it.renameFile(targetId') && nativeWorkspaceFiles.includes('it.deleteFile(target.id'), 'Native project file UI must route create, rename and delete through the Kotlin repository');
