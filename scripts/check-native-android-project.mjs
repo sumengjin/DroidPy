@@ -185,6 +185,9 @@ assert.ok(nativeEditorScreen.includes('workspaceTransparency: Int') && nativeEdi
 assert.ok(nativeTerminal.includes('workspaceTransparency: Int') && nativeTerminal.includes('alpha = if (enable3dBg)'), 'Native terminal surface must honor the shared transparency slider and 3D background toggle');
 assert.ok(nativeEditorScreen.includes('contentColor = MaterialTheme.colorScheme.onSurface'), 'Translucent native editor surfaces must keep text contrast tied to the selected theme');
 assert.ok(nativeTerminal.includes('contentColor = MaterialTheme.colorScheme.onSurface'), 'Translucent native terminal surfaces must keep text contrast tied to the selected theme');
+assert.ok(read('android/app/src/main/java/org/droidpy/app/ui/theme/DroidPyTheme.kt').includes('fun workspaceSurfaceColor('), 'Native workspace transparency must use one shared design-system color mapping');
+assert.ok(nativeEditorScreen.includes('workspaceSurfaceColor(MaterialTheme.colorScheme.surface, workspaceTransparency, enable3dBg)'), 'Native editor must use the shared workspace surface mapping');
+assert.ok(nativeTerminal.includes('workspaceSurfaceColor(MaterialTheme.colorScheme.surface, workspaceTransparency, enable3dBg)'), 'Native terminal must use the shared workspace surface mapping');
 assert.ok(activity.includes('workspaceTransparency = nativeSettingsPreferences.value.workspaceTransparency') && activity.includes('enable3dBg = nativeSettingsPreferences.value.enable3dBg'), 'Activity must pass current workspace appearance preferences into both native panes');
 assert.ok(nativeTerminal.includes('setTerminalViewClient') && nativeTerminal.includes('attachSession'), 'Native terminal must attach a real Termux terminal session to the native view');
 assert.ok(nativeTerminal.includes('onScreenUpdated()') && nativeTerminal.includes('override fun onEmulatorSet()'), 'Native terminal must refresh emulator state and cursor through Termux callbacks');
