@@ -85,7 +85,6 @@ fun NativeTerminalScreen(
     val zh = locale == "zh-TW" || locale == "zh-CN"
     val ja = locale == "ja"
     val title = when { zh -> "原生終端機"; ja -> "ネイティブ端末"; else -> "Native terminal" }
-    val closeLabel = when { zh -> "返回"; ja -> "戻る"; else -> "Back" }
     val stopLabel = when { zh -> "終止工作階段"; ja -> "セッション終了"; else -> "End session" }
     val pauseLabel = when { zh -> "暫停"; ja -> "一時停止"; else -> "Pause" }
     val resumeLabel = when { zh -> "繼續"; ja -> "再開"; else -> "Resume" }
@@ -223,7 +222,6 @@ fun NativeTerminalScreen(
                     Text(title, style = MaterialTheme.typography.titleLarge)
                     Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = ::requestClose) { Text(closeLabel) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = {
