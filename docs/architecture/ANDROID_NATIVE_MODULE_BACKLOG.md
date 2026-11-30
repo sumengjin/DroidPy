@@ -348,3 +348,14 @@
 - 新增 CI 靜態守門，要求原生入口、橋接路由、token 驗證、NDJSON 事件處理、程序控制端點與輸出上限存在。
 - 限制：目前是原生單命令終端介面，不包含完整 VT/ANSI 終端模擬器、PTY、互動式全螢幕 TUI、方向鍵/控制字元、工作階段分頁或終端歷史；互動式 Python REPL 等需要更完整 PTY 支援的程式不能視為已完整支援。原有 WebView 終端機保持不動。
 - 尚待 CI Kotlin 編譯、Android 裝置端連續輸出/互動輸入/停止與暫停恢復驗證；在真機驗證前不宣稱正式終端體驗已完成。
+
+
+### N11 原生 PTY 終端核心（2026-11-29）
+- 原生終端畫面不再使用一般 HTTP pipe 假裝互動式終端；改採 Termux 官方 terminal-view / terminal-emulator 原生 Android 元件，透過 JNI 建立真正 PTY。
+- Android View interop 只承載終端顯示與輸入，不引入新的 Web UI；Termux TerminalView 負責 ANSI/VT 畫面、IME、硬體鍵盤、方向鍵、複製貼上、捲動、滑鼠/觸控事件及終端尺寸變更。
+- TerminalSession 直接使用 DroidPy 既有 Termux usr、工作目錄與 buildEnv() 環境；設定 xterm-256color、COLORTERM=truecolor，保留 Python、APT/PyPI 路徑與現有套件環境。
+- EmbeddedTermuxBridge 對 PTY 工作階段共用既有 active-process reservation、PID 記錄與程序樹控制；舊 /run-stream、/shell-stream 與新 PTY 互斥，避免兩個 UI 同時改寫/執行工作區。
+- 暫停/恢復透過既有程序樹 SIGSTOP/SIGCONT；停止/離開會對 PTY shell 及其子程序送出 SIGKILL，並由 session callback 釋放鎖與 PID 記錄。
+- 固定使用 Termux terminal-view 0.118.0，依賴從 JitPack 解析；此為原生 Android 元件，不是 Web/PWA 替代。
+- 目前原生 PTY 是單一 Shell 工作階段；尚未做多分頁/持久化 session、與主 IDE 平板分割器合併、跨 Activity 長期附著或終端設定頁。這些不影響現有 WebView 舊終端入口。
+- CI 編譯與真機驗證仍待確認；需實測 Android 11/13、中文 IME、Ctrl-C/Ctrl-Z、方向鍵、python/input()、vim/less、彩色輸出、終端縮放/旋轉、退出清理與舊執行按鈕互斥。
