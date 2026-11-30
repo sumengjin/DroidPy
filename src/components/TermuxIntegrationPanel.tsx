@@ -181,7 +181,7 @@ export const TermuxIntegrationPanel: React.FC<TermuxIntegrationPanelProps> = ({
 
   const isConnected = connectionState === 'connected';
   const isChecking = connectionState === 'checking';
-  const pythonState = healthInfo?.hasPython === true ? 'ready' : healthInfo?.hasPython === false ? 'missing' : 'unknown';
+  const pythonState = healthInfo?.hasPython === true && healthInfo?.hasStoragePermission !== false ? 'ready' : healthInfo?.hasPython === false || healthInfo?.hasStoragePermission === false ? 'missing' : 'unknown';
   const isAll = visibleSection === 'all';
   const showConn = isAll || visibleSection === 'conn';
   const showBridge = isAll || visibleSection === 'bridge';
