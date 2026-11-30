@@ -284,8 +284,8 @@ fun NativeWorkspaceFilesScreen(
                     val targetId = nameDialogFileId
                     val nextName = nameInput.trim().let { if (it.substringAfterLast('.', "") == "") "$it.py" else it }
                     nameDialog = false
-                    if (targetId == null) performMutation { it.createFile(nextName, "", System.currentTimeMillis()) }
-                    else performMutation { it.renameFile(targetId, nextName, System.currentTimeMillis()) }
+                    if (targetId == null) performMutation { it.createFile(nextName, "", System.currentTimeMillis(), liveSnapshotJson) }
+                    else performMutation { it.renameFile(targetId, nextName, System.currentTimeMillis(), liveSnapshotJson) }
                 }) { Text(if (isZh) "保存" else "Save") }
             },
             dismissButton = { TextButton(onClick = { nameDialog = false }, enabled = !mutationBusy) { Text(if (isZh) "取消" else "Cancel") } }
@@ -300,7 +300,7 @@ fun NativeWorkspaceFilesScreen(
             confirmButton = {
                 TextButton(enabled = !mutationBusy, onClick = {
                     deleteTarget = null
-                    performMutation { it.deleteFile(target.id) }
+                    performMutation { it.deleteFile(target.id, liveSnapshotJson) }
                 }) { Text(if (isZh) "刪除" else "Delete", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { deleteTarget = null }, enabled = !mutationBusy) { Text(if (isZh) "取消" else "Cancel") } }
@@ -315,10 +315,10 @@ private fun WorkspaceFileRow(
     active: Boolean,
     selected: Boolean,
     onSelect: () -> Unit,
-    onRename: () -> Unit,
-    onDelete: () -> Unit,
+    onRename: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
     strings: NativeSettingsStrings,
-    isZh: Boolean
+    isZh: Boolean = false
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onSelect),
@@ -344,8 +344,8 @@ private fun WorkspaceFileRow(
                     color = MaterialTheme.colorScheme.primary
                 )
             }
-            TextButton(onClick = onRename) { Text(if (isZh) "改名" else "Rename") }
-            TextButton(onClick = onDelete) { Text(if (isZh) "刪除" else "Delete", color = MaterialTheme.colorScheme.error) }
+            onRename?.let { action -> TextButton(onClick = action) { Text(if (isZh) "改名" else "Rename") } }
+            onDelete?.let { action -> TextButton(onClick = action) { Text(if (isZh) "刪除" else "Delete", color = MaterialTheme.colorScheme.error) } }
         }
     }
 }
