@@ -292,7 +292,7 @@ class EmbeddedTermuxBridge(
         val isCurrent = synchronized(activeProcessLock) { activeTerminalSession === session }
         if (!isCurrent) return
         if (session.getPid() > 0) {
-            session.finishIfRunning()
+            if (!signalActiveProcess(9)) session.finishIfRunning()
         } else {
             releaseNativeTerminalSession(session)
         }
@@ -2337,8 +2337,8 @@ def clipboard_set(text):
                             try { Thread.sleep(20L) } catch (_: InterruptedException) { break }
                         }
                         if (terminalSession.getPid() > 0) {
-                            appendNativeLog("Terminal", "Stopping native PTY session pid=\${terminalSession.getPid()}")
-                            terminalSession.finishIfRunning()
+                            appendNativeLog("Terminal", "Stopping native PTY session pid=${terminalSession.getPid()}")
+                            if (!signalActiveProcess(9)) terminalSession.finishIfRunning()
                         }
                         val cleanupDeadline = System.currentTimeMillis() + 3000L
                         while (System.currentTimeMillis() < cleanupDeadline) {
