@@ -60,6 +60,7 @@ fun DroidPyAdaptiveWorkspace(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val useSplit = isLandscape && maxWidth >= 840.dp
+        val workspaceHeight = maxHeight
 
         if (useSplit) {
             var splitRatio by rememberSaveable { mutableFloatStateOf(0.58f) }
@@ -111,7 +112,7 @@ fun DroidPyAdaptiveWorkspace(
                     Box(
                         Modifier
                             .align(Alignment.Center)
-                            .offset(y = maxHeight * 0.16f)
+                            .offset(y = workspaceHeight * 0.16f)
                             .width(4.dp)
                             .height(40.dp)
                             .clip(CircleShape)
