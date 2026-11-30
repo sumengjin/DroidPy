@@ -73,6 +73,7 @@ const nativePreferences = read('android/app/src/main/java/org/droidpy/app/ui/set
 const nativeStrings = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeSettingsStrings.kt');
 const nativeTheme = read('android/app/src/main/java/org/droidpy/app/ui/theme/DroidPyTheme.kt');
 const app = read('src/App.tsx');
+const types = read('src/types/ide.ts');
 const codeEditorSurface = read('src/components/CodeEditorSurface.tsx');
 const dynamicAtmosphere = read('src/components/DynamicAtmosphere3D.tsx');
 const settingsFields = [
@@ -126,7 +127,7 @@ assert.ok(!workflow.includes('droidpy-web-dist'), 'Android APK must not reuse br
 
 const vite = read('vite.config.ts');
 assert.ok(vite.includes("process.env.DROIDPY_ANDROID_BUILD === 'true'"));
-assert.ok(vite.includes("outDir: outputDir"));
+assert.ok(vite.includes('outDir: outputDir'));
 assert.ok(vite.includes("'virtual:pwa-register'"));
 assert.ok(vite.includes('dist-android'));
 const pwaStub = read('src/services/pwaRegisterStub.ts');
