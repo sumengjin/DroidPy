@@ -79,11 +79,13 @@ export function WorkspaceExecutionControls({
         </button>
       )}
 
-      {termuxStopping && !hideRunStop ? (
-        <button style={borderlessButtonStyle} type="button" disabled aria-busy="true" className={`dp-execution-control ${buttonSize} text-red-600 dark:text-red-400 ${compactText}`}>
-          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          <span>{labels.stopping}</span>
-        </button>
+      {termuxStopping ? (
+        hideRunStop ? null : (
+          <button style={borderlessButtonStyle} type="button" disabled aria-busy="true" className={`dp-execution-control ${buttonSize} text-red-600 dark:text-red-400 ${compactText}`}>
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            <span>{labels.stopping}</span>
+          </button>
+        )
       ) : termuxRunning ? (
         <>
           {termuxScriptRunning && (
