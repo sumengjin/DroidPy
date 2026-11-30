@@ -86,20 +86,89 @@ internal val nativePackageCatalog = listOf(
     NativeCatalogPackage("torchaudio", "torchaudio", "media", "niche", "PyTorch 音訊資料集、訊號處理與模型擴充", "Termux 官方 ARM64 預編譯；需搭配相容 PyTorch", listOf("audio", "speech", "pytorch"), "pkg", "python-torchaudio")
 )
 
+private fun normalizePackageSearchText(value: String): String =
+    value.lowercase().replace('_', '-').trim()
+
+private fun packageSearchDistance(left: String, right: String, maxDistance: Int): Int {
+    if (kotlin.math.abs(left.length - right.length) > maxDistance) return maxDistance + 1
+    if (left == right) return 0
+    var previous = IntArray(right.length + 1) { it }
+    var current = IntArray(right.length + 1)
+    for (i in left.indices) {
+        current[0] = i + 1
+        var rowMinimum = current[0]
+        for (j in right.indices) {
+            val cost = if (left[i] == right[j]) 0 else 1
+            current[j + 1] = minOf(
+                current[j] + 1,
+                previous[j + 1] + 1,
+                previous[j] + cost
+            )
+            rowMinimum = minOf(rowMinimum, current[j + 1])
+        }
+        if (rowMinimum > maxDistance) return maxDistance + 1
+        val swap = previous
+        previous = current
+        current = swap
+    }
+    return previous[right.length]
+}
+
+private fun fuzzyPackageTokenScore(queryToken: String, candidate: String): Int {
+    val token = normalizePackageSearchText(queryToken)
+    val value = normalizePackageSearchText(candidate)
+    if (token.length < 3 || value.length < 3) return 0
+    val candidates = value.split(Regex("[^a-z0-9.+-]+")).filter { it.isNotBlank() }
+    val maxDistance = if (token.length <= 5) 1 else 2
+    val bestDistance = candidates
+        .filter { kotlin.math.abs(it.length - token.length) <= maxDistance }
+        .minOfOrNull { packageSearchDistance(token, it, maxDistance) }
+        ?: return 0
+    return when (bestDistance) {
+        1 -> 360
+        2 -> if (token.length >= 6) 300 else 0
+        else -> 0
+    }
+}
+
 internal fun searchNativePackageCatalog(query: String, category: String, limit: Int = 60): List<NativeCatalogPackage> {
-    val q = query.trim().lowercase()
+    val q = normalizePackageSearchText(query)
+    val queryTokens = q.split(Regex("\\s+")).filter { it.isNotBlank() }
     return nativePackageCatalog.asSequence()
         .filter { category == "all" || it.category == category || (category == "niche" && it.tier == "niche") }
         .map { item ->
-            val fields = listOf(item.name, item.description, item.runtimeHint) + item.aliases
+            val name = normalizePackageSearchText(item.name)
+            val aliases = item.aliases.map(::normalizePackageSearchText)
+            val searchableText = normalizePackageSearchText(item.description + " " + item.runtimeHint)
             val score = when {
                 q.isBlank() -> if (item.tier == "popular") 20 else 10
-                item.name.equals(q, true) -> 1000
-                item.aliases.any { it.equals(q, true) } -> 950
-                item.name.startsWith(q, true) -> 850
-                item.aliases.any { it.startsWith(q, true) } -> 780
-                fields.any { it.contains(q, true) } -> 600
-                else -> 0
+                name == q -> 1200
+                aliases.any { it == q } -> 1120
+                name.startsWith(q) -> 1000
+                aliases.any { it.startsWith(q) } -> 920
+                name.contains(q) -> 850
+                aliases.any { it.contains(q) } -> 800
+                searchableText.contains(q) -> 620
+                else -> {
+                    val tokenScores = queryTokens.map { token ->
+                        val direct = when {
+                            name == token -> 900
+                            name.startsWith(token) -> 760
+                            name.contains(token) -> 680
+                            aliases.any { it == token } -> 840
+                            aliases.any { it.startsWith(token) } -> 720
+                            aliases.any { it.contains(token) } -> 640
+                            searchableText.split(Regex("[^a-z0-9.+-]+")).any { it == token } -> 500
+                            else -> 0
+                        }
+                        if (direct > 0) direct else {
+                            (listOf(name) + aliases).maxOfOrNull { fuzzyPackageTokenScore(token, it) } ?: 0
+                        }
+                    }
+                    if (tokenScores.isNotEmpty() && tokenScores.all { it > 0 }) {
+                        tokenScores.sum() / tokenScores.size
+                    } else 0
+                }
             }
             item to score
         }
