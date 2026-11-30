@@ -91,4 +91,37 @@ class NativeScriptBackupRepositoryTest {
             directory.deleteRecursively()
         }
     }
+    @Test
+    fun migratesLegacyJsonWithoutChangingItsContents() {
+        val directory = tempDirectory()
+        try {
+            val file = File(directory, "script_backups.json")
+            val legacy = """[{"id":"legacy-1","createdAt":100,"label":"舊備份","reason":"manual","fileCount":1,"totalBytes":7,"files":[{"id":"file-1","name":"main.py","content":"print(1)","updatedAt":42}]}]"""
+            val repository = NativeScriptBackupRepository(file)
+            assertTrue(repository.replaceFromLegacyJson(legacy))
+            assertEquals(legacy, repository.readRawStore())
+            val loaded = repository.load()
+            assertTrue(loaded is NativeScriptBackupRepository.LoadResult.Ready)
+            assertEquals("舊備份", (loaded as NativeScriptBackupRepository.LoadResult.Ready).backups.single().label)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsInvalidLegacyJsonWithoutReplacingExistingStore() {
+        val directory = tempDirectory()
+        try {
+            val file = File(directory, "script_backups.json")
+            val original = """[]"""
+            file.writeText(original, Charsets.UTF_8)
+            val repository = NativeScriptBackupRepository(file)
+            assertTrue(!repository.replaceFromLegacyJson("{broken"))
+            assertEquals(original, file.readText(Charsets.UTF_8))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
+
