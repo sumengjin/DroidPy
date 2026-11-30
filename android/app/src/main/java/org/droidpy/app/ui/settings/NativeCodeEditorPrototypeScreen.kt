@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -67,6 +68,10 @@ fun NativeCodeEditorPrototypeScreen(
     }
     var selection by remember(file.id, file.updatedAt, file.content, initialDraft) {
         mutableStateOf(TextRange((initialDraft ?: NativeEditorDraft.from(file)).content.length))
+    }
+    // Mirror visual rows so soft-wrapped continuation rows stay aligned with source lines.
+    var visualLineNumbers by remember(file.id) {
+        mutableStateOf((1..draft.lineCount.coerceAtLeast(1)).joinToString("\n"))
     }
     var showDiscardDialog by remember { mutableStateOf(false) }
     var saveAndCloseRequested by remember { mutableStateOf(false) }
@@ -196,7 +201,7 @@ fun NativeCodeEditorPrototypeScreen(
                 verticalAlignment = Alignment.Top
             ) {
                 Text(
-                    text = (1..draft.lineCount.coerceAtLeast(1)).joinToString("\n"),
+                    text = visualLineNumbers,
                     modifier = Modifier.padding(start = 10.dp, top = 10.dp, end = 8.dp),
                     style = editorTextStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -215,6 +220,26 @@ fun NativeCodeEditorPrototypeScreen(
                         if (wordWrap) Modifier else Modifier.horizontalScroll(rememberScrollState())
                     ),
                     textStyle = editorTextStyle,
+                    onTextLayout = { layout: TextLayoutResult ->
+                        val source = draft.content
+                        var scannedUntil = 0
+                        var logicalLine = 1
+                        val nextGutter = buildString {
+                            repeat(layout.lineCount) { visualLine ->
+                                if (visualLine > 0) append('\n')
+                                val lineStart = layout.getLineStart(visualLine).coerceIn(0, source.length)
+                                while (scannedUntil < lineStart) {
+                                    if (source[scannedUntil] == '\n') logicalLine += 1
+                                    scannedUntil += 1
+                                }
+                                // Only the first visual row of a source line receives a number.
+                                if (lineStart == 0 || source.getOrNull(lineStart - 1) == '\n') {
+                                    append(logicalLine)
+                                }
+                            }
+                        }
+                        if (visualLineNumbers != nextGutter) visualLineNumbers = nextGutter
+                    },
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
                     maxLines = Int.MAX_VALUE
