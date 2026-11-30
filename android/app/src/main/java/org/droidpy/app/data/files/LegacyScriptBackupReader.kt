@@ -191,3 +191,48 @@ object LegacyScriptBackupReader {
         )
     }
 }
+
+
+/**
+ * Produces the exact JSON envelope used by the legacy script backup exporter.
+ * Validation happens before serialization so malformed native data cannot be
+ * offered as a seemingly successful backup file.
+ */
+object NativeScriptBackupExporter {
+    const val FORMAT = "droidpy-script-backup-v1"
+
+    fun encode(backup: NativeScriptBackup, exportedAtMillis: Long): String {
+        val validation = NativeWorkspaceDataContract.validate(backup)
+        require(validation.isValid) { "Invalid script backup: ${validation.issues.joinToString()}" }
+
+        val files = JSONArray()
+        backup.files.forEach { file ->
+            val item = JSONObject()
+                .put("id", file.id)
+                .put("name", file.name)
+                .put("content", file.content)
+                .put("updatedAt", file.updatedAt)
+            file.externalPath?.let { item.put("externalPath", it) }
+            files.put(item)
+        }
+
+        val snapshot = JSONObject()
+            .put("id", backup.id)
+            .put("createdAt", backup.createdAt)
+            .put("label", backup.label)
+            .put("reason", when (backup.reason) {
+                NativeBackupReason.MANUAL -> "manual"
+                NativeBackupReason.PRE_RESTORE -> "pre-restore"
+                NativeBackupReason.IMPORT -> "import"
+            })
+            .put("fileCount", backup.fileCount)
+            .put("totalBytes", backup.totalBytes)
+            .put("files", files)
+
+        return JSONObject()
+            .put("format", FORMAT)
+            .put("exportedAt", exportedAtMillis)
+            .put("snapshot", snapshot)
+            .toString(2)
+    }
+}
