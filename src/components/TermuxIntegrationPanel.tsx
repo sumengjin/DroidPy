@@ -345,10 +345,20 @@ export const TermuxIntegrationPanel: React.FC<TermuxIntegrationPanelProps> = ({
 
           {healthInfo && isConnected && (
             <div className="selectable-text rounded-xl bg-[var(--ide-bg)] border border-[var(--ide-border)] p-3 text-xs space-y-1 font-mono tabular-nums min-w-0">
-              <div className="text-[var(--ide-accent-text)] font-sans font-medium">
-                {healthInfo.embedded ? t('tmx_env_embedded') : t('tmx_env_external')}
-                <span aria-hidden="true"> · </span>
-                {healthInfo.hasPython === false ? t('tmx_py_missing') : t('tmx_py_ready')}
+              <div className="flex flex-wrap items-center gap-2 font-sans min-w-0">
+                <span className="text-[11px] font-medium text-[var(--ide-text-muted)]">
+                  {healthInfo.embedded ? t('tmx_env_embedded') : t('tmx_env_external')}
+                </span>
+                <span className={`inline-flex min-h-6 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold leading-none ${
+                  healthInfo.hasPython === false
+                    ? 'text-amber-700 dark:text-amber-300 bg-amber-500/10'
+                    : 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/10'
+                }`}>
+                  <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${
+                    healthInfo.hasPython === false ? 'bg-amber-500' : 'bg-emerald-500'
+                  }`} />
+                  {healthInfo.hasPython === false ? t('tmx_py_missing') : t('tmx_py_ready')}
+                </span>
               </div>
               <div className="break-words">Python : {healthInfo.pythonVersion} ({healthInfo.arch})</div>
               <div>Clang  : {healthInfo.hasClang ? t('tmx_ready') : t('tmx_not_installed')}</div>
