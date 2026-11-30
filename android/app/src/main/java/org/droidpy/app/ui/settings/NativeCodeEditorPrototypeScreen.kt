@@ -193,6 +193,7 @@ fun NativeCodeEditorPrototypeScreen(
             color = MaterialTheme.colorScheme.surface.copy(
                 alpha = if (enable3dBg) 1f - workspaceTransparency.coerceIn(0, 100) / 100f else 1f
             ),
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
             val editorFontSize = fontSizeSp.coerceIn(11, 22).sp
             val editorLineHeight = (fontSizeSp.coerceIn(11, 22) * 1.45f).sp
