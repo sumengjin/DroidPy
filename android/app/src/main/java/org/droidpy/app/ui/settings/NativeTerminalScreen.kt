@@ -48,6 +48,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import org.droidpy.app.EmbeddedTermuxBridge
+import org.droidpy.app.ui.theme.DroidPySpace
 
 private suspend fun terminalControl(endpoint: String, token: String, path: String) = withContext(Dispatchers.IO) {
     val connection = (URL(endpoint.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
@@ -216,7 +217,7 @@ fun NativeTerminalScreen(
     }
 
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxSize().padding(DroidPySpace.medium), verticalArrangement = Arrangement.spacedBy(DroidPySpace.small)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleLarge)
