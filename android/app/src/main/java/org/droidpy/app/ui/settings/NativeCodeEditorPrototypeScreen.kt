@@ -58,6 +58,8 @@ fun NativeCodeEditorPrototypeScreen(
     onPersistDraft: (NativeEditorDraft) -> Unit,
     onSave: (NativeEditorDraft) -> Unit,
     onClose: () -> Unit,
+    canSave: Boolean = true,
+    readOnlyNotice: String? = null,
     modifier: Modifier = Modifier,
     fontSizeSp: Int = 14,
     tabSize: Int = 4,
@@ -257,6 +259,9 @@ fun NativeCodeEditorPrototypeScreen(
         val caretPrefix = draft.content.substring(0, caretOffset)
         val caretLine = caretPrefix.count { it == '\n' } + 1
         val caretColumn = caretPrefix.substringAfterLast('\n').length + 1
+        if (!readOnlyNotice.isNullOrBlank()) {
+            Text(readOnlyNotice, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Row(
             Modifier.fillMaxWidth().padding(top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -286,7 +291,7 @@ fun NativeCodeEditorPrototypeScreen(
                     saveAndCloseRequested = true
                     onSave(draft)
                 },
-                enabled = draft.isDirty && !savePending
+                enabled = draft.isDirty && !savePending && canSave
             ) {
                 Text(strings.get(if (savePending) "native_editor_saving" else "native_editor_save"))
             }
