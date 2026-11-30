@@ -19,6 +19,7 @@ import {
   Sparkles,
   Download,
   BookOpen,
+  Smartphone,
 } from 'lucide-react';
 import { registerSW } from 'virtual:pwa-register';
 import { DEFAULT_FILES, STARTER_EXAMPLES } from './data/defaultFiles';
@@ -3570,6 +3571,15 @@ export default function App() {
                   </button>
                   <button
                     type="button"
+                    onClick={() => window.DroidPyNative?.openNativeWorkspaceEditor?.()}
+                    aria-label={settings.locale.startsWith('zh') ? '原生編輯器' : 'Native editor'}
+                    title={settings.locale.startsWith('zh') ? '原生編輯器' : 'Native editor'}
+                    className="min-h-[32px] min-w-[32px] p-1 inline-flex items-center justify-center rounded-md text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
+                  >
+                    <Smartphone className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => handleUpdateSettings({ showSymbolBar: !settings.showSymbolBar })}
                     aria-label={t('toolbar_symbol_bar_title')}
                     title={t('toolbar_symbol_bar_title')}
@@ -3724,6 +3734,15 @@ export default function App() {
                         className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
                       >
                         <BookOpen className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => window.DroidPyNative?.openNativeWorkspaceEditor?.()}
+                        aria-label={settings.locale.startsWith('zh') ? '原生編輯器' : 'Native editor'}
+                        title={settings.locale.startsWith('zh') ? '原生編輯器' : 'Native editor'}
+                        className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
+                      >
+                        <Smartphone className="w-4 h-4" />
                       </button>
                       <button
                         type="button"
