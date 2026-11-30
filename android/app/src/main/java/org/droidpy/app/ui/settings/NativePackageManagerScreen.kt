@@ -17,16 +17,17 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private suspend fun packagePost(endpoint: String, token: String, path: String, body: JSONObject): String =
+private suspend fun packagePost(endpoint: String, token: String, path: String, body: JSONObject, timeoutMs: Int = 180000): String =
     withContext(Dispatchers.IO) {
         val c = (URL(endpoint.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 10000
-            readTimeout = 180000
+            readTimeout = timeoutMs
             setRequestProperty("X-DroidPy-Token", token)
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             doOutput = true
@@ -69,6 +70,31 @@ private fun quotePackage(value: String) = "'" + value.replace("'", "'\\''") + "'
 
 private fun normalizePackageName(value: String) = value.trim().lowercase().replace(Regex("[-_.]+"), "-")
 
+private data class NativeOutdatedPackage(val name: String, val currentVersion: String, val latestVersion: String)
+
+private fun parseNativeOutdatedPackages(raw: String, installedApt: List<String>): List<NativeOutdatedPackage> {
+    val start = raw.indexOf('[')
+    val end = raw.lastIndexOf(']')
+    if (start < 0 || end <= start) return emptyList()
+    return try {
+        val aptNames = installedApt.map { normalizePackageName(it.substringBefore("==")) }.toSet()
+        val nativeNames = nativePackageCatalog.filter { it.mode == "pkg" }
+            .flatMap { listOf(it.name, it.target) }.map(::normalizePackageName).toSet()
+        val json = JSONArray(raw.substring(start, end + 1))
+        (0 until json.length()).mapNotNull { index ->
+            val item = json.optJSONObject(index) ?: return@mapNotNull null
+            val name = item.optString("name").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val current = item.optString("version").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val latest = item.optString("latest_version").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val normalized = normalizePackageName(name)
+            if (current == latest || normalized in aptNames || normalized in nativeNames) null
+            else NativeOutdatedPackage(name, current, latest)
+        }.sortedBy { it.name.lowercase() }
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
 private val protectedAptPackages = setOf("apt", "dpkg", "bash", "dash", "coreutils", "python", "python-pip", "busybox", "termux-tools", "libandroid-support", "libc++")
 private val protectedPipPackages = setOf("pip", "setuptools", "wheel")
 
@@ -103,7 +129,9 @@ fun NativePackageManagerScreen(
     var aptPackages by remember { mutableStateOf(emptyList<String>()) }
     var pipPackages by remember { mutableStateOf(emptyList<String>()) }
     var confirmRemove by remember { mutableStateOf(false) }
+    var confirmUpgradeApt by remember { mutableStateOf(false) }
     var showOperationDialog by remember { mutableStateOf(false) }
+    var outdatedPip by remember { mutableStateOf(emptyList<NativeOutdatedPackage>()) }
 
     suspend fun refreshInventory() {
         loading = true
@@ -120,13 +148,14 @@ fun NativePackageManagerScreen(
         } finally { loading = false }
     }
 
-    suspend fun runOperation(path: String, body: JSONObject, label: String) {
+    suspend fun runOperation(path: String, body: JSONObject, label: String, timeoutMs: Int = 180000) {
         if (busy) return
         busy = true
         showOperationDialog = true
         try {
-            output = label + "\n" + packagePost(endpoint, token, path, body)
+            output = label + "\n" + packagePost(endpoint, token, path, body, timeoutMs)
             refreshInventory()
+            outdatedPip = emptyList()
         } catch (e: Exception) {
             output = (if (zh) "操作失敗：" else "Operation failed: ") +
                 (e.message ?: "Unknown error")
@@ -135,6 +164,55 @@ fun NativePackageManagerScreen(
 
     LaunchedEffect(endpoint, token) { refreshInventory() }
     BackHandler(onBack = onClose)
+
+    fun checkOutdatedPip() {
+        if (busy) return
+        scope.launch {
+            busy = true
+            showOperationDialog = true
+            output = if (zh) "正在檢查 PyPI 套件更新…" else "Checking PyPI package updates…"
+            try {
+                val raw = packagePost(
+                    endpoint, token, "/shell",
+                    JSONObject().put("command", "python -m pip list --outdated --format=json")
+                )
+                outdatedPip = parseNativeOutdatedPackages(raw, aptPackages)
+                output = if (outdatedPip.isEmpty()) {
+                    if (zh) "檢查完成：沒有可更新的 PyPI 套件。" else "Check complete: no outdated PyPI packages."
+                } else {
+                    (if (zh) "找到 " else "Found ") + outdatedPip.size +
+                        (if (zh) " 個可更新套件。" else " outdated package(s).") + "\\n" +
+                        outdatedPip.joinToString("\\n") { "${it.name}: ${it.currentVersion} → ${it.latestVersion}" }
+                }
+            } catch (e: Exception) {
+                output = (if (zh) "更新檢查失敗：" else "Update check failed: ") + (e.message ?: "Unknown error")
+            } finally { busy = false }
+        }
+    }
+
+    fun upgradeAllPip() {
+        if (busy) return
+        val nativeNames = nativePackageCatalog.filter { it.mode == "pkg" }
+            .flatMap { listOf(it.name, it.target) }.map(::normalizePackageName).toSet()
+        val protectedNames = protectedPipPackages.map(::normalizePackageName).toSet()
+        val targets = pipPackages.map { it.substringBefore("==").trim() }
+            .filter { it.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")) }
+            .filter { name ->
+                val normalized = normalizePackageName(name)
+                normalized !in protectedNames && normalized !in nativeNames &&
+                    aptPackages.none { normalizePackageName(it.substringBefore("==")) == normalized }
+            }.distinct()
+        val hostFlags = if (trustedHost) " --trusted-host pypi.org --trusted-host files.pythonhosted.org" else ""
+        val command = if (targets.isEmpty()) "python -m pip install --upgrade$hostFlags pip"
+            else "python -m pip install --upgrade$hostFlags " + targets.joinToString(" ") { quotePackage(it) }
+        scope.launch {
+            runOperation(
+                "/shell", JSONObject().put("command", command),
+                if (zh) "批次更新 PyPI 套件" else "Upgrade all PyPI packages",
+                timeoutMs = 900000
+            )
+        }
+    }
 
     val installed = if (source == "apt") aptPackages else pipPackages
     val filteredInstalled = remember(installed, packageName) {
@@ -257,6 +335,65 @@ fun NativePackageManagerScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(if (zh) "套件維護" else "Package maintenance",
+                            style = MaterialTheme.typography.titleSmall)
+                        if (source == "pip") {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    enabled = !busy && !loading,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = ::checkOutdatedPip
+                                ) { Text(if (zh) "檢查更新" else "Check updates") }
+                                Button(
+                                    enabled = !busy && !loading && pipPackages.isNotEmpty(),
+                                    modifier = Modifier.weight(1f),
+                                    onClick = ::upgradeAllPip
+                                ) { Text(if (zh) "全部更新" else "Upgrade all") }
+                            }
+                            if (outdatedPip.isNotEmpty()) {
+                                Text((if (zh) "可更新套件（" else "Updates available (") +
+                                    outdatedPip.size + ")",
+                                    style = MaterialTheme.typography.labelLarge)
+                                outdatedPip.forEach { item ->
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(item.name, style = MaterialTheme.typography.bodyMedium)
+                                            Text("${item.currentVersion} → ${item.latestVersion}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        TextButton(enabled = !busy, onClick = {
+                                            val command = "python -m pip install --upgrade" +
+                                                (if (trustedHost) " --trusted-host pypi.org --trusted-host files.pythonhosted.org" else "") +
+                                                " " + quotePackage(item.name)
+                                            scope.launch {
+                                                runOperation("/shell", JSONObject().put("command", command),
+                                                    (if (zh) "更新 " else "Upgrade ") + item.name)
+                                            }
+                                        }) { Text(if (zh) "更新" else "Update") }
+                                    }
+                                }
+                            }
+                        } else {
+                            Text(if (zh) "更新 Termux 系統套件與相依項目。" else
+                                "Update Termux system packages and dependencies.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Button(
+                                enabled = !busy && !loading && aptPackages.isNotEmpty(),
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { confirmUpgradeApt = true }
+                            ) { Text(if (zh) "更新所有 APT 套件" else "Upgrade all APT packages") }
+                        }
+                    }
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -624,6 +761,35 @@ fun NativePackageManagerScreen(
                     enabled = !busy,
                     onClick = { showOperationDialog = false }
                 ) { Text(if (zh) "關閉" else "Close") }
+            }
+        )
+    }
+
+    if (confirmUpgradeApt) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) confirmUpgradeApt = false },
+            title = { Text(if (zh) "更新所有系統套件？" else "Upgrade all system packages?") },
+            text = {
+                Text(if (zh)
+                    "將先同步 Termux 套件清單，再更新所有可更新的 APT 套件。此操作可能需要較長時間。"
+                    else "This syncs Termux package indexes and upgrades all available APT packages. It may take several minutes.")
+            },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    confirmUpgradeApt = false
+                    scope.launch {
+                        runOperation(
+                            "/shell", JSONObject().put("command", "(pkg update -y || true) && pkg upgrade -y"),
+                            if (zh) "更新所有 APT 套件" else "Upgrade all APT packages",
+                            timeoutMs = 900000
+                        )
+                    }
+                }) { Text(if (zh) "開始更新" else "Upgrade") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmUpgradeApt = false }) {
+                    Text(if (zh) "取消" else "Cancel")
+                }
             }
         )
     }
