@@ -2136,6 +2136,19 @@ class MainActivity : AppCompatActivity() {
                     }
                     return
                 }
+                if (workspaceNavigationState.snapshot.overlay == WorkspaceOverlay.FILE_BROWSER) {
+                    // Keep the React workspace mirror in step with Kotlin when the
+                    // system Back key closes the native general file browser.
+                    webView.evaluateJavascript(
+                        "(function(){ return window.__droidpyHandleBack ? Boolean(window.__droidpyHandleBack()) : false; })()"
+                    ) { handled ->
+                        if (handled != "true") {
+                            workspaceNavigationState.handleBack()
+                        }
+                    }
+                    lastBackPressedAt = 0L
+                    return
+                }
                 if (workspaceNavigationState.snapshot.overlay != WorkspaceOverlay.NONE) {
                     workspaceNavigationState.handleBack()
                     nativeSettingsOpen.value = false
