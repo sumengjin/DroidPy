@@ -9,6 +9,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
@@ -128,7 +129,9 @@ fun NativeCodeEditorPrototypeScreen(
         else -> null
     }
 
-    Column(modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp)) {
+    // Keep the save/status row above the Android IME; the editor body naturally
+    // gives up height while the keyboard is visible instead of being covered.
+    Column(modifier.fillMaxSize().imePadding().padding(horizontal = 12.dp, vertical = 6.dp)) {
         // Keep file identity and dirty state on one compact row.
         Row(
             Modifier.fillMaxWidth(),
