@@ -79,7 +79,7 @@ private fun parseNativeOutdatedPackages(raw: String, installedApt: List<String>)
     return try {
         val aptNames = installedApt.map { normalizePackageName(it.substringBefore("==")) }.toSet()
         val nativeNames = nativePackageCatalog.filter { it.mode == "pkg" }
-            .flatMap { listOf(it.name, it.target) }.map(::normalizePackageName).toSet()
+            .flatMap { listOf(it.name, it.target) + it.aliases }.map(::normalizePackageName).toSet()
         val json = JSONArray(raw.substring(start, end + 1))
         (0 until json.length()).mapNotNull { index ->
             val item = json.optJSONObject(index) ?: return@mapNotNull null
@@ -193,7 +193,7 @@ fun NativePackageManagerScreen(
     fun upgradeAllPip() {
         if (busy) return
         val nativeNames = nativePackageCatalog.filter { it.mode == "pkg" }
-            .flatMap { listOf(it.name, it.target) }.map(::normalizePackageName).toSet()
+            .flatMap { listOf(it.name, it.target) + it.aliases }.map(::normalizePackageName).toSet()
         val protectedNames = protectedPipPackages.map(::normalizePackageName).toSet()
         val targets = pipPackages.map { it.substringBefore("==").trim() }
             .filter { it.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")) }
