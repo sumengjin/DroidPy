@@ -2639,7 +2639,7 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         // Flush the latest in-memory editor draft before Android backgrounds the Activity.
         // This closes the 350 ms debounce window without fsync on every keystroke.
-        nativeEditorCurrentDraft.value?.let { draft ->
+        if (nativeEditorExternalPath.value == null) nativeEditorCurrentDraft.value?.let { draft ->
             stateIoExecutor.execute {
                 if (!nativeEditorDraftStore.save(draft)) {
                     appendActivityLog("NativeEditor", "Could not checkpoint editor draft during onPause")
