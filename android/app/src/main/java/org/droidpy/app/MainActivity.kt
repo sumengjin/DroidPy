@@ -1800,7 +1800,12 @@ class MainActivity : AppCompatActivity() {
                                 endpoint = "http://127.0.0.1:${bridgePort}",
                                 token = bridgeToken,
                                 locale = nativeSettingsPreferences.value.locale,
-                                onClose = { showNativeWorkspaceRoute(null) },
+                                onClose = {
+                                    webView.evaluateJavascript(
+                                        "(function(){ return window.__droidpyHandleBack ? Boolean(window.__droidpyHandleBack()) : false; })()",
+                                        null
+                                    )
+                                },
                                 onRequestPermission = { requestExternalStoragePermissionIfNeeded(force = true) },
                                 refreshKey = storagePermissionRefreshKey.value,
                                 initialPath = "",
