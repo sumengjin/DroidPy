@@ -288,7 +288,6 @@ class MainActivity : AppCompatActivity() {
                         appendActivityLog("NativeEditor", "Restored draft; workspace snapshot could not be verified")
                     }
                 }
-                showNativeWorkspaceRoute("native-editor-prototype")
             }
         }
     }
