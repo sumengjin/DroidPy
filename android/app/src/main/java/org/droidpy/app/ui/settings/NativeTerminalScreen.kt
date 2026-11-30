@@ -221,7 +221,8 @@ fun NativeTerminalScreen(
         modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.surface.copy(
             alpha = if (enable3dBg) 1f - workspaceTransparency.coerceIn(0, 100) / 100f else 1f
-        )
+        ),
+        contentColor = MaterialTheme.colorScheme.onSurface
     ) {
         Column(Modifier.fillMaxSize().padding(DroidPySpace.medium), verticalArrangement = Arrangement.spacedBy(DroidPySpace.small)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
