@@ -1679,7 +1679,8 @@ class MainActivity : AppCompatActivity() {
                                     modifier = Modifier.fillMaxSize(),
                                     fontSizeSp = nativeSettingsPreferences.value.fontSize,
                                     tabSize = nativeSettingsPreferences.value.tabSize,
-                                    showSymbolBar = nativeSettingsPreferences.value.showSymbolBar
+                                    showSymbolBar = nativeSettingsPreferences.value.showSymbolBar,
+                                    wordWrap = nativeSettingsPreferences.value.wordWrap
                                 )
                             }
                             "terminal" -> localBridge?.let { bridge ->
