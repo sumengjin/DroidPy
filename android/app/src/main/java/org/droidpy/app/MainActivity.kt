@@ -136,7 +136,6 @@ class MainActivity : AppCompatActivity() {
     }
     private val nativeEditorSaveStatus = mutableStateOf<NativeEditorSaveUiState?>(null)
     @Volatile private var pendingNativeEditorSaveRequestId: String? = null
-    @Volatile private var pendingNativeEditorSaveDraft: NativeEditorDraft? = null
     private var nativeEditorSaveRequestId = 0L
     private val nativeWorkspaceSelectionStatus = mutableStateOf<String?>(null)
     private var nativeWorkspaceSelectionRequestId = 0L
@@ -310,7 +309,6 @@ class MainActivity : AppCompatActivity() {
             draft.sourceUpdatedAt < 0L || draft.content.toByteArray(Charsets.UTF_8).size > maxDraftBytes ||
             draft.originalContent.toByteArray(Charsets.UTF_8).size > maxDraftBytes) {
             pendingNativeEditorSaveRequestId = null
-            pendingNativeEditorSaveDraft = null
             nativeEditorSaveStatus.value = NativeEditorSaveUiState("", "invalid")
             return
         }
@@ -318,7 +316,6 @@ class MainActivity : AppCompatActivity() {
         nativeEditorSaveRequestId += 1L
         val requestId = nativeEditorSaveRequestId.toString()
         pendingNativeEditorSaveRequestId = requestId
-        pendingNativeEditorSaveDraft = draft
         nativeEditorSaveStatus.value = NativeEditorSaveUiState(requestId, "pending")
 
         // Kotlin now commits the native editor draft directly. The WebView is
@@ -329,7 +326,6 @@ class MainActivity : AppCompatActivity() {
                     if (pendingNativeEditorSaveRequestId != requestId) return@runOnUiThread
                     nativeEditorSaveStatus.value = NativeEditorSaveUiState(requestId, "failed")
                     pendingNativeEditorSaveRequestId = null
-                    pendingNativeEditorSaveDraft = null
                     appendActivityLog("NativeEditor", "Save stopped because the recovery journal could not be persisted")
                 }
                 return@execute
@@ -353,7 +349,6 @@ class MainActivity : AppCompatActivity() {
                             requestId, "saved", result.updatedFile.updatedAt
                         )
                         pendingNativeEditorSaveRequestId = null
-                        pendingNativeEditorSaveDraft = null
                         clearNativeEditorDraftJournal()
                         appendActivityLog("NativeEditor", "Draft committed by the Kotlin workspace repository")
                     }
@@ -368,7 +363,6 @@ class MainActivity : AppCompatActivity() {
                         nativeEditorCurrentDraft.value = savedDraft
                         nativeEditorSaveStatus.value = NativeEditorSaveUiState(requestId, "saved", savedAt)
                         pendingNativeEditorSaveRequestId = null
-                        pendingNativeEditorSaveDraft = null
                         clearNativeEditorDraftJournal()
                     }
                     is NativeWorkspaceRepository.SaveDraftResult.Rejected -> {
@@ -381,110 +375,17 @@ class MainActivity : AppCompatActivity() {
                         }
                         nativeEditorSaveStatus.value = NativeEditorSaveUiState(requestId, status)
                         pendingNativeEditorSaveRequestId = null
-                        pendingNativeEditorSaveDraft = null
                         appendActivityLog("NativeEditor", "Native save rejected: $status")
                     }
                     is NativeWorkspaceRepository.SaveDraftResult.InvalidSnapshot -> {
                         nativeEditorSaveStatus.value = NativeEditorSaveUiState(requestId, "failed")
                         pendingNativeEditorSaveRequestId = null
-                        pendingNativeEditorSaveDraft = null
                         appendActivityLog("NativeEditor", "Native save refused an invalid workspace snapshot")
                     }
                     is NativeWorkspaceRepository.SaveDraftResult.Unavailable -> {
                         nativeEditorSaveStatus.value = NativeEditorSaveUiState(requestId, "failed")
                         pendingNativeEditorSaveRequestId = null
-                        pendingNativeEditorSaveDraft = null
                         appendActivityLog("NativeEditor", "Native save failed: ${result.cause.message}")
-                    }
-                }
-            }
-        }
-    }
-
-    private fun dispatchNativeEditorSave(requestId: String, draft: NativeEditorDraft) {
-        val detail = JSONObject()
-            .put("requestId", requestId)
-            .put("fileId", draft.fileId)
-            .put("fileName", draft.fileName)
-            .put("sourceUpdatedAt", draft.sourceUpdatedAt)
-            .put("originalContent", draft.originalContent)
-            .put("content", draft.content)
-            .toString()
-        if (detail.toByteArray(Charsets.UTF_8).size > 8 * 1024 * 1024) {
-            pendingNativeEditorSaveRequestId = null
-            pendingNativeEditorSaveDraft = null
-            nativeEditorSaveStatus.value = NativeEditorSaveUiState(requestId, "invalid")
-            return
-        }
-        val script = "window.dispatchEvent(new CustomEvent('droidpy-native-editor-save', { detail: $detail }));"
-        webView.post {
-            try {
-                webView.evaluateJavascript(script, null)
-                webView.postDelayed({
-                    val current = nativeEditorSaveStatus.value
-                    if (current?.requestId == requestId && current.status == "pending") {
-                        reconcilePendingNativeEditorSave(failIfUnresolved = true)
-                    }
-                }, 40_000L)
-            } catch (_: Exception) {
-                val current = nativeEditorSaveStatus.value
-                if (current?.requestId == requestId && current.status == "pending") {
-                    reconcilePendingNativeEditorSave(failIfUnresolved = true)
-                }
-            }
-        }
-    }
-
-    /**
-     * A lost WebView acknowledgement is reconciled against the durable snapshot.
-     * This is read-only: it never retries or overwrites a workspace save.
-     */
-    private fun reconcilePendingNativeEditorSave(failIfUnresolved: Boolean = false) {
-        val requestId = pendingNativeEditorSaveRequestId ?: return
-        val draft = pendingNativeEditorSaveDraft ?: return
-        thread(name = "native-editor-save-recovery") {
-            val repository = NativeWorkspaceRepository(
-                File(filesDir, LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE)
-            )
-            val loaded = repository.load()
-            val result = NativeEditorSaveRecovery.evaluate(draft, loaded)
-            runOnUiThread {
-                if (pendingNativeEditorSaveRequestId != requestId) return@runOnUiThread
-                val current = nativeEditorSaveStatus.value
-                if (current?.requestId != requestId) return@runOnUiThread
-                when (result) {
-                    is NativeEditorSaveRecoveryResult.Saved -> {
-                        nativeEditorSaveStatus.value = current.copy(
-                            status = "saved",
-                            savedAtMillis = result.savedAtMillis
-                        )
-                        pendingNativeEditorSaveDraft?.let { savedDraft ->
-                            nativeEditorCurrentDraft.value = savedDraft.markSaved(result.savedAtMillis)
-                        }
-                        pendingNativeEditorSaveRequestId = null
-                        pendingNativeEditorSaveDraft = null
-                        clearNativeEditorDraftJournal()
-                        appendActivityLog("NativeEditor", "Recovered committed save after acknowledgement loss")
-                    }
-                    NativeEditorSaveRecoveryResult.NotApplied -> {
-                        if (failIfUnresolved && current.status == "pending") {
-                            nativeEditorSaveStatus.value = current.copy(status = "failed")
-                        }
-                    }
-                    NativeEditorSaveRecoveryResult.Missing -> {
-                        nativeEditorSaveStatus.value = current.copy(status = "missing")
-                        pendingNativeEditorSaveRequestId = null
-                        pendingNativeEditorSaveDraft = null
-                    }
-                    NativeEditorSaveRecoveryResult.Conflict -> {
-                        nativeEditorSaveStatus.value = current.copy(status = "conflict")
-                        pendingNativeEditorSaveRequestId = null
-                        pendingNativeEditorSaveDraft = null
-                    }
-                    NativeEditorSaveRecoveryResult.Unknown -> {
-                        if (failIfUnresolved && current.status == "pending") {
-                            nativeEditorSaveStatus.value = current.copy(status = "failed")
-                        }
                     }
                 }
             }
@@ -950,25 +851,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        /** Receives the correlated result of a React-owned native-editor save request. */
-        @JavascriptInterface
-        fun completeNativeEditorSave(requestId: String, status: String, savedAtMillis: Long) {
-            val safeStatus = status.takeIf { it in setOf("saved", "conflict", "missing", "invalid", "failed") } ?: "failed"
-            runOnUiThread {
-                val current = nativeEditorSaveStatus.value ?: return@runOnUiThread
-                if (current.requestId != requestId || current.status != "pending") return@runOnUiThread
-                nativeEditorSaveStatus.value = current.copy(status = safeStatus, savedAtMillis = savedAtMillis.coerceAtLeast(0L))
-                if (safeStatus == "saved") {
-                    pendingNativeEditorSaveDraft?.let { savedDraft ->
-                        nativeEditorCurrentDraft.value = savedDraft.markSaved(savedAtMillis.coerceAtLeast(1L))
-                    }
-                }
-                pendingNativeEditorSaveRequestId = null
-                pendingNativeEditorSaveDraft = null
-                if (safeStatus == "saved") clearNativeEditorDraftJournal()
-            }
-        }
-
         /**
          * Durably replaces the private workspace snapshot on the same serialized
          * I/O queue used by ordinary snapshot writes. React remains the data owner.
@@ -1029,7 +911,6 @@ class MainActivity : AppCompatActivity() {
                 // React sends this mirror after committing the private snapshot.
                 // If its acknowledgement was lost during a reload, compare the
                 // exact file revision before deciding the native draft is saved.
-                reconcilePendingNativeEditorSave()
             }
             return true
         }
