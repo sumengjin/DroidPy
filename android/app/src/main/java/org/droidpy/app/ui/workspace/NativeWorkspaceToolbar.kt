@@ -4,6 +4,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -36,14 +37,17 @@ fun NativeWorkspaceToolbar(
         WorkspaceDestination.BROWSER,
     )
     Row(
-        modifier = modifier.fillMaxWidth().statusBarsPadding()
+        modifier = modifier.fillMaxWidth().statusBarsPadding().height(48.dp)
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 10.dp, vertical = 0.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         destinations.forEachIndexed { index, destination ->
-            TextButton(onClick = { onNavigate(destination) }) {
+            TextButton(
+                modifier = Modifier.height(40.dp),
+                onClick = { onNavigate(destination) },
+            ) {
                 Text(
                     text = labels[index],
                     color = if (activeDestination == destination) MaterialTheme.colorScheme.primary
@@ -52,10 +56,10 @@ fun NativeWorkspaceToolbar(
                 )
             }
         }
-        TextButton(onClick = onToggleSplit) {
+        TextButton(modifier = Modifier.height(40.dp), onClick = onToggleSplit) {
             Text(if (chinese) if (splitEnabled) "單欄" else "雙欄" else if (splitEnabled) "Single" else "Split")
         }
-        TextButton(onClick = onOpenSettings) {
+        TextButton(modifier = Modifier.height(40.dp), onClick = onOpenSettings) {
             Text(if (chinese) "設定" else "Settings")
         }
     }
