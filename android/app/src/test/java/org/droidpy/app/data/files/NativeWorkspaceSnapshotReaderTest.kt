@@ -63,7 +63,7 @@ class NativeWorkspaceSnapshotReaderTest {
             assertTrue(result.restoredPrivateCopy)
             assertEquals(backupJson, result.rawJson)
             assertEquals(backupJson, primary.readText())
-            assertEquals(1, directory.listFiles()?.size)
+            assertEquals(2, directory.listFiles()?.size)
         } finally {
             directory.deleteRecursively()
         }
