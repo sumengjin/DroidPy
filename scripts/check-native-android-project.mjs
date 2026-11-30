@@ -77,6 +77,7 @@ const nativeStrings = read('android/app/src/main/java/org/droidpy/app/ui/setting
 const nativeTheme = read('android/app/src/main/java/org/droidpy/app/ui/theme/DroidPyTheme.kt');
 const app = read('src/App.tsx');
 const types = read('src/types/ide.ts');
+const terminalPanel = read('src/components/TerminalPanel.tsx');
 const codeEditorSurface = read('src/components/CodeEditorSurface.tsx');
 const dynamicAtmosphere = read('src/components/DynamicAtmosphere3D.tsx');
 const settingsFields = [
@@ -177,13 +178,16 @@ assert.equal((nativeStrings.match(/"native_editor_saved" to/g) ?? []).length, 4,
 assert.equal((nativeStrings.match(/"native_editor_conflict" to/g) ?? []).length, 4, 'Native editor conflict status must be localized in all four languages');
 assert.equal((nativeStrings.match(/"native_editor_restored" to/g) ?? []).length, 4, 'Native editor draft recovery status must be localized in all four languages');
 
-const nativeTerminal = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeTerminalScreen.kt');
-const nativeTerminalInput = read('android/app/src/main/java/org/droidpy/app/ui/settings/DroidPyTerminalView.kt');
-const nativeTerminalBridge = read('android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt');
 const nativeSettingsPreferences = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeSettingsPreferences.kt');
-const terminalAppGradle = read('android/app/build.gradle.kts');
-const androidSettings = read('android/settings.gradle.kts');
-assert.ok(activity.includes('import org.droidpy.app.ui.settings.NativeTerminalScreen') && activity.includes('private fun NativeTerminalWorkspaceContent') && activity.includes('"terminal" -> NativeTerminalWorkspaceContent'), 'The native terminal must remain independently reachable after removing the duplicate native editor surface');
+const terminalScreenPath = 'android/app/src/main/java/org/droidpy/app/ui/settings/NativeTerminalScreen.kt';
+const terminalInputPath = 'android/app/src/main/java/org/droidpy/app/ui/settings/DroidPyTerminalView.kt';
+assert.ok(!fs.existsSync(terminalScreenPath) && !fs.existsSync(terminalInputPath), 'The unused native terminal screen and PTY input host must be deleted');
+assert.ok(!activity.includes('NativeTerminalScreen') && !activity.includes('NativeTerminalWorkspaceContent') && !activity.includes('NATIVE_TERMINAL'), 'Native navigation must not expose the deleted native terminal');
+assert.ok(!nativeSettingsPreferences.includes('onOpenManager("terminal")') && !nativeStrings.includes('open_native_terminal'), 'Native settings must not retain a hidden native terminal entry');
+assert.ok(!bridge.includes('TerminalSession') && !bridge.includes('activeTerminalSession') && !bridge.includes('createNativeTerminalSession'), 'The embedded bridge must not retain the deleted native PTY implementation');
+assert.ok(!read('android/app/build.gradle.kts').includes('terminal-view:'), 'The unused Termux TerminalView dependency must be removed');
+assert.ok(app.includes("import { TerminalPanel } from './components/TerminalPanel'") && terminalPanel.includes('export const TerminalPanel') && terminalPanel.includes('onSendTermuxStdin'), 'The currently used React/Termux terminal panel and stdin path must remain available');
+assert.ok(activity.includes('WorkspaceDestination.TERMINAL') && !read('android/app/src/main/java/org/droidpy/app/ui/workspace/NativeWorkspaceToolbar.kt').includes('WorkspaceDestination.TERMINAL'), 'Terminal remains a React workspace destination but is not exposed as a native terminal toolbar entry');
 assert.ok(!activity.includes('NativeCodeEditorPrototypeScreen') && !activity.includes('native-editor-prototype') && !activity.includes('openNativeWorkspaceEditor') && !app.includes('openNativeWorkspaceEditor'), 'The duplicate native editor surface, route and toolbar entry must be removed');
 assert.ok(activity.includes('"files" -> NativeStorageManagerScreen') && activity.includes('initialPath = "DroidPy"') && activity.includes('screenTitle = if (nativeSettingsPreferences.value.locale.startsWith("zh")) "檔案"'), 'The main Files entry must open the general shared-storage browser in DroidPy by default while retaining root navigation');
 assert.ok(activity.includes('"workspace" -> NativeWorkspaceFilesScreen'), 'Project files must remain a separate workspace-only destination');
@@ -204,29 +208,6 @@ assert.ok(nativeStorage.includes('initialPath: String = "DroidPy"') && nativeSto
 assert.ok(nativeStorage.includes('onOpenPythonFile: ((NativePythonFile) -> Unit)? = null') && nativeStorage.includes('entry.name.endsWith(".py", ignoreCase = true)') && nativeStorage.includes('onOpenPythonFile('), 'Python files selected in the general file browser must be routed to the main editor');
 assert.ok(activity.includes('openPythonFileInMainEditor') && activity.includes("droidpy-open-external-python") && app.includes("droidpy-open-external-python") && app.includes('handleSaveWorkspaceFile(name, content, true, externalPath)') && app.includes("setTabletPaneTab('editor')"), 'Shared-storage Python files must load into the main editor pane on phones and tablets');
 assert.ok(nativeStorage.includes('Text(if (zh) "上一層資料夾" else "Parent folder")'), 'The main file browser must allow navigating from DroidPy to shared-storage root');
-assert.ok(nativeSettingsPreferences.includes('onOpenManager("terminal")'), 'Native terminal must have a reachable workspace settings entry');
-assert.ok(nativeTerminal.includes('AndroidView') && nativeTerminal.includes('TerminalView') && nativeTerminal.includes('TerminalSession'), 'Native terminal must render the Termux PTY emulator through Android View interop');
-assert.ok(nativeTerminal.includes('workspaceTransparency: Int') && nativeTerminal.includes('workspaceSurfaceColor(MaterialTheme.colorScheme.surface, workspaceTransparency, enable3dBg)'), 'Native terminal surface must honor the shared transparency slider and 3D background toggle through the design system');
-assert.ok(nativeTerminal.includes('contentColor = MaterialTheme.colorScheme.onSurface'), 'Translucent native terminal surfaces must keep text contrast tied to the selected theme');
-assert.ok(read('android/app/src/main/java/org/droidpy/app/ui/theme/DroidPyTheme.kt').includes('fun workspaceSurfaceColor('), 'Native workspace transparency must use one shared design-system color mapping');
-assert.ok(nativeTerminal.includes('workspaceSurfaceColor(MaterialTheme.colorScheme.surface, workspaceTransparency, enable3dBg)'), 'Native terminal must use the shared workspace surface mapping');
-assert.ok(nativeTerminal.includes('workspaceTransparency: Int') && activity.includes('workspaceTransparency = nativeSettingsPreferences.value.workspaceTransparency') && activity.includes('enable3dBg = nativeSettingsPreferences.value.enable3dBg'), 'Activity must pass current workspace appearance preferences into the native terminal pane');
-assert.ok(nativeTerminal.includes('setTerminalViewClient') && nativeTerminal.includes('attachSession'), 'Native terminal must attach a real Termux terminal session to the native view');
-assert.ok(nativeTerminal.includes('onScreenUpdated()') && nativeTerminal.includes('override fun onEmulatorSet()'), 'Native terminal must refresh emulator state and cursor through Termux callbacks');
-assert.ok(nativeTerminal.includes('imm.restartInput(host)') && nativeTerminal.includes('imm.showSoftInput(host'), 'Native terminal must refresh the wrapper-owned IME input connection on tap');
-assert.ok(nativeTerminal.includes('shouldEnforceCharBasedInput(): Boolean = true'), 'Native terminal must enable character-based IME compatibility for CJK keyboards');
-assert.ok(nativeTerminal.includes('DroidPyTerminalInputHost') && nativeTerminalInput.includes('class DroidPyTerminalInputHost') && nativeTerminalInput.includes('override fun onCreateInputConnection'), 'Native terminal must use a separate focusable IME host around the final Termux view');
-assert.ok(nativeTerminalInput.includes(': FrameLayout') && nativeTerminalInput.includes('val terminalView: TerminalView'), 'IME host must compose the final Termux view instead of inheriting it');
-assert.ok(nativeTerminalInput.includes('override fun commitText') && nativeTerminalInput.includes('session.write(bytes, 0, bytes.size)'), 'Committed IME text must be written directly to the active PTY');
-assert.ok(nativeTerminalInput.includes('deleteSurroundingText') && nativeTerminalInput.includes('KEYCODE_ENTER') && nativeTerminalInput.includes('KEYCODE_DEL'), 'Native terminal IME must route Enter and Delete to the PTY');
-assert.ok(nativeTerminalInput.includes('DroidPyTerminalInput') && nativeTerminalInput.includes('PTY input accepted'), 'Native terminal input must expose non-sensitive diagnostic events');
-assert.ok(nativeTerminal.includes('onCopyTextToClipboard') && nativeTerminal.includes('onPasteTextFromClipboard'), 'Native terminal must preserve terminal copy and paste');
-assert.ok(nativeTerminal.includes('terminalControl(endpoint, token, "/stop")') && nativeTerminal.includes('if (paused) "/resume" else "/pause"'), 'Native terminal must use shared process lifecycle controls');
-assert.ok(nativeTerminalBridge.includes('createNativeTerminalSession') && nativeTerminalBridge.includes('activeTerminalSession'), 'Embedded bridge must own and track native PTY sessions');
-assert.ok(nativeTerminalBridge.includes('TerminalSessionClient by client') && nativeTerminalBridge.includes('releaseNativeTerminalSession'), 'Native PTY lifecycle callbacks must release the shared process reservation');
-assert.ok(nativeTerminalBridge.includes('activeTerminalSession != null') && nativeTerminalBridge.includes('signalActiveProcess(9)'), 'Shell execution must not overlap PTY sessions and PTY stop must signal its process tree');
-assert.ok(terminalAppGradle.includes('com.termux.termux-app:terminal-view:0.118.0') && androidSettings.includes('https://jitpack.io'), 'Android build must resolve the pinned native Termux terminal emulator library');
-assert.equal((nativeStrings.match(/"open_native_terminal" to/g) ?? []).length, 4, 'Native terminal entry must be localized in all four languages');
 
 console.log('Canonical Kotlin Android project, protected native bridge and direct Gradle build checks passed.');
 

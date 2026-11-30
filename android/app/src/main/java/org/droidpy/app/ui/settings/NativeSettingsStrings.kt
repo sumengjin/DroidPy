@@ -23,7 +23,6 @@ internal class NativeSettingsStrings(locale: String) {
     }
 
     private val zhTW = mapOf(
-        "open_native_terminal" to "開啟原生終端機", "open_native_terminal_summary" to "使用 Android 原生介面連接內嵌 Termux 執行程序",
         "current" to "目前", "settings" to "設定", "settings_summary" to "依 Android 使用習慣整理設定",
         "back" to "‹ 返回", "done" to "完成", "choose_category" to "選擇左側分類以查看設定",
         "appearance" to "外觀與背景", "appearance_summary" to "主題、動態背景與透明度",
@@ -107,7 +106,6 @@ internal class NativeSettingsStrings(locale: String) {
     )
 
     private val zhCN = mapOf(
-        "open_native_terminal" to "打开原生终端", "open_native_terminal_summary" to "使用 Android 原生界面连接内嵌 Termux 执行进程",
         "current" to "当前", "settings" to "设置", "settings_summary" to "按照 Android 使用习惯整理设置",
         "back" to "‹ 返回", "done" to "完成", "choose_category" to "选择左侧分类以查看设置",
         "appearance" to "外观与背景", "appearance_summary" to "主题、动态背景与透明度",
@@ -191,7 +189,6 @@ internal class NativeSettingsStrings(locale: String) {
     )
 
     private val en = mapOf(
-        "open_native_terminal" to "Open native terminal", "open_native_terminal_summary" to "Use the Android-native interface with the embedded Termux process",
         "current" to "Current", "settings" to "Settings", "settings_summary" to "Organized for familiar Android use",
         "back" to "‹ Back", "done" to "Done", "choose_category" to "Choose a category on the left to view its settings",
         "appearance" to "Appearance & background", "appearance_summary" to "Theme, animated background and transparency",
@@ -275,7 +272,6 @@ internal class NativeSettingsStrings(locale: String) {
     )
 
     private val ja = mapOf(
-        "open_native_terminal" to "ネイティブ端末を開く", "open_native_terminal_summary" to "Android ネイティブ画面から組み込み Termux プロセスを操作",
         "current" to "現在", "settings" to "設定", "settings_summary" to "Android の操作習慣に合わせた設定",
         "back" to "‹ 戻る", "done" to "完了", "choose_category" to "左側のカテゴリを選択して設定を表示",
         "appearance" to "外観と背景", "appearance_summary" to "テーマ、動的背景、透明度",

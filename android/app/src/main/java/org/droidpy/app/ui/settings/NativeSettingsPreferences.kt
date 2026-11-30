@@ -119,12 +119,6 @@ fun NativeSettingsCategoryContent(
                     onClick = { onOpenManager("workspace") }
                 )
                 HorizontalDivider()
-                PreferenceActionRow(
-                    title = strings.get("open_native_terminal"),
-                    summary = strings.get("open_native_terminal_summary"),
-                    onClick = { onOpenManager("terminal") }
-                )
-                HorizontalDivider()
                 SwitchPreference(
                     title = strings.get("dynamic_bg"),
                     summary = strings.get("dynamic_bg_summary"),

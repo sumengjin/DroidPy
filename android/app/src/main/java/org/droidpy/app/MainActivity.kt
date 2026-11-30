@@ -1822,8 +1822,13 @@ class MainActivity : AppCompatActivity() {
                                 onNavigate = { destination ->
                                     when (destination) {
                                         WorkspaceDestination.EDITOR,
+                                        WorkspaceDestination.TERMINAL,
                                         WorkspaceDestination.BROWSER -> webView.post {
-                                            val action = if (destination == WorkspaceDestination.EDITOR) "editor" else "browser"
+                                            val action = when (destination) {
+                                                WorkspaceDestination.EDITOR -> "editor"
+                                                WorkspaceDestination.TERMINAL -> "terminal"
+                                                else -> "browser"
+                                            }
                                             webView.evaluateJavascript(
                                                 "window.dispatchEvent(new CustomEvent('droidpy-native-toolbar-action', { detail: { action: '$action' } }));",
                                                 null

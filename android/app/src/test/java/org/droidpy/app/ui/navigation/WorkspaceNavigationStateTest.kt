@@ -97,9 +97,9 @@ class WorkspaceNavigationStateTest {
         state.setProfile(WorkspaceProfile.TABLET_LANDSCAPE)
         assertEquals(WorkspaceDestination.FILES, state.snapshot.tabletDestination)
 
-        state.navigateTablet(WorkspaceDestination.BROWSER)
+        state.navigateTablet(WorkspaceDestination.TERMINAL)
         state.setProfile(WorkspaceProfile.TABLET_PORTRAIT)
-        assertEquals(WorkspaceDestination.BROWSER, state.snapshot.phoneDestination)
+        assertEquals(WorkspaceDestination.TERMINAL, state.snapshot.phoneDestination)
     }
 
     @Test
