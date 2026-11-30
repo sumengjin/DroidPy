@@ -148,17 +148,14 @@ fun NativePackageManagerScreen(
 
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
-            // Native app bar: a clear back action and a single, predictable refresh action.
+            // Navigation uses Android's system Back action/gesture; keep the app bar focused on content.
             Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
                 Row(
                     Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 60.dp)
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onClose, enabled = !busy) {
-                        Text(if (zh) "返回" else "Back")
-                    }
-                    Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                    Column(Modifier.weight(1f)) {
                         Text(
                             if (zh) "套件管理" else "Package manager",
                             style = MaterialTheme.typography.titleLarge,
