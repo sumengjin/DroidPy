@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +53,8 @@ import org.droidpy.app.ui.navigation.WorkspaceNavigationSnapshot
 import org.droidpy.app.ui.navigation.WorkspaceDestination
 import org.droidpy.app.ui.navigation.WorkspaceProfile
 import org.droidpy.app.ui.navigation.WorkspaceOverlay
+import org.droidpy.app.ui.layout.DroidPyAdaptiveWorkspace
+import org.droidpy.app.ui.layout.DroidPyWorkspacePane
 import org.droidpy.app.ui.theme.DroidPyTheme
 import org.droidpy.app.ui.theme.isDroidPyDarkPalette
 import org.droidpy.app.ui.settings.NativeEditorPreferences
@@ -164,6 +167,53 @@ class MainActivity : AppCompatActivity() {
         WorkspaceOverlay.ABOUT -> "about"
         WorkspaceOverlay.UPDATER -> "updater"
         else -> null
+    }
+
+    @Composable
+    private fun NativeEditorWorkspaceContent(modifier: Modifier = Modifier) {
+        nativeEditorPrototypeFile.value?.let { file ->
+            NativeCodeEditorPrototypeScreen(
+                file = file,
+                locale = nativeSettingsPreferences.value.locale,
+                saveStatus = nativeEditorSaveStatus.value,
+                initialDraft = nativeEditorRestoredDraft.value,
+                onDraftChanged = { draft -> nativeEditorCurrentDraft.value = draft },
+                onPersistDraft = ::persistNativeEditorDraft,
+                onSave = ::requestNativeEditorSave,
+                onClose = {
+                    nativeEditorCurrentDraft.value = null
+                    clearNativeEditorDraftJournal()
+                    nativeEditorRestoredDraft.value = null
+                    nativeEditorSaveStatus.value = null
+                    showNativeWorkspaceRoute(nativeEditorReturnSection.value)
+                    nativeEditorReturnSection.value = null
+                },
+                modifier = modifier,
+                fontSizeSp = nativeSettingsPreferences.value.fontSize,
+                tabSize = nativeSettingsPreferences.value.tabSize,
+                showSymbolBar = nativeSettingsPreferences.value.showSymbolBar,
+                wordWrap = nativeSettingsPreferences.value.wordWrap
+            )
+        }
+    }
+
+    @Composable
+    private fun NativeTerminalWorkspaceContent(modifier: Modifier = Modifier) {
+        val bridge = localBridge
+        if (bridge == null) {
+            Box(modifier) {
+                Text("Termux bridge is not ready")
+            }
+        } else {
+            NativeTerminalScreen(
+                bridge = bridge,
+                endpoint = "http://127.0.0.1:${bridgePort}",
+                token = bridgeToken,
+                locale = nativeSettingsPreferences.value.locale,
+                onClose = { showNativeWorkspaceRoute(null) },
+                modifier = modifier
+            )
+        }
     }
 
     private fun persistNativeEditorDraft(draft: NativeEditorDraft) {
@@ -1718,40 +1768,23 @@ class MainActivity : AppCompatActivity() {
                                 onClose = { showNativeWorkspaceRoute(null) },
                                 modifier = Modifier.fillMaxSize()
                             )
-                            "native-editor-prototype" -> nativeEditorPrototypeFile.value?.let { file ->
-                                NativeCodeEditorPrototypeScreen(
-                                    file = file,
-                                    locale = nativeSettingsPreferences.value.locale,
-                                    saveStatus = nativeEditorSaveStatus.value,
-                                    initialDraft = nativeEditorRestoredDraft.value,
-                                    onDraftChanged = { draft -> nativeEditorCurrentDraft.value = draft },
-                                    onPersistDraft = ::persistNativeEditorDraft,
-                                    onSave = ::requestNativeEditorSave,
-                                    onClose = {
-                                        nativeEditorCurrentDraft.value = null
-                                        clearNativeEditorDraftJournal()
-                                        nativeEditorRestoredDraft.value = null
-                                        nativeEditorSaveStatus.value = null
-                                        showNativeWorkspaceRoute(nativeEditorReturnSection.value)
-                                        nativeEditorReturnSection.value = null
-                                    },
-                                    modifier = Modifier.fillMaxSize(),
-                                    fontSizeSp = nativeSettingsPreferences.value.fontSize,
-                                    tabSize = nativeSettingsPreferences.value.tabSize,
-                                    showSymbolBar = nativeSettingsPreferences.value.showSymbolBar,
-                                    wordWrap = nativeSettingsPreferences.value.wordWrap
-                                )
-                            }
-                            "terminal" -> localBridge?.let { bridge ->
-                                NativeTerminalScreen(
-                                    bridge = bridge,
-                                    endpoint = "http://127.0.0.1:${bridgePort}",
-                                    token = bridgeToken,
-                                    locale = nativeSettingsPreferences.value.locale,
-                                    onClose = { showNativeWorkspaceRoute(null) },
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } ?: Text("Termux bridge is not ready")
+                            "native-editor-prototype", "terminal" -> DroidPyAdaptiveWorkspace(
+                                activePane = if (nativeManagerRoute == "terminal") {
+                                    DroidPyWorkspacePane.TERMINAL
+                                } else {
+                                    DroidPyWorkspacePane.EDITOR
+                                },
+                                editorContent = {
+                                    NativeEditorWorkspaceContent(Modifier.fillMaxSize())
+                                },
+                                terminalContent = {
+                                    NativeTerminalWorkspaceContent(Modifier.fillMaxSize())
+                                },
+                                splitEnabled = nativeWorkspaceNavigation.splitEnabled,
+                                splitRatio = nativeWorkspaceNavigation.splitRatio,
+                                onSplitRatioChange = { workspaceNavigationState.setSplitRatio(it) },
+                                modifier = Modifier.fillMaxSize()
+                            )
                             "packages" -> NativePackageManagerScreen(
                                 endpoint = "http://127.0.0.1:${bridgePort}",
                                 token = bridgeToken,
