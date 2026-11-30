@@ -3533,7 +3533,7 @@ export default function App() {
             >
               <div className="flex items-center justify-between gap-2 px-2 pt-1 h-9 bg-transparent shrink-0">
                 <div className="min-w-0 flex-1 flex items-center gap-2 overflow-hidden px-1">
-                  <Code2 className="w-4 h-4 shrink-0 text-[var(--ide-accent-text)]" />
+                  <Code2 className="w-[18px] h-[18px] shrink-0 text-[var(--ide-accent-text)]" />
                   <span className="min-w-0 truncate text-xs font-mono text-[var(--ide-text)]" title={activeFile.name}>
                     {t('editor_current_file', { name: activeFile.name })}
                   </span>
@@ -3544,9 +3544,9 @@ export default function App() {
                     onClick={handleFormatActiveFile}
                     aria-label={t('toolbar_format_title')}
                     title={t('toolbar_format_title')}
-                    className="min-h-[32px] min-w-[32px] p-1 inline-flex items-center justify-center rounded-md text-[var(--ide-text-muted)] hover:text-[var(--ide-text)]"
+                    className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
                   >
-                    <AlignLeft className="w-4 h-4" />
+                    <AlignLeft className="w-[18px] h-[18px]" />
                   </button>
                   <button
                     type="button"
@@ -3556,7 +3556,7 @@ export default function App() {
                     title={t('toolbar_search_title')}
                     className="min-h-[32px] min-w-[32px] p-1 inline-flex items-center justify-center rounded-md text-[var(--ide-text-muted)] hover:text-[var(--ide-text)]"
                   >
-                    <Search className="w-4 h-4" />
+                    <Search className="w-[18px] h-[18px]" />
                   </button>
                   <button
                     type="button"
@@ -3567,16 +3567,16 @@ export default function App() {
                     title={t('files_templates_btn')}
                     className="min-h-[32px] min-w-[32px] p-1 inline-flex items-center justify-center rounded-md text-[var(--ide-text-muted)] hover:text-[var(--ide-text)]"
                   >
-                    <BookOpen className="w-4 h-4" />
+                    <BookOpen className="w-[18px] h-[18px]" />
                   </button>
                   <button
                     type="button"
                     onClick={() => { flushNativeStateNow(); window.DroidPyNative?.openNativeWorkspaceEditor?.(); }}
                     aria-label={settings.locale.startsWith('zh') ? '原生編輯器' : 'Native editor'}
                     title={settings.locale.startsWith('zh') ? '原生編輯器' : 'Native editor'}
-                    className="min-h-[32px] min-w-[32px] p-1 inline-flex items-center justify-center rounded-md text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
+                    className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
                   >
-                    <Smartphone className="w-4 h-4" />
+                    <Smartphone className="w-[18px] h-[18px]" />
                   </button>
                   <button
                     type="button"
@@ -3590,7 +3590,7 @@ export default function App() {
                         : 'text-[var(--ide-text-muted)]'
                     }`}
                   >
-                    <Keyboard className="w-4 h-4" />
+                    <Keyboard className="w-[18px] h-[18px]" />
                   </button>
                 </div>
               </div>
@@ -3743,7 +3743,7 @@ export default function App() {
                       onClick={() => { flushNativeStateNow(); window.DroidPyNative?.openNativeWorkspaceEditor?.(); }}
                       aria-label={settings.locale.startsWith('zh') ? '原生編輯器' : 'Native editor'}
                       title={settings.locale.startsWith('zh') ? '原生編輯器' : 'Native editor'}
-                      className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
+                      className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
                     >
                       <Smartphone className="w-4 h-4" />
                     </button>
@@ -3753,7 +3753,7 @@ export default function App() {
                       aria-label={t('toolbar_symbol_bar_title')}
                       title={t('toolbar_symbol_bar_title')}
                       aria-pressed={settings.showSymbolBar}
-                      className={`h-9 w-9 inline-flex items-center justify-center rounded-lg ${
+                      className={`h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl transition-colors ${
                         settings.showSymbolBar
                           ? 'text-[var(--ide-accent-text)] bg-[var(--ide-accent-soft)]'
                           : 'text-[var(--ide-text-muted)]'
