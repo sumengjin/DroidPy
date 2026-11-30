@@ -1598,14 +1598,24 @@ class MainActivity : AppCompatActivity() {
                                     preferences = nativeSettingsPreferences.value,
                                     locale = nativeSettingsPreferences.value.locale,
                                     onOpenManager = { section ->
-                                        nativeManagerSection.value = when (section) {
-                                            "packages" -> "packages"
-                                            "termux", "python" -> "python"
-                                            "files", "android", "storage" -> "storage"
-                                            "settings", "about" -> "about"
-                                            "workspace" -> "workspace"
-                                            "terminal" -> "terminal"
-                                            else -> null
+                                        if (section == "packages") {
+                                            nativeManagerSection.value = null
+                                            nativeSettingsOpen.value = false
+                                            webView.post {
+                                                webView.evaluateJavascript(
+                                                    "window.__droidpyOpenLegacyPackageManager?.()",
+                                                    null
+                                                )
+                                            }
+                                        } else {
+                                            nativeManagerSection.value = when (section) {
+                                                "termux", "python" -> "python"
+                                                "files", "android", "storage" -> "storage"
+                                                "settings", "about" -> "about"
+                                                "workspace" -> "workspace"
+                                                "terminal" -> "terminal"
+                                                else -> null
+                                            }
                                         }
                                     },
                                     onPreferencesChange = { next ->
