@@ -2,8 +2,6 @@ package org.droidpy.app.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -173,27 +172,45 @@ fun NativeCodeEditorPrototypeScreen(
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
-            BasicTextField(
-                value = TextFieldValue(text = draft.content, selection = selection),
-                onValueChange = { fieldValue ->
-                    selection = fieldValue.selection
-                    val nextDraft = draft.withContent(fieldValue.text)
-                    draft = nextDraft
-                    onDraftChanged(nextDraft)
-                },
-                enabled = !savePending,
-                modifier = Modifier.fillMaxSize().padding(12.dp).then(
-                    if (wordWrap) Modifier else Modifier.horizontalScroll(rememberScrollState())
-                ),
-                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = fontSizeSp.coerceIn(11, 22).sp,
-                    color = MaterialTheme.colorScheme.onSurface
-                ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
-                maxLines = Int.MAX_VALUE
+            val editorFontSize = fontSizeSp.coerceIn(11, 22).sp
+            val editorLineHeight = (fontSizeSp.coerceIn(11, 22) * 1.45f).sp
+            val editorTextStyle = MaterialTheme.typography.bodyLarge.copy(
+                fontFamily = FontFamily.Monospace,
+                fontSize = editorFontSize,
+                lineHeight = editorLineHeight,
+                color = MaterialTheme.colorScheme.onSurface
             )
+            // One shared scrolling surface keeps the logical line-number gutter
+            // and the expanding editor content moving together.
+            Row(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.Top
+            ) {
+                Text(
+                    text = (1..draft.lineCount.coerceAtLeast(1)).joinToString("\\n"),
+                    modifier = Modifier.padding(start = 12.dp, top = 12.dp, end = 10.dp),
+                    style = editorTextStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End
+                )
+                BasicTextField(
+                    value = TextFieldValue(text = draft.content, selection = selection),
+                    onValueChange = { fieldValue ->
+                        selection = fieldValue.selection
+                        val nextDraft = draft.withContent(fieldValue.text)
+                        draft = nextDraft
+                        onDraftChanged(nextDraft)
+                    },
+                    enabled = !savePending,
+                    modifier = Modifier.weight(1f).padding(top = 12.dp, end = 12.dp, bottom = 12.dp).then(
+                        if (wordWrap) Modifier else Modifier.horizontalScroll(rememberScrollState())
+                    ),
+                    textStyle = editorTextStyle,
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
+                    maxLines = Int.MAX_VALUE
+                )
+            }
         }
 
         val caretOffset = selection.end.coerceIn(0, draft.content.length)
