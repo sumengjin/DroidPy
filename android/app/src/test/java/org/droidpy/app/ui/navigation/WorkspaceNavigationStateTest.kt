@@ -156,6 +156,31 @@ class WorkspaceNavigationStateTest {
     }
 
     @Test
+    fun nativeWorkspaceDestinationsAreTypedOverlaysAndConsumeBack() {
+        val nativeDestinations = listOf(
+            WorkspaceOverlay.WORKSPACE_FILES,
+            WorkspaceOverlay.NATIVE_EDITOR,
+            WorkspaceOverlay.NATIVE_TERMINAL,
+            WorkspaceOverlay.PACKAGE_MANAGER,
+            WorkspaceOverlay.PYTHON_ENVIRONMENT,
+            WorkspaceOverlay.STORAGE_MANAGER,
+            WorkspaceOverlay.ABOUT,
+            WorkspaceOverlay.UPDATER
+        )
+
+        nativeDestinations.forEach { destination ->
+            val state = WorkspaceNavigationState()
+            state.navigatePhone(WorkspaceDestination.FILES)
+            state.showOverlay(destination)
+
+            assertEquals(destination, state.snapshot.overlay)
+            assertEquals(BackDisposition.CLOSE_OVERLAY, state.handleBack())
+            assertEquals(WorkspaceOverlay.NONE, state.snapshot.overlay)
+            assertEquals(WorkspaceDestination.FILES, state.snapshot.phoneDestination)
+        }
+    }
+
+    @Test
     fun stateFlowPublishesNavigationChangesForComposeObservers() {
         val state = WorkspaceNavigationState()
         val observed = state.snapshots
