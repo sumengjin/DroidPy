@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,35 +35,27 @@ fun NativeWorkspaceToolbar(
         WorkspaceDestination.FILES,
         WorkspaceDestination.BROWSER,
     )
-    Surface(
-        modifier = modifier.fillMaxWidth().statusBarsPadding(),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
+    Row(
+        modifier = modifier.fillMaxWidth().statusBarsPadding()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 10.dp, vertical = 0.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 10.dp, vertical = 0.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            destinations.forEachIndexed { index, destination ->
-                TextButton(onClick = { onNavigate(destination) }) {
-                    Text(
-                        text = labels[index],
-                        color = if (activeDestination == destination) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-            }
-            TextButton(onClick = onToggleSplit) {
-                Text(if (chinese) if (splitEnabled) "單欄" else "雙欄" else if (splitEnabled) "Single" else "Split")
-            }
-            TextButton(onClick = onOpenSettings) {
-                Text(if (chinese) "設定" else "Settings")
+        destinations.forEachIndexed { index, destination ->
+            TextButton(onClick = { onNavigate(destination) }) {
+                Text(
+                    text = labels[index],
+                    color = if (activeDestination == destination) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
         }
-    }
-}
+        TextButton(onClick = onToggleSplit) {
+            Text(if (chinese) if (splitEnabled) "單欄" else "雙欄" else if (splitEnabled) "Single" else "Split")
+        }
+        TextButton(onClick = onOpenSettings) {
+            Text(if (chinese) "設定" else "Settings")
+        }
+    }}
