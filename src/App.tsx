@@ -3513,7 +3513,7 @@ export default function App() {
         backupStatus?.hasBackup &&
         ((backupStatus.missingPipPackages?.length ?? 0) > 0 ||
           (backupStatus.missingPkgPackages?.length ?? 0) > 0) && (
-          <div className="relative z-10 flex items-center justify-between gap-2 px-3 py-2 border-b border-amber-300/70 dark:border-amber-800/70 bg-amber-50/95 dark:bg-amber-950/60 text-amber-950 dark:text-amber-100 shrink-0">
+          <div data-native-toolbar-banner="true" className="relative z-10 flex items-center justify-between gap-2 px-3 py-2 border-b border-amber-300/70 dark:border-amber-800/70 bg-amber-50/95 dark:bg-amber-950/60 text-amber-950 dark:text-amber-100 shrink-0">
             <div className="min-w-0 flex-1 text-xs leading-snug">
               <span className="font-semibold">{t('backup_banner_title')}</span>
               <span className="ml-1.5 font-mono text-[11px] opacity-85 truncate inline-block max-w-full align-bottom">
