@@ -2,7 +2,6 @@ package org.droidpy.app.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.horizontalScroll
@@ -40,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.droidpy.app.data.files.NativeEditorDraft
 import org.droidpy.app.data.files.NativePythonFile
+import org.droidpy.app.ui.theme.DroidPySpace
 
 data class NativeEditorSaveUiState(
     val requestId: String,
@@ -131,7 +131,7 @@ fun NativeCodeEditorPrototypeScreen(
 
     // Keep the save/status row above the Android IME; the editor body naturally
     // gives up height while the keyboard is visible instead of being covered.
-    Column(modifier.fillMaxSize().imePadding().padding(horizontal = 12.dp, vertical = 6.dp)) {
+    Column(modifier.fillMaxSize().imePadding().padding(horizontal = DroidPySpace.medium, vertical = DroidPySpace.compact)) {
         // Keep file identity and dirty state on one compact row.
         Row(
             Modifier.fillMaxWidth(),
@@ -189,7 +189,6 @@ fun NativeCodeEditorPrototypeScreen(
             modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 2.dp),
             shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
             val editorFontSize = fontSizeSp.coerceIn(11, 22).sp
             val editorLineHeight = (fontSizeSp.coerceIn(11, 22) * 1.45f).sp
