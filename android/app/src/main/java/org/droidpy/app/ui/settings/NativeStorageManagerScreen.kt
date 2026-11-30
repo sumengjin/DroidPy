@@ -61,7 +61,7 @@ private fun storageBytes(value: Long): String {
 private fun currentPathIsInsideDroidPy(path: String): Boolean {
     // Storage bridge paths are relative to the shared-storage root. Treat only
     // DroidPy itself and descendants as writable; similarly named folders do not qualify.
-    val normalized = path.replace('\\\\', '/').trim().trim('/')
+    val normalized = path.trim().trim('/')
     if (normalized.isBlank()) return false
     return normalized.substringBefore('/').equals("DroidPy", ignoreCase = false)
 }
