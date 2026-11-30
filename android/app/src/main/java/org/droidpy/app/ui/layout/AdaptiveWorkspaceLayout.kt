@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -104,12 +106,16 @@ fun DroidPyAdaptiveWorkspace(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
+                    // Keep the divider lane transparent so the shared 3D backdrop
+                    // remains visible. Only the short frosted handle is rendered.
                     Box(
                         Modifier
-                            .fillMaxHeight(0.58f)
-                            .width(2.dp)
+                            .align(Alignment.Center)
+                            .offset(y = maxHeight * 0.16f)
+                            .width(4.dp)
+                            .height(40.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.outline),
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f)),
                     )
                 }
                 Box(Modifier.weight(1f - splitRatio).fillMaxHeight()) {
