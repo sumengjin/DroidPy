@@ -3,7 +3,6 @@ package org.droidpy.app.ui.settings
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.graphics.Color
 import android.graphics.Typeface
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -80,7 +79,8 @@ fun NativeTerminalScreen(
     locale: String,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    workspaceTransparency: Int = 35
+    workspaceTransparency: Int = 35,
+    enable3dBg: Boolean = true
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -220,7 +220,7 @@ fun NativeTerminalScreen(
     Surface(
         modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.surface.copy(
-            alpha = 1f - workspaceTransparency.coerceIn(0, 100) / 100f
+            alpha = if (enable3dBg) 1f - workspaceTransparency.coerceIn(0, 100) / 100f else 1f
         )
     ) {
         Column(Modifier.fillMaxSize().padding(DroidPySpace.medium), verticalArrangement = Arrangement.spacedBy(DroidPySpace.small)) {
