@@ -166,6 +166,7 @@ assert.equal((nativeStrings.match(/"native_editor_conflict" to/g) ?? []).length,
 assert.equal((nativeStrings.match(/"native_editor_restored" to/g) ?? []).length, 4, 'Native editor draft recovery status must be localized in all four languages');
 
 const nativeTerminal = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeTerminalScreen.kt');
+const nativeTerminalInput = read('android/app/src/main/java/org/droidpy/app/ui/settings/DroidPyTerminalView.kt');
 const nativeTerminalBridge = read('android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt');
 const nativeSettingsPreferences = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeSettingsPreferences.kt');
 const terminalAppGradle = read('android/app/build.gradle.kts');
@@ -177,6 +178,10 @@ assert.ok(nativeTerminal.includes('setTerminalViewClient') && nativeTerminal.inc
 assert.ok(nativeTerminal.includes('onScreenUpdated()') && nativeTerminal.includes('override fun onEmulatorSet()'), 'Native terminal must refresh emulator state and cursor through Termux callbacks');
 assert.ok(nativeTerminal.includes('imm.restartInput(view)') && nativeTerminal.includes('imm.showSoftInput(view'), 'Native terminal must refresh the focused IME input connection on tap');
 assert.ok(nativeTerminal.includes('shouldEnforceCharBasedInput(): Boolean = true'), 'Native terminal must enable character-based IME compatibility for CJK keyboards');
+assert.ok(nativeTerminal.includes('DroidPyTerminalView') && nativeTerminalInput.includes('override fun onCreateInputConnection'), 'Native terminal must use the direct PTY IME adapter');
+assert.ok(nativeTerminalInput.includes('override fun commitText') && nativeTerminalInput.includes('session.write(bytes, 0, bytes.size)'), 'Committed IME text must be written directly to the active PTY');
+assert.ok(nativeTerminalInput.includes('deleteSurroundingText') && nativeTerminalInput.includes('KEYCODE_ENTER') && nativeTerminalInput.includes('KEYCODE_DEL'), 'Native terminal IME must route Enter and Delete to the PTY');
+assert.ok(nativeTerminalInput.includes('DroidPyTerminalInput') && nativeTerminalInput.includes('PTY input accepted'), 'Native terminal input must expose non-sensitive diagnostic events');
 assert.ok(nativeTerminal.includes('onCopyTextToClipboard') && nativeTerminal.includes('onPasteTextFromClipboard'), 'Native terminal must preserve terminal copy and paste');
 assert.ok(nativeTerminal.includes('terminalControl(endpoint, token, "/stop")') && nativeTerminal.includes('if (paused) "/resume" else "/pause"'), 'Native terminal must use shared process lifecycle controls');
 assert.ok(nativeTerminalBridge.includes('createNativeTerminalSession') && nativeTerminalBridge.includes('activeTerminalSession'), 'Embedded bridge must own and track native PTY sessions');
