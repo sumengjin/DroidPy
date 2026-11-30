@@ -215,6 +215,13 @@
 
   /* Theme canvas colors stay opaque; workspace glass is controlled separately by the 3D transparency slider. */
   html[data-theme] {
+    /* Semantic status colors inherit the active palette instead of hard-coded green/amber. */
+    --ide-status-ready: var(--ide-accent-text);
+    --ide-status-ready-bg: var(--ide-accent-soft);
+    --ide-status-missing: var(--ide-text-muted);
+    --ide-status-missing-bg: color-mix(in srgb, var(--ide-text-muted) 12%, transparent);
+    --ide-status-pending: var(--ide-text-muted);
+    --ide-status-pending-bg: color-mix(in srgb, var(--ide-text-muted) 8%, transparent);
     /* One thin, full-screen paper layer over the live 3D glass environment. */
     --ide-sheet-bg: color-mix(in srgb, var(--ide-surface) 82%, transparent);
     --ide-divider-glass: color-mix(in srgb, var(--ide-text) 30%, transparent);
