@@ -74,6 +74,7 @@ import org.droidpy.app.data.files.NativeWorkspaceRepository
 import org.droidpy.app.data.files.NativeEditorSaveRecovery
 import org.droidpy.app.data.files.NativeEditorSaveRecoveryResult
 import org.droidpy.app.data.files.NativePythonFile
+import org.droidpy.app.data.files.NativeScriptBackupRepository
 import org.droidpy.app.data.files.LegacyWorkspaceStorageKeys
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -132,6 +133,9 @@ class MainActivity : AppCompatActivity() {
     private val nativeEditorCurrentDraft = mutableStateOf<NativeEditorDraft?>(null)
     private val nativeEditorDraftStore by lazy {
         NativeEditorDraftStore(File(filesDir, "native_editor_draft_v1.bin"))
+    }
+    private val nativeScriptBackupRepository by lazy {
+        NativeScriptBackupRepository(File(filesDir, "droidpy_script_backups_v1.json"))
     }
     private val nativeEditorSaveStatus = mutableStateOf<NativeEditorSaveUiState?>(null)
     @Volatile private var pendingNativeEditorSaveRequestId: String? = null
@@ -859,6 +863,30 @@ class MainActivity : AppCompatActivity() {
                 nativeSettingsOpen.value = true
                 workspaceNavigationState.showOverlay(WorkspaceOverlay.SETTINGS)
             }
+        }
+
+        /**
+         * Native backup storage is authoritative on Android. The first write
+         * imports the existing localStorage JSON unchanged after strict validation.
+         */
+        @JavascriptInterface
+        fun readScriptBackups(): String {
+            val future = stateIoExecutor.submit<String> {
+                try { nativeScriptBackupRepository.readRawStore() ?: "" }
+                catch (_: Exception) { "" }
+            }
+            return try { future.get(30, java.util.concurrent.TimeUnit.SECONDS) }
+            catch (_: Exception) { "" }
+        }
+
+        @JavascriptInterface
+        fun writeScriptBackups(json: String): Boolean {
+            if (json.isBlank() || json.length > 16 * 1024 * 1024) return false
+            val future = stateIoExecutor.submit<Boolean> {
+                nativeScriptBackupRepository.replaceFromLegacyJson(json)
+            }
+            return try { future.get(30, java.util.concurrent.TimeUnit.SECONDS) }
+            catch (_: Exception) { false }
         }
 
         /**
