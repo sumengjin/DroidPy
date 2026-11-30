@@ -193,6 +193,7 @@ class MainActivity : AppCompatActivity() {
                 modifier = modifier,
                 fontSizeSp = nativeSettingsPreferences.value.fontSize,
                 workspaceTransparency = nativeSettingsPreferences.value.workspaceTransparency,
+                enable3dBg = nativeSettingsPreferences.value.enable3dBg,
                 tabSize = nativeSettingsPreferences.value.tabSize,
                 showSymbolBar = nativeSettingsPreferences.value.showSymbolBar,
                 wordWrap = nativeSettingsPreferences.value.wordWrap
@@ -215,7 +216,8 @@ class MainActivity : AppCompatActivity() {
                 locale = nativeSettingsPreferences.value.locale,
                 onClose = { showNativeWorkspaceRoute(null) },
                 modifier = modifier,
-                workspaceTransparency = nativeSettingsPreferences.value.workspaceTransparency
+                workspaceTransparency = nativeSettingsPreferences.value.workspaceTransparency,
+                enable3dBg = nativeSettingsPreferences.value.enable3dBg
             )
         }
     }
