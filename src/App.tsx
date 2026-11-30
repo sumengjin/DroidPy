@@ -1328,7 +1328,6 @@ export default function App() {
         if (st.hasBackup && missingCount > 0) {
           if (!backupAlertedRef.current) {
             backupAlertedRef.current = true;
-            setDismissedBackupBanner(false);
             const list = [...(st.missingPkgPackages ?? []), ...(st.missingPipPackages ?? [])];
             appLog('package', `Detected ${missingCount} missing backed-up package(s): ${list.join(', ')}`);
           }
