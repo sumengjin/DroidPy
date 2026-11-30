@@ -780,7 +780,10 @@ class MainActivity : AppCompatActivity() {
             workspaceNavigationState.setSplitEnabled(splitEnabled)
             val effectiveOverlay = when {
                 nextOverlay != WorkspaceOverlay.NONE -> nextOverlay
-                nextPhone == WorkspaceDestination.FILES -> WorkspaceOverlay.FILE_BROWSER
+                (nextProfile == WorkspaceProfile.TABLET_LANDSCAPE &&
+                    nextTablet == WorkspaceDestination.FILES) ||
+                    (nextProfile != WorkspaceProfile.TABLET_LANDSCAPE &&
+                        nextPhone == WorkspaceDestination.FILES) -> WorkspaceOverlay.FILE_BROWSER
                 else -> WorkspaceOverlay.NONE
             }
             workspaceNavigationState.showOverlay(effectiveOverlay)
