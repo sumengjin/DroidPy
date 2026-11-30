@@ -109,34 +109,40 @@ fun NativeCodeEditorPrototypeScreen(
         else -> null
     }
 
-    Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
+    Column(modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp)) {
+        // Keep file identity and dirty state on one compact row.
         Row(
             Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(strings.get("native_editor_title"), style = MaterialTheme.typography.titleLarge)
-                Text(file.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(strings.get("native_editor_title"), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    file.name,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
             }
-        }
-
-        Surface(
-            Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            color = if (draft.isDirty) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-            shape = MaterialTheme.shapes.medium
-        ) {
-            Text(
-                strings.get(if (draft.isDirty) "native_editor_dirty" else "native_editor_clean"),
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Surface(
+                color = if (draft.isDirty) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                shape = MaterialTheme.shapes.small
+            ) {
+                Text(
+                    strings.get(if (draft.isDirty) "native_editor_dirty" else "native_editor_clean"),
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
 
         if (showSymbolBar) {
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                Modifier.fillMaxWidth().padding(top = 2.dp).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 listOf(
@@ -158,7 +164,7 @@ fun NativeCodeEditorPrototypeScreen(
         }
 
         Surface(
-            modifier = Modifier.fillMaxWidth().weight(1f),
+            modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 2.dp),
             shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -171,15 +177,13 @@ fun NativeCodeEditorPrototypeScreen(
                 lineHeight = editorLineHeight,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            // One shared scrolling surface keeps the logical line-number gutter
-            // and the expanding editor content moving together.
             Row(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.Top
             ) {
                 Text(
                     text = (1..draft.lineCount.coerceAtLeast(1)).joinToString("\n"),
-                    modifier = Modifier.padding(start = 12.dp, top = 12.dp, end = 10.dp),
+                    modifier = Modifier.padding(start = 10.dp, top = 10.dp, end = 8.dp),
                     style = editorTextStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = androidx.compose.ui.text.style.TextAlign.End
@@ -193,7 +197,7 @@ fun NativeCodeEditorPrototypeScreen(
                         onDraftChanged(nextDraft)
                     },
                     enabled = !savePending,
-                    modifier = Modifier.weight(1f).padding(top = 12.dp, end = 12.dp, bottom = 12.dp).then(
+                    modifier = Modifier.weight(1f).padding(top = 10.dp, end = 10.dp, bottom = 10.dp).then(
                         if (wordWrap) Modifier else Modifier.horizontalScroll(rememberScrollState())
                     ),
                     textStyle = editorTextStyle,
@@ -208,36 +212,36 @@ fun NativeCodeEditorPrototypeScreen(
         val caretPrefix = draft.content.substring(0, caretOffset)
         val caretLine = caretPrefix.count { it == '\n' } + 1
         val caretColumn = caretPrefix.substringAfterLast('\n').length + 1
-        Text(
-            strings.get("native_editor_metrics")
-                .replace("%1", draft.lineCount.toString())
-                .replace("%2", draft.characterCount.toString()) + " · Ln $caretLine, Col $caretColumn",
-            modifier = Modifier.padding(top = 8.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            strings.get("native_editor_draft_notice"),
-            modifier = Modifier.padding(top = 6.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        if (statusKey != null) {
-            Text(
-                strings.get(statusKey),
-                modifier = Modifier.padding(top = 6.dp),
-                style = MaterialTheme.typography.labelMedium,
-                color = if (saveStatus?.status == "conflict" || saveStatus?.status == "failed" || saveStatus?.status == "invalid") {
-                    MaterialTheme.colorScheme.error
-                } else MaterialTheme.colorScheme.primary
-            )
-        }
-        Button(
-            onClick = { onSave(draft) },
-            enabled = draft.isDirty && !savePending,
-            modifier = Modifier.align(Alignment.End).padding(top = 8.dp)
+        Row(
+            Modifier.fillMaxWidth().padding(top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(strings.get(if (savePending) "native_editor_saving" else "native_editor_save"))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    strings.get("native_editor_metrics")
+                        .replace("%1", draft.lineCount.toString())
+                        .replace("%2", draft.characterCount.toString()) + " · Ln $caretLine, Col $caretColumn",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+                Text(
+                    strings.get(statusKey ?: "native_editor_draft_notice"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (saveStatus?.status == "conflict" || saveStatus?.status == "failed" || saveStatus?.status == "invalid") {
+                        MaterialTheme.colorScheme.error
+                    } else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+            }
+            Button(
+                onClick = { onSave(draft) },
+                enabled = draft.isDirty && !savePending
+            ) {
+                Text(strings.get(if (savePending) "native_editor_saving" else "native_editor_save"))
+            }
         }
     }
 
