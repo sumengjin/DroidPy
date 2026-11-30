@@ -93,7 +93,6 @@ fun NativePackageManagerScreen(
     var source by remember { mutableStateOf("apt") }
     var category by remember { mutableStateOf("all") }
     var tierFilter by remember { mutableStateOf("all") }
-    var search by remember { mutableStateOf("") }
     var packageName by remember { mutableStateOf("") }
     var output by remember { mutableStateOf(if (zh) "正在讀取套件環境…" else "Loading package environment…") }
     var busy by remember { mutableStateOf(false) }
@@ -139,13 +138,13 @@ fun NativePackageManagerScreen(
     BackHandler(onBack = onClose)
 
     val installed = if (source == "apt") aptPackages else pipPackages
-    val filteredInstalled = remember(installed, search) {
-        if (search.isBlank()) installed
-        else installed.filter { it.contains(search.trim(), ignoreCase = true) }
+    val filteredInstalled = remember(installed, packageName) {
+        if (packageName.isBlank()) installed
+        else installed.filter { it.contains(packageName.trim(), ignoreCase = true) }
     }
     val validPackage = packageName.trim().matches(packageNamePattern)
-    val catalogMatches = remember(search, category, tierFilter) {
-        searchNativePackageCatalog(search, category).filter { tierFilter == "all" || it.tier == tierFilter }
+    val catalogMatches = remember(packageName, category, tierFilter) {
+        searchNativePackageCatalog(packageName, category).filter { tierFilter == "all" || it.tier == tierFilter }
     }
 
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -243,12 +242,12 @@ fun NativePackageManagerScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = source == "apt",
-                            onClick = { if (!busy) { source = "apt"; search = "" } },
+                            onClick = { if (!busy) { source = "apt"; packageName = "" } },
                             label = { Text("APT / pkg") }
                         )
                         FilterChip(
                             selected = source == "pip",
-                            onClick = { if (!busy) { source = "pip"; search = "" } },
+                            onClick = { if (!busy) { source = "pip"; packageName = "" } },
                             label = { Text("PyPI / pip") }
                         )
                     }
@@ -268,44 +267,75 @@ fun NativePackageManagerScreen(
                     Text(if (zh) "搜尋套件" else "Find packages",
                         style = MaterialTheme.typography.titleMedium)
                     OutlinedTextField(
-                        value = search,
-                        onValueChange = { search = it },
+                        value = packageName,
+                        onValueChange = { packageName = it },
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !busy,
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         label = { Text(if (zh) "套件名稱或關鍵字" else "Package name or keyword") },
+                        supportingText = {
+                            Text(if (zh) "同一欄位可搜尋目錄、篩選已安裝套件，或直接輸入套件名稱操作。" else
+                                "Use this field to search the catalog, filter installed packages, or enter a package name.")
+                        },
                         trailingIcon = {
-                            if (search.isNotEmpty()) {
-                                TextButton(onClick = { search = "" }, enabled = !busy) {
+                            if (packageName.isNotEmpty()) {
+                                TextButton(onClick = { packageName = "" }, enabled = !busy) {
                                     Text(if (zh) "清除" else "Clear")
                                 }
                             }
                         }
                     )
-                    Button(
-                        enabled = !busy && search.trim().matches(packageNamePattern),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        onClick = {
-                            val name = search.trim()
-                            scope.launch {
-                                busy = true
-                                showOutput = true
-                                output = if (zh) "正在搜尋套件…" else "Searching packages…"
-                                try {
-                                    val command = if (source == "apt") {
-                                        "pkg search " + quotePackage(name)
-                                    } else {
-                                        "python -m pip index versions " + quotePackage(name)
-                                    }
-                                    output = packagePost(endpoint, token, "/shell",
-                                        JSONObject().put("command", command))
-                                } catch (e: Exception) {
-                                    output = e.message ?: "Request failed"
-                                } finally { busy = false }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            enabled = !busy && validPackage,
+                            modifier = Modifier.weight(1.15f).heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                            onClick = {
+                                val name = packageName.trim()
+                                scope.launch {
+                                    busy = true
+                                    showOutput = true
+                                    output = if (zh) "正在搜尋套件…" else "Searching packages…"
+                                    try {
+                                        val command = if (source == "apt") "pkg search " + quotePackage(name)
+                                            else "python -m pip index versions " + quotePackage(name)
+                                        output = packagePost(endpoint, token, "/shell", JSONObject().put("command", command))
+                                    } catch (e: Exception) {
+                                        output = e.message ?: "Request failed"
+                                    } finally { busy = false }
+                                }
                             }
-                        }
-                    ) { Text(if (zh) "搜尋來源套件庫" else "Search repository") }
+                        ) { Text(if (zh) "搜尋庫" else "Search") }
+                        Button(
+                            enabled = !busy && validPackage,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                            onClick = {
+                                val name = packageName.trim()
+                                scope.launch {
+                                    runOperation("/install-stream",
+                                        JSONObject().put("mode", if (source == "apt") "pkg" else "pip")
+                                            .put("target", name).put("trustedHost", trustedHost),
+                                        if (zh) "安裝結果" else "Install result")
+                                }
+                            }
+                        ) { Text(if (zh) "安裝" else "Install") }
+                        OutlinedButton(
+                            enabled = !busy && validPackage,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                            onClick = {
+                                val name = packageName.trim()
+                                scope.launch {
+                                    runOperation("/install-stream",
+                                        JSONObject().put("mode", if (source == "apt") "pkg-upgrade" else "pip-upgrade")
+                                            .put("target", name).put("trustedHost", trustedHost),
+                                        if (zh) "更新結果" else "Upgrade result")
+                                }
+                            }
+                        ) { Text(if (zh) "更新" else "Upgrade") }
+                    }
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -549,64 +579,6 @@ fun NativePackageManagerScreen(
                             )
                         }
                     }
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (zh) "套件操作" else "Package actions",
-                        style = MaterialTheme.typography.titleMedium)
-                    OutlinedTextField(
-                        value = packageName,
-                        onValueChange = { packageName = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !busy,
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        label = { Text(if (zh) "套件名稱" else "Package name") },
-                        supportingText = {
-                            Text(if (zh) "可從已安裝清單點選，也可直接輸入套件名稱。" else
-                                "Select an installed package above or enter a package name.")
-                        }
-                    )
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            enabled = !busy && validPackage,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            onClick = {
-                                val name = packageName.trim()
-                                scope.launch {
-                                    runOperation(
-                                        "/install-stream",
-                                        JSONObject().put("mode", if (source == "apt") "pkg" else "pip")
-                                            .put("target", name).put("trustedHost", trustedHost),
-                                        if (zh) "安裝結果" else "Install result"
-                                    )
-                                }
-                            }
-                        ) { Text(if (zh) "安裝" else "Install") }
-                        OutlinedButton(
-                            enabled = !busy && validPackage,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            onClick = {
-                                val name = packageName.trim()
-                                scope.launch {
-                                    runOperation(
-                                        "/install-stream",
-                                        JSONObject().put("mode", if (source == "apt") "pkg-upgrade" else "pip-upgrade")
-                                            .put("target", name).put("trustedHost", trustedHost),
-                                        if (zh) "更新結果" else "Upgrade result"
-                                    )
-                                }
-                            }
-                        ) { Text(if (zh) "更新" else "Upgrade") }
-                    }
-                    OutlinedButton(
-                        enabled = !busy && validPackage,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
-                        onClick = { confirmRemove = true }
-                    ) { Text(if (zh) "移除所選套件" else "Remove selected package") }
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
