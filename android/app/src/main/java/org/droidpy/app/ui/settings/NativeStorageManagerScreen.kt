@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import org.droidpy.app.data.files.NativePythonFile
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -73,6 +74,7 @@ fun NativeStorageManagerScreen(
     initialPath: String = "DroidPy",
     screenTitle: String? = null,
     showStorageTools: Boolean = true,
+    onOpenPythonFile: ((NativePythonFile) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val zh = locale.startsWith("zh")
@@ -131,7 +133,7 @@ fun NativeStorageManagerScreen(
     LaunchedEffect(endpoint, token, refreshKey) { refresh() }
     BackHandler(enabled = true) {
         if (editorPath != null) { editorPath = null; editorText = "" }
-        else if (currentPath != initialPath) {
+        else if (currentPath != initialPath && currentPath.isNotBlank()) {
             currentPath = currentPath.substringBeforeLast('/', "")
             scope.launch { refresh() }
         } else onClose()
@@ -141,6 +143,12 @@ fun NativeStorageManagerScreen(
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(screenTitle ?: if (zh) "原生儲存管理" else "Native storage manager", style = MaterialTheme.typography.titleLarge)
             Text(rootPath + if (currentPath.isBlank()) "" else "/$currentPath", style = MaterialTheme.typography.bodySmall)
+            if (currentPath.isNotBlank()) {
+                TextButton(enabled = !busy, onClick = {
+                    currentPath = currentPath.substringBeforeLast('/', "")
+                    scope.launch { refresh() }
+                }) { Text(if (zh) "上一層資料夾" else "Parent folder") }
+            }
             Text(
                 (if (zh) "可用空間 " else "Free ") + storageBytes(freeBytes) + " / " + storageBytes(totalBytes),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -172,8 +180,19 @@ fun NativeStorageManagerScreen(
                                 busy = true
                                 try {
                                     val data = storageRequest(endpoint, token, "/sdcard/read", "POST", JSONObject().put("path", entry.path))
-                                    editorPath = entry.path
-                                    editorText = data.optString("content", "")
+                                    val content = data.optString("content", "")
+                                    if (entry.name.endsWith(".py", ignoreCase = true) && onOpenPythonFile != null) {
+                                        onOpenPythonFile(NativePythonFile(
+                                            id = "external:${entry.path}",
+                                            name = entry.name,
+                                            content = content,
+                                            updatedAt = System.currentTimeMillis(),
+                                            externalPath = entry.path
+                                        ))
+                                    } else {
+                                        editorPath = entry.path
+                                        editorText = content
+                                    }
                                 } catch (e: Exception) { message = e.message ?: "Read failed" }
                                 finally { busy = false }
                             }
