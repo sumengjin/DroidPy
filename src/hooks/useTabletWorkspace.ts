@@ -34,7 +34,7 @@ export function useTabletWorkspace() {
     setSplit(false);
   }, [activePane, setSplit]);
 
-  const restoreSplitAfterNavigation = useCallback(() => {
+  const restoreWorkspaceAfterNavigation = useCallback(() => {
     const saved = returnStateRef.current;
     returnStateRef.current = null;
     if (!saved) return;
@@ -64,7 +64,7 @@ export function useTabletWorkspace() {
     setActivePane,
     setSplit,
     navigate,
-    restoreSplitAfterNavigation,
+    restoreWorkspaceAfterNavigation,
     focusOutput,
     toggleSplit,
   };
