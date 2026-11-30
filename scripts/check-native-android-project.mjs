@@ -57,6 +57,7 @@ const nativeWorkspaceSnapshotWriterTests = read('android/app/src/test/java/org/d
 const nativeWorkspaceSnapshotReader = read('android/app/src/main/java/org/droidpy/app/data/files/NativeWorkspaceSnapshotReader.kt');
 const nativeWorkspaceSnapshotReaderTests = read('android/app/src/test/java/org/droidpy/app/data/files/NativeWorkspaceSnapshotReaderTest.kt');
 const bridge = read('android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt');
+const nativeToolbar = read('android/app/src/main/java/org/droidpy/app/ui/workspace/NativeWorkspaceToolbar.kt');
 assert.ok(activity.startsWith('package org.droidpy.app'));
 assert.ok(bridge.startsWith('package org.droidpy.app'));
 assert.ok(activity.includes('CookieManager.getInstance().getCookie'));
@@ -66,6 +67,10 @@ assert.ok(activity.includes('ViewCompositionStrategy.DisposeOnViewTreeLifecycleD
 assert.ok(activity.includes('DroidPyTheme(themeId = nativeSettingsPreferences.value.theme) {'), 'Native Compose settings must receive the selected theme');
 assert.ok(activity.includes('AndroidView('));
 assert.ok(activity.includes('factory = { webView }'));
+assert.ok(activity.includes('workspaceTransparency = nativeSettingsPreferences.value.workspaceTransparency'), 'Native toolbar must follow workspace transparency');
+assert.ok(activity.includes('resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE'), 'Tablet split action must be landscape-only');
+assert.ok(nativeToolbar.includes('1f - workspaceTransparency.coerceIn(0, 100) / 100f'), 'Native toolbar must share the workspace transparency scale');
+assert.ok(nativeToolbar.includes('tonalElevation = 0.dp') && nativeToolbar.includes('shadowElevation = 0.dp'), 'Native toolbar must not add a hard separator or shadow');
 assert.ok(!activity.includes('rootContainer.addView(webView'), 'Primary WebView must be hosted by Compose, not attached beside it');
 assert.ok(activity.includes('EmbeddedTermuxBridge'));
 assert.ok(bridge.includes('127.0.0.1'));

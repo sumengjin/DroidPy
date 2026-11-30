@@ -1876,7 +1876,10 @@ class MainActivity : AppCompatActivity() {
                                         )
                                     }
                                 },
-                                showSplitAction = resources.configuration.smallestScreenWidthDp >= 600
+                                showSplitAction = resources.configuration.smallestScreenWidthDp >= 600 &&
+                                    resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE,
+                                workspaceTransparency = nativeSettingsPreferences.value.workspaceTransparency,
+                                enable3dBg = nativeSettingsPreferences.value.enable3dBg
                             )
                             AndroidView(
                                 factory = { webView },
