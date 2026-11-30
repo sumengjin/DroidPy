@@ -11,7 +11,11 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 enum class WorkspaceDestination { EDITOR, TERMINAL, FILES, BROWSER }
 enum class WorkspaceProfile { PHONE_SINGLE, TABLET_PORTRAIT, TABLET_LANDSCAPE }
-enum class WorkspaceOverlay { NONE, SETTINGS, SCRIPT_EXAMPLES, HELP, LOGS, UPDATE }
+enum class WorkspaceOverlay {
+    NONE, SETTINGS, WORKSPACE_FILES, NATIVE_EDITOR, NATIVE_TERMINAL,
+    PACKAGE_MANAGER, PYTHON_ENVIRONMENT, STORAGE_MANAGER, ABOUT, UPDATER,
+    SCRIPT_EXAMPLES, HELP, LOGS, UPDATE
+}
 enum class BackDisposition { CLOSE_OVERLAY, POP_PHONE_HISTORY, RETURN_TO_EDITOR, NOT_HANDLED }
 
 data class WorkspaceNavigationSnapshot(
