@@ -100,9 +100,9 @@ internal class NativeSettingsStrings(locale: String) {
         "open_update_manager" to "查看版本與更新狀態",
         "open_update_manager_summary" to "查看目前版本及原生更新功能遷移狀態。",
         "theme_rose" to "櫻花蜜桃", "theme_peony" to "胭脂牡丹", "theme_champagne" to "香檳珍珠",
-        "theme_lavender" to "薰衣草霧紫", "theme_matcha" to "抹茶生乳捲", "theme_milktea" to "焦糖厚奶茶",
-        "theme_sky" to "海鹽蘇打糖", "theme_berry" to "絲絨莓果夜", "theme_rosegold" to "黑曜玫瑰金",
-        "theme_moonrose" to "月影薔薇", "theme_aurorapink" to "極光粉霧", "theme_starry" to "星夜紫羅蘭",
+        "theme_lavender" to "薰衣草紫", "theme_matcha" to "抹茶生乳", "theme_milktea" to "焦糖奶茶",
+        "theme_sky" to "海鹽蘇打", "theme_berry" to "絲絨莓果", "theme_rosegold" to "黑曜玫金",
+        "theme_moonrose" to "月影薔薇", "theme_aurorapink" to "極光粉霧", "theme_starry" to "星夜紫夢",
         "theme_dark" to "極夜深灰", "theme_light" to "晨光純白"
     )
 
@@ -184,9 +184,9 @@ internal class NativeSettingsStrings(locale: String) {
         "open_update_manager" to "查看版本与更新状态",
         "open_update_manager_summary" to "查看当前版本及原生更新功能迁移状态。",
         "theme_rose" to "樱花蜜桃", "theme_peony" to "胭脂牡丹", "theme_champagne" to "香槟珍珠",
-        "theme_lavender" to "薰衣草雾紫", "theme_matcha" to "抹茶生乳卷", "theme_milktea" to "焦糖厚奶茶",
-        "theme_sky" to "海盐苏打糖", "theme_berry" to "丝绒莓果夜", "theme_rosegold" to "黑曜玫瑰金",
-        "theme_moonrose" to "月影蔷薇", "theme_aurorapink" to "极光粉雾", "theme_starry" to "星夜紫罗兰",
+        "theme_lavender" to "薰衣草紫", "theme_matcha" to "抹茶生乳", "theme_milktea" to "焦糖厚奶茶",
+        "theme_sky" to "海盐苏打", "theme_berry" to "丝绒莓果", "theme_rosegold" to "黑曜玫瑰金",
+        "theme_moonrose" to "月影蔷薇", "theme_aurorapink" to "极光粉雾", "theme_starry" to "星夜紫梦",
         "theme_dark" to "极夜深灰", "theme_light" to "晨光纯白"
     )
 
