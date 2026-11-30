@@ -3567,7 +3567,7 @@ export default function App() {
                     title={t('files_templates_btn')}
                     className="min-h-[32px] min-w-[32px] p-1 inline-flex items-center justify-center rounded-md text-[var(--ide-text-muted)] hover:text-[var(--ide-text)]"
                   >
-                    <BookOpen className="w-[18px] h-[18px]" />
+                    <BookOpen className="w-4 h-4" />
                   </button>
                   <button
                     type="button"
