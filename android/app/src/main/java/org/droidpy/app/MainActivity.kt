@@ -37,9 +37,6 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
@@ -56,7 +53,6 @@ import org.droidpy.app.ui.navigation.WorkspaceNavigationSnapshot
 import org.droidpy.app.ui.navigation.WorkspaceDestination
 import org.droidpy.app.ui.navigation.WorkspaceProfile
 import org.droidpy.app.ui.navigation.WorkspaceOverlay
-import org.droidpy.app.ui.workspace.NativeWorkspaceToolbar
 import org.droidpy.app.ui.theme.DroidPyTheme
 import org.droidpy.app.ui.theme.isDroidPyDarkPalette
 import org.droidpy.app.ui.settings.NativeEditorPreferences
@@ -148,11 +144,6 @@ class MainActivity : AppCompatActivity() {
     private var nativeEditorSaveRequestId = 0L
     private val nativeWorkspaceSelectionStatus = mutableStateOf<String?>(null)
     private var nativeWorkspaceSelectionRequestId = 0L
-
-    private fun openNativeSettingsFromToolbar() {
-        nativeSettingsOpen.value = true
-        workspaceNavigationState.showOverlay(WorkspaceOverlay.SETTINGS)
-    }
 
     private fun showNativeWorkspaceRoute(route: String?) {
         nativeSettingsOpen.value = false
@@ -1841,27 +1832,225 @@ class MainActivity : AppCompatActivity() {
                             factory = { webView },
                             modifier = Modifier.fillMaxSize()
                         )
-                        val nativeOverlayVisible = nativeSettingsOpen.value ||
-                            nativeWorkspaceNavigation.overlay != WorkspaceOverlay.NONE
+                        if (nativeSettingsOpen.value || nativeWorkspaceNavigation.overlay == WorkspaceOverlay.SETTINGS) {
+                            NativeSettingsScreen(
+                                onClose = {
+                                    nativeSettingsOpen.value = false
+                                    workspaceNavigationState.showOverlay(WorkspaceOverlay.NONE)
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                                locale = nativeSettingsPreferences.value.locale
+                            ) { category ->
+                                NativeSettingsCategoryContent(
+                                    category = category,
+                                    preferences = nativeSettingsPreferences.value,
+                                    locale = nativeSettingsPreferences.value.locale,
+                                    onOpenManager = { section ->
+                                        showNativeWorkspaceRoute(when (section) {
+                                            "termux", "python" -> "python"
+                                            "files" -> "files"
+                                            "android", "storage" -> "storage"
+                                            "settings", "about" -> "about"
+                                            "workspace" -> "workspace"
+                                            "terminal" -> "terminal"
+                                            "packages" -> "packages"
+                                            else -> null
+                                        })
+                                    },
+                                    onPreferencesChange = { next ->
+                                        nativeSettingsPreferences.value = next
+                                        val payload = JSONObject()
+                                            .put("fontSize", next.fontSize)
+                                            .put("tabSize", next.tabSize)
+                                            .put("wordWrap", next.wordWrap)
+                                            .put("showSymbolBar", next.showSymbolBar)
+                                            .put("theme", next.theme)
+                                            .put("locale", next.locale)
+                                            .put("enable3dBg", next.enable3dBg)
+                                            .put("atmosphere3dMode", next.atmosphere3dMode)
+                                            .put("workspaceTransparency", next.workspaceTransparency)
+                                            .put("autoUpdatePackages", next.autoUpdatePackages)
+                                            .put("pipTrustedHostEmergency", next.pipTrustedHostEmergency)
+                                            .toString()
+                                        webView.evaluateJavascript(
+                                            "window.__droidpyApplyNativeSettings?.(${JSONObject.quote(payload)})",
+                                            null
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
+                        val nativeManagerRoute = nativeWorkspaceRoute(nativeWorkspaceNavigation.overlay)
                         SideEffect {
-                            val toolbarEnabled = !nativeOverlayVisible
-                            val css = """
-                                (function() {
-                                  const id = 'droidpy-native-workspace-toolbar-style';
-                                  if (!document.getElementById(id)) {
-                                    const style = document.createElement('style');
-                                    style.id = id;
-                                    style.textContent = 'html.droidpy-native-toolbar-active [data-legacy-workspace-chrome="true"]{display:none!important;} html.droidpy-native-toolbar-active [data-legacy-workspace-content="true"]{padding-top:calc(48px + max(env(safe-area-inset-top, 0px), var(--droidpy-statusbar-inset, 0px)));box-sizing:border-box;}'
-                      if (!document.getElementById(id)) {
-                        const style = document.createElement('style');
-                        style.id = id;
-                        style.textContent = 'html.droidpy-native-toolbar-active [data-legacy-workspace-chrome="true"]{display:none!important;} html.droidpy-native-toolbar-active [data-legacy-workspace-content="true"]{padding-top:calc(48px + max(env(safe-area-inset-top, 0px), var(--droidpy-statusbar-inset, 0px)));box-sizing:border-box;}';
-                        document.head.appendChild(style);
-                      }
-                      document.documentElement.classList.toggle('droidpy-native-toolbar-active', $toolbarEnabledAfterLoad);
-                      document.documentElement.classList.toggle('droidpy-native-workspace-active', $nativeWorkspaceVisibleAfterLoad);
-                    })();
-                    """.trimIndent(),
+                            val nativeEditorWorkspaceVisible = nativeManagerRoute == "terminal"
+                            webView.evaluateJavascript(
+                                "document.documentElement.classList.toggle('droidpy-native-workspace-active', $nativeEditorWorkspaceVisible)",
+                                null
+                            )
+                        }
+                        when (nativeManagerRoute) {
+                            "workspace" -> NativeWorkspaceFilesScreen(
+                                snapshotFile = File(filesDir, LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE),
+                                liveSnapshotJson = nativeWorkspaceSnapshotJson.value,
+                                liveSnapshotRevision = nativeWorkspaceSnapshotRevision.value,
+                                selectionStatus = nativeWorkspaceSelectionStatus.value,
+                                onSelectFile = ::requestNativeWorkspaceFileSelection,
+                                onSnapshotChanged = { json ->
+                                    nativeWorkspaceSnapshotJson.value = json
+                                    nativeWorkspaceSnapshotRevision.value += 1L
+                                    if (::webView.isInitialized) {
+                                        val script = "window.dispatchEvent(new CustomEvent('droidpy-native-workspace-mutated', { detail: { snapshotJson: ${JSONObject.quote(json)} } }));"
+                                        webView.post { webView.evaluateJavascript(script, null) }
+                                    }
+                                },
+                                locale = nativeSettingsPreferences.value.locale,
+                                onClose = { showNativeWorkspaceRoute(null) },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            "terminal" -> NativeTerminalWorkspaceContent(Modifier.fillMaxSize())
+                            "files" -> NativeStorageManagerScreen(
+                                endpoint = "http://127.0.0.1:${bridgePort}",
+                                token = bridgeToken,
+                                locale = nativeSettingsPreferences.value.locale,
+                                onClose = {
+                                    webView.evaluateJavascript(
+                                        "(function(){ return window.__droidpyHandleBack ? Boolean(window.__droidpyHandleBack()) : false; })()",
+                                        null
+                                    )
+                                },
+                                onRequestPermission = { requestExternalStoragePermissionIfNeeded(force = true) },
+                                refreshKey = storagePermissionRefreshKey.value,
+                                initialPath = "DroidPy",
+                                screenTitle = if (nativeSettingsPreferences.value.locale.startsWith("zh")) "檔案" else "Files",
+                                showStorageTools = false,
+                                onOpenPythonFile = ::openPythonFileInMainEditor,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            "packages" -> NativePackageManagerScreen(
+                                endpoint = "http://127.0.0.1:${bridgePort}",
+                                token = bridgeToken,
+                                locale = nativeSettingsPreferences.value.locale,
+                                trustedHost = nativeSettingsPreferences.value.pipTrustedHostEmergency,
+                                onClose = { showNativeWorkspaceRoute(null) },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            "python" -> NativePythonEnvironmentScreen(
+                                endpoint = "http://127.0.0.1:${bridgePort}",
+                                token = bridgeToken,
+                                locale = nativeSettingsPreferences.value.locale,
+                                onClose = { showNativeWorkspaceRoute(null) },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            "storage" -> NativeStorageManagerScreen(
+                                endpoint = "http://127.0.0.1:${bridgePort}",
+                                token = bridgeToken,
+                                locale = nativeSettingsPreferences.value.locale,
+                                onClose = { showNativeWorkspaceRoute(null) },
+                                onRequestPermission = { requestExternalStoragePermissionIfNeeded(force = true) },
+                                refreshKey = storagePermissionRefreshKey.value,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            "about" -> NativeAboutScreen(
+                                versionName = getAppVersionName(),
+                                locale = nativeSettingsPreferences.value.locale,
+                                onClose = { showNativeWorkspaceRoute(null) },
+                                onOpenUpdater = { showNativeWorkspaceRoute("updater") },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            "updater" -> NativeUpdaterScreen(
+                                currentVersion = getAppVersionName(),
+                                isBetaBuild = packageName.endsWith(".beta"),
+                                downloadState = nativeUpdaterDownloadState.value,
+                                onDownloadApk = { url, name, sha256, sizeBytes ->
+                                    NativeDownloadBridge().downloadAndInstallApkVerified(url, name, sha256, sizeBytes)
+                                },
+                                onClose = { showNativeWorkspaceRoute("about") },
+                                locale = nativeSettingsPreferences.value.locale,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            else -> Unit
+                        }
+                    }
+                }
+            }
+        }
+        rootContainer.addView(
+            composeRoot,
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        )
+        // The crawler remains a separate native WebView overlay above the Compose host.
+        rootContainer.addView(
+            crawlerOverlay,
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        )
+        setContentView(rootContainer)
+        ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { _, insets ->
+            val density = resources.displayMetrics.density.coerceAtLeast(1f)
+            val statusTopDp = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top / density
+            val navigationBottomDp = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom / density
+            crawlerOverlay.setPadding(
+                crawlerOverlay.paddingLeft,
+                insets.getInsets(WindowInsetsCompat.Type.statusBars()).top,
+                crawlerOverlay.paddingRight,
+                insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            )
+            webView.evaluateJavascript(
+                "document.documentElement.style.setProperty('--droidpy-statusbar-inset', '${statusTopDp}px');" +
+                    "document.documentElement.style.setProperty('--droidpy-navigationbar-inset', '${navigationBottomDp}px');",
+                null
+            )
+            insets
+        }
+        ViewCompat.requestApplyInsets(rootContainer)
+
+        appendActivityLog("Startup", "Configuring primary WebView settings")
+        val settings: WebSettings = webView.settings
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.databaseEnabled = true
+        settings.allowFileAccess = true
+        // File URLs may load the exact bundled entry document, but must not gain
+        // cross-file or universal access to private app data.
+        settings.allowFileAccessFromFileURLs = false
+        settings.allowUniversalAccessFromFileURLs = false
+        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+
+        webView.isLongClickable = true
+        webView.isHapticFeedbackEnabled = true
+        webView.setOnLongClickListener { false }
+
+        appendActivityLog("Startup", "Installing native JavaScript bridge and WebView clients")
+        webView.addJavascriptInterface(NativeDownloadBridge(), "DroidPyNative")
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                appendActivityLog(
+                    "JavaScript",
+                    "${message.messageLevel()}: ${message.message()} (${message.sourceId()}:${message.lineNumber()})"
+                )
+                return true
+            }
+        }
+        var firstStoragePermissionPromptHandled = false
+        webView.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                appendActivityLog("WebView", "Main document load started: ${url ?: "(unknown)"}")
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                appendActivityLog("WebView", "Main document load finished: ${url ?: "(unknown)"}")
+                // A page navigation replaces documentElement and clears classes
+                // previously applied by Compose SideEffect. Re-apply the native
+                // workspace marker after every completed WebView document load so
+                // the legacy body-level TabletSplitLayout portal cannot reappear
+                // as a duplicate divider over the Compose workspace.
+                val loadedNativeRoute = nativeWorkspaceRoute(workspaceNavigationState.snapshot.overlay)
+                val nativeWorkspaceVisibleAfterLoad =
+                    loadedNativeRoute == "terminal"
+                webView.evaluateJavascript(
+                    "document.documentElement.classList.toggle('droidpy-native-workspace-active', ${nativeWorkspaceVisibleAfterLoad})",
                     null
                 )
                 webView.evaluateJavascript(
