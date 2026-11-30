@@ -1607,9 +1607,6 @@ class MainActivity : AppCompatActivity() {
                                             "packages" -> "packages"
                                             else -> null
                                         }
-                                        if (nativeManagerSection.value != null) {
-                                            nativeSettingsOpen.value = false
-                                        }
                                     },
                                     onPreferencesChange = { next ->
                                         nativeSettingsPreferences.value = next
