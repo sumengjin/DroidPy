@@ -1492,7 +1492,7 @@ async function termuxFetch<T>(
   timeoutMs = 15000
 ): Promise<T> {
   const base = config.endpointUrl.replace(/\/+$/, '');
-  const controller = new AbortController();
+  const requestStartedAtMs = Date.now();\n  const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(`${base}${path}`, {
@@ -1663,7 +1663,7 @@ async function termuxStreamRequest(
       }
     }
 
-    return { exitCode: sawDone ? exitCode : 1, durationMs };
+    // Some older embedded bridge builds omit durationMs or report zero.\n    // Use the measured request elapsed time as a safe fallback rather than\n    // telling the user every completed script took exactly 00:00:00.\n    const measuredElapsedMs = Math.max(1, Date.now() - requestStartedAtMs);\n    return { exitCode: sawDone ? exitCode : 1, durationMs: durationMs > 0 ? durationMs : (sawDone ? measuredElapsedMs : 0) };
   } catch (err) {
     settleReady();
     if (err instanceof Error && err.name === 'AbortError') {
