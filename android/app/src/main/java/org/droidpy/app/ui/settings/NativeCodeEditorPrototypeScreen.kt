@@ -62,7 +62,8 @@ fun NativeCodeEditorPrototypeScreen(
     tabSize: Int = 4,
     showSymbolBar: Boolean = true,
     wordWrap: Boolean = true,
-    workspaceTransparency: Int = 35
+    workspaceTransparency: Int = 35,
+    enable3dBg: Boolean = true
 ) {
     val strings = NativeSettingsStrings(locale)
     var draft by remember(file.id, file.updatedAt, file.content, initialDraft) {
@@ -190,7 +191,7 @@ fun NativeCodeEditorPrototypeScreen(
             modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 2.dp),
             shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surface.copy(
-                alpha = 1f - workspaceTransparency.coerceIn(0, 100) / 100f
+                alpha = if (enable3dBg) 1f - workspaceTransparency.coerceIn(0, 100) / 100f else 1f
             ),
         ) {
             val editorFontSize = fontSizeSp.coerceIn(11, 22).sp
