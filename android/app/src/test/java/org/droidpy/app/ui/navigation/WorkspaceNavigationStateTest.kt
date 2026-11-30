@@ -193,6 +193,21 @@ class WorkspaceNavigationStateTest {
     }
 
     @Test
+    fun tabletLandscapeFilesDestinationUsesGeneralBrowserAndBackReturnsToEditor() {
+        val state = WorkspaceNavigationState(
+            WorkspaceNavigationSnapshot(
+                profile = WorkspaceProfile.TABLET_LANDSCAPE,
+                tabletDestination = WorkspaceDestination.FILES,
+                overlay = WorkspaceOverlay.FILE_BROWSER
+            )
+        )
+
+        assertEquals(BackDisposition.RETURN_TO_EDITOR, state.handleBack())
+        assertEquals(WorkspaceDestination.EDITOR, state.snapshot.tabletDestination)
+        assertEquals(WorkspaceOverlay.NONE, state.snapshot.overlay)
+    }
+
+    @Test
     fun fileBrowserOpenedFromSettingsClosesWithoutChangingWorkspaceTab() {
         val state = WorkspaceNavigationState()
         state.showOverlay(WorkspaceOverlay.FILE_BROWSER)
