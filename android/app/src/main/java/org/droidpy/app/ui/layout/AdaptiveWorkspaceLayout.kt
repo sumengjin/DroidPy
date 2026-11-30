@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +54,9 @@ fun DroidPyAdaptiveWorkspace(
     activePane: DroidPyWorkspacePane,
     editorContent: @Composable () -> Unit,
     terminalContent: @Composable () -> Unit,
+    splitEnabled: Boolean = true,
+    splitRatio: Float = 0.58f,
+    onSplitRatioChange: (Float) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val configuration = LocalConfiguration.current
@@ -59,18 +64,23 @@ fun DroidPyAdaptiveWorkspace(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val useSplit = isLandscape && maxWidth >= 840.dp
+        val useSplit = splitEnabled && isLandscape && maxWidth >= 840.dp
         val workspaceHeight = maxHeight
+        var localSplitRatio by rememberSaveable { mutableFloatStateOf(splitRatio.coerceIn(0.32f, 0.72f)) }
+        var committedRatio by rememberSaveable { mutableFloatStateOf(splitRatio.coerceIn(0.32f, 0.72f)) }
+        val latestOnSplitRatioChange by rememberUpdatedState(onSplitRatioChange)
+        LaunchedEffect(splitRatio) {
+            localSplitRatio = splitRatio.coerceIn(0.32f, 0.72f)
+            committedRatio = localSplitRatio
+        }
 
         if (useSplit) {
-            var splitRatio by rememberSaveable { mutableFloatStateOf(0.58f) }
-            var committedRatio by rememberSaveable { mutableFloatStateOf(0.58f) }
             val availablePaneWidthPx = with(LocalDensity.current) {
                 (maxWidth - DroidPySpace.touchTarget).toPx().coerceAtLeast(1f)
             }
 
             Row(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(splitRatio).fillMaxHeight()) {
+                Box(Modifier.weight(localSplitRatio).fillMaxHeight()) {
                     editorContent()
                 }
                 Box(
@@ -84,23 +94,25 @@ fun DroidPyAdaptiveWorkspace(
                                 },
                                 onDragEnd = {
                                     if (gestures.activeOwner == GestureOwner.DIVIDER) {
-                                        committedRatio = splitRatio
+                                        committedRatio = localSplitRatio
                                         gestures.release(GestureOwner.DIVIDER)
                                     }
                                 },
                                 onDragCancel = {
                                     if (gestures.activeOwner == GestureOwner.DIVIDER) {
-                                        splitRatio = committedRatio
+                                        localSplitRatio = committedRatio
+                                        latestOnSplitRatioChange(committedRatio)
                                         gestures.release(GestureOwner.DIVIDER)
                                     }
                                 },
                                 onDrag = { change, dragAmount ->
                                     if (gestures.activeOwner == GestureOwner.DIVIDER) {
-                                        splitRatio = adjustedWorkspaceSplitRatio(
-                                            currentRatio = splitRatio,
+                                        localSplitRatio = adjustedWorkspaceSplitRatio(
+                                            currentRatio = localSplitRatio,
                                             dragDeltaPx = dragAmount.x,
                                             availablePaneWidthPx = availablePaneWidthPx,
                                         )
+                                        latestOnSplitRatioChange(localSplitRatio)
                                     }
                                 },
                             )
@@ -119,7 +131,7 @@ fun DroidPyAdaptiveWorkspace(
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f)),
                     )
                 }
-                Box(Modifier.weight(1f - splitRatio).fillMaxHeight()) {
+                Box(Modifier.weight(1f - localSplitRatio).fillMaxHeight()) {
                     terminalContent()
                 }
             }
