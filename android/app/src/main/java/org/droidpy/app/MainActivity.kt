@@ -72,6 +72,7 @@ import org.droidpy.app.data.files.NativeEditorSaveDecision
 import org.droidpy.app.data.files.NativeEditorDraftStore
 import org.droidpy.app.data.files.NativeWorkspaceRepository
 import org.droidpy.app.data.files.NativeWorkspaceSnapshotWriter
+import org.droidpy.app.data.files.NativeWorkspaceSnapshotReader
 import org.droidpy.app.data.files.NativeEditorSaveRecovery
 import org.droidpy.app.data.files.NativeEditorSaveRecoveryResult
 import org.droidpy.app.data.files.NativePythonFile
@@ -1373,28 +1374,36 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun readPersistedState(): String {
-            try {
-                val f = File(filesDir, "droidpy_ide_state.json")
-                if (f.exists()) {
-                    val txt = f.readText(Charsets.UTF_8)
-                    if (txt.isNotBlank()) return txt
-                }
-            } catch (_: Exception) {
+            val primary = File(filesDir, LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE)
+            val backup = if (hasStoragePermission()) {
+                File(Environment.getExternalStorageDirectory(), "DroidPy/.droidpy_backup/droidpy_ide_state.json")
+            } else {
+                null
             }
-            if (hasStoragePermission()) {
-                try {
-                    val backup = File(Environment.getExternalStorageDirectory(), "DroidPy/.droidpy_backup/droidpy_ide_state.json")
-                    if (backup.exists() && backup.length() > 2L) {
-                        val txt = backup.readText(Charsets.UTF_8)
-                        if (txt.isNotBlank()) {
-                            File(filesDir, "droidpy_ide_state.json").writeText(txt, Charsets.UTF_8)
-                            return txt
-                        }
+            return when (val result = NativeWorkspaceSnapshotReader.read(primary, backup)) {
+                is NativeWorkspaceSnapshotReader.ReadResult.Ready -> {
+                    if (result.recoveredFromBackup) {
+                        appendActivityLog(
+                            "Storage",
+                            if (result.restoredPrivateCopy) {
+                                "Recovered the private workspace snapshot from a validated shared backup"
+                            } else {
+                                "Loaded a validated shared backup; private snapshot restoration will be retried"
+                            }
+                        )
                     }
-                } catch (_: Exception) {
+                    result.rawJson
+                }
+                NativeWorkspaceSnapshotReader.ReadResult.Missing -> ""
+                is NativeWorkspaceSnapshotReader.ReadResult.Invalid -> {
+                    appendActivityLog("Storage", "Workspace snapshots failed validation; no stored copy was overwritten")
+                    ""
+                }
+                is NativeWorkspaceSnapshotReader.ReadResult.Unavailable -> {
+                    appendActivityLog("Storage", "Workspace snapshot could not be read: ${result.cause.message}")
+                    ""
                 }
             }
-            return ""
         }
 
         @JavascriptInterface

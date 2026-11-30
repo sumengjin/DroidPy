@@ -16,6 +16,8 @@ const requiredFiles = [
   'android/app/src/main/java/org/droidpy/app/data/files/NativeEditorSaveContract.kt',
   'android/app/src/main/java/org/droidpy/app/data/files/NativeWorkspaceRepository.kt',
   'android/app/src/main/java/org/droidpy/app/data/files/NativeWorkspaceSnapshotWriter.kt',
+  'android/app/src/main/java/org/droidpy/app/data/files/NativeWorkspaceSnapshotReader.kt',
+  'android/app/src/test/java/org/droidpy/app/data/files/NativeWorkspaceSnapshotReaderTest.kt',
   'android/app/src/test/java/org/droidpy/app/data/files/NativeWorkspaceSnapshotWriterTest.kt',
   'android/app/src/test/java/org/droidpy/app/data/files/NativeWorkspaceRepositoryTest.kt',
   'android/app/src/main/java/org/droidpy/app/data/files/NativeEditorSaveRecovery.kt',
@@ -52,6 +54,8 @@ const activity = read('android/app/src/main/java/org/droidpy/app/MainActivity.kt
 const repository = read('android/app/src/main/java/org/droidpy/app/data/files/NativeWorkspaceRepository.kt');
 const nativeWorkspaceSnapshotWriter = read('android/app/src/main/java/org/droidpy/app/data/files/NativeWorkspaceSnapshotWriter.kt');
 const nativeWorkspaceSnapshotWriterTests = read('android/app/src/test/java/org/droidpy/app/data/files/NativeWorkspaceSnapshotWriterTest.kt');
+const nativeWorkspaceSnapshotReader = read('android/app/src/main/java/org/droidpy/app/data/files/NativeWorkspaceSnapshotReader.kt');
+const nativeWorkspaceSnapshotReaderTests = read('android/app/src/test/java/org/droidpy/app/data/files/NativeWorkspaceSnapshotReaderTest.kt');
 const bridge = read('android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt');
 assert.ok(activity.startsWith('package org.droidpy.app'));
 assert.ok(bridge.startsWith('package org.droidpy.app'));
@@ -154,6 +158,9 @@ assert.ok(activity.includes('fun writePersistedState(json: String): Boolean') &&
 assert.ok(app.includes("if (persisted === false)") && types.includes('writePersistedState?: (json: string) => boolean;'), 'The editor must surface a failed native autosave acknowledgement');
 assert.ok(nativeWorkspaceSnapshotWriter.includes('StandardCopyOption.ATOMIC_MOVE') && nativeWorkspaceSnapshotWriter.includes('StandardCopyOption.REPLACE_EXISTING') && nativeWorkspaceSnapshotWriter.includes('output.fd.sync()'), 'Native snapshot writer must fsync and atomically replace the validated snapshot');
 assert.ok(nativeWorkspaceSnapshotWriter.includes('LegacyWorkspaceSnapshotReader.read(rawJson)') && nativeWorkspaceSnapshotWriterTests.includes('invalidSnapshotNeverOverwritesPreviousGoodCopy'), 'Native snapshot writer must validate before replacing and cover invalid-state preservation');
+assert.ok(nativeWorkspaceSnapshotReader.includes('LegacyWorkspaceSnapshotReader.read(raw)') && nativeWorkspaceSnapshotReader.includes('NativeWorkspaceSnapshotWriter.write(primaryFile, raw)'), 'Native startup loading must validate both copies and restore a verified backup atomically');
+assert.ok(activity.includes('NativeWorkspaceSnapshotReader.read(primary, backup)') && activity.includes('result.recoveredFromBackup'), 'Android startup must load only a validated snapshot and report successful recovery');
+assert.ok(nativeWorkspaceSnapshotReaderTests.includes('invalidPrivateSnapshotRecoversAndAtomicallyRestoresValidatedBackup') && nativeWorkspaceSnapshotReaderTests.includes('invalidCopiesAreNeverReturnedOrOverwritten') && nativeWorkspaceSnapshotReaderTests.includes('oversizedPrivateCopyFallsBackToValidBackup'), 'Snapshot recovery tests must cover corruption, safe fallback and size limits');
 assert.ok(activity.includes('future.get(30, java.util.concurrent.TimeUnit.SECONDS)'), 'Native persistence must wait for the serialized disk write');
 assert.ok(nativeEditorDraft.includes('fun markSaved(savedAtMillis: Long)'), 'A successful save must advance the draft baseline');
 assert.ok(nativeEditorSaveContract.includes('draft.stillMatches(source)'), 'Native save contract must reject stale source revisions');
