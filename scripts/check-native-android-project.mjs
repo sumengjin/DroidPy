@@ -176,9 +176,10 @@ assert.ok(nativeSettingsPreferences.includes('onOpenManager("terminal")'), 'Nati
 assert.ok(nativeTerminal.includes('AndroidView') && nativeTerminal.includes('TerminalView') && nativeTerminal.includes('TerminalSession'), 'Native terminal must render the Termux PTY emulator through Android View interop');
 assert.ok(nativeTerminal.includes('setTerminalViewClient') && nativeTerminal.includes('attachSession'), 'Native terminal must attach a real Termux terminal session to the native view');
 assert.ok(nativeTerminal.includes('onScreenUpdated()') && nativeTerminal.includes('override fun onEmulatorSet()'), 'Native terminal must refresh emulator state and cursor through Termux callbacks');
-assert.ok(nativeTerminal.includes('imm.restartInput(view)') && nativeTerminal.includes('imm.showSoftInput(view'), 'Native terminal must refresh the focused IME input connection on tap');
+assert.ok(nativeTerminal.includes('imm.restartInput(host)') && nativeTerminal.includes('imm.showSoftInput(host'), 'Native terminal must refresh the wrapper-owned IME input connection on tap');
 assert.ok(nativeTerminal.includes('shouldEnforceCharBasedInput(): Boolean = true'), 'Native terminal must enable character-based IME compatibility for CJK keyboards');
-assert.ok(nativeTerminal.includes('DroidPyTerminalView') && nativeTerminalInput.includes('override fun onCreateInputConnection'), 'Native terminal must use the direct PTY IME adapter');
+assert.ok(nativeTerminal.includes('DroidPyTerminalInputHost') && nativeTerminalInput.includes('class DroidPyTerminalInputHost') && nativeTerminalInput.includes('override fun onCreateInputConnection'), 'Native terminal must use a separate focusable IME host around the final Termux view');
+assert.ok(nativeTerminalInput.includes(': FrameLayout') && nativeTerminalInput.includes('val terminalView: TerminalView'), 'IME host must compose the final Termux view instead of inheriting it');
 assert.ok(nativeTerminalInput.includes('override fun commitText') && nativeTerminalInput.includes('session.write(bytes, 0, bytes.size)'), 'Committed IME text must be written directly to the active PTY');
 assert.ok(nativeTerminalInput.includes('deleteSurroundingText') && nativeTerminalInput.includes('KEYCODE_ENTER') && nativeTerminalInput.includes('KEYCODE_DEL'), 'Native terminal IME must route Enter and Delete to the PTY');
 assert.ok(nativeTerminalInput.includes('DroidPyTerminalInput') && nativeTerminalInput.includes('PTY input accepted'), 'Native terminal input must expose non-sensitive diagnostic events');
