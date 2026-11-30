@@ -2,6 +2,8 @@ package org.droidpy.app.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -180,7 +182,9 @@ fun NativeCodeEditorPrototypeScreen(
                     onDraftChanged(nextDraft)
                 },
                 enabled = !savePending,
-                modifier = Modifier.fillMaxSize().padding(12.dp),
+                modifier = Modifier.fillMaxSize().padding(12.dp).then(
+                    if (wordWrap) Modifier else Modifier.horizontalScroll(rememberScrollState())
+                ),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(
                     fontFamily = FontFamily.Monospace,
                     fontSize = fontSizeSp.coerceIn(11, 22).sp,
@@ -188,8 +192,7 @@ fun NativeCodeEditorPrototypeScreen(
                 ),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
-                maxLines = Int.MAX_VALUE,
-                softWrap = wordWrap
+                maxLines = Int.MAX_VALUE
             )
         }
 
