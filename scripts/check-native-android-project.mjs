@@ -179,7 +179,7 @@ assert.ok(nativeTerminal.includes('terminalControl(endpoint, token, "/stop")') &
 assert.ok(nativeTerminalBridge.includes('createNativeTerminalSession') && nativeTerminalBridge.includes('activeTerminalSession'), 'Embedded bridge must own and track native PTY sessions');
 assert.ok(nativeTerminalBridge.includes('TerminalSessionClient by client') && nativeTerminalBridge.includes('releaseNativeTerminalSession'), 'Native PTY lifecycle callbacks must release the shared process reservation');
 assert.ok(nativeTerminalBridge.includes('activeTerminalSession != null') && nativeTerminalBridge.includes('signalActiveProcess(9)'), 'Shell execution must not overlap PTY sessions and PTY stop must signal its process tree');
-assert.ok(terminalAppGradle.includes('com.github.termux.termux-app:terminal-view:0.118.0') && androidSettings.includes('https://jitpack.io'), 'Android build must resolve the pinned native Termux terminal emulator library');
+assert.ok(terminalAppGradle.includes('com.termux.termux-app:terminal-view:0.118.0') && androidSettings.includes('https://jitpack.io'), 'Android build must resolve the pinned native Termux terminal emulator library');
 assert.equal((nativeStrings.match(/"open_native_terminal" to/g) ?? []).length, 4, 'Native terminal entry must be localized in all four languages');
 
 console.log('Canonical Kotlin Android project, protected native bridge and direct Gradle build checks passed.');
