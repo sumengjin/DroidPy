@@ -139,6 +139,7 @@ class MainActivity : AppCompatActivity() {
     private var nativeWorkspaceSelectionRequestId = 0L
 
     private fun showNativeWorkspaceRoute(route: String?) {
+        nativeSettingsOpen.value = false
         val overlay = when (route) {
             "workspace" -> WorkspaceOverlay.WORKSPACE_FILES
             "native-editor-prototype" -> WorkspaceOverlay.NATIVE_EDITOR
@@ -2104,6 +2105,12 @@ class MainActivity : AppCompatActivity() {
                     } else {
                         crawlerOverlay.visibility = View.GONE
                     }
+                    return
+                }
+                if (workspaceNavigationState.snapshot.overlay != WorkspaceOverlay.NONE) {
+                    workspaceNavigationState.handleBack()
+                    nativeSettingsOpen.value = false
+                    lastBackPressedAt = 0L
                     return
                 }
                 webView.evaluateJavascript(
