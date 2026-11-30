@@ -97,6 +97,14 @@ fun NativeTerminalScreen(
     var paused by remember { mutableStateOf(false) }
     var confirmClose by remember { mutableStateOf(false) }
     val terminalViewRef = remember { mutableStateOf<TerminalView?>(null) }
+    val controlKeyState = remember { mutableStateOf(false) }
+    val altKeyState = remember { mutableStateOf(false) }
+    val shiftKeyState = remember { mutableStateOf(false) }
+    val fnKeyState = remember { mutableStateOf(false) }
+    var controlKey by controlKeyState
+    var altKey by altKeyState
+    var shiftKey by shiftKeyState
+    var fnKey by fnKeyState
 
     val sessionClient = remember(bridge) {
         object : TerminalSessionClient {
@@ -153,10 +161,10 @@ fun NativeTerminalScreen(
             override fun onKeyDown(keyCode: Int, e: KeyEvent, session: TerminalSession): Boolean = false
             override fun onKeyUp(keyCode: Int, e: KeyEvent): Boolean = false
             override fun onLongPress(event: MotionEvent): Boolean = false
-            override fun readControlKey(): Boolean = false
-            override fun readAltKey(): Boolean = false
-            override fun readShiftKey(): Boolean = false
-            override fun readFnKey(): Boolean = false
+            override fun readControlKey(): Boolean = controlKeyState.value
+            override fun readAltKey(): Boolean = altKeyState.value
+            override fun readShiftKey(): Boolean = shiftKeyState.value
+            override fun readFnKey(): Boolean = fnKeyState.value
             override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean = false
             override fun onEmulatorSet() {}
             override fun logError(tag: String, message: String) {}
@@ -216,6 +224,18 @@ fun NativeTerminalScreen(
                 Text(if (session == null) readyLabel else if (session?.getPid()?.let { it > 0 } == true) runningLabel else status,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                TextButton(onClick = { controlKey = !controlKey }) { Text(if (controlKey) "Ctrl ✓" else "Ctrl") }
+                TextButton(onClick = { altKey = !altKey }) { Text(if (altKey) "Alt ✓" else "Alt") }
+                TextButton(onClick = { shiftKey = !shiftKey }) { Text(if (shiftKey) "Shift ✓" else "Shift") }
+                TextButton(onClick = { fnKey = !fnKey }) { Text(if (fnKey) "Fn ✓" else "Fn") }
+                TextButton(onClick = { session?.let { val b = byteArrayOf(27); it.write(b, 0, b.size) } }) { Text("Esc") }
+                TextButton(onClick = { session?.let { val b = byteArrayOf(9); it.write(b, 0, b.size) } }) { Text("Tab") }
+                TextButton(onClick = { session?.let { val b = byteArrayOf(27, 91, 65); it.write(b, 0, b.size) } }) { Text("↑") }
+                TextButton(onClick = { session?.let { val b = byteArrayOf(27, 91, 66); it.write(b, 0, b.size) } }) { Text("↓") }
+                TextButton(onClick = { session?.let { val b = byteArrayOf(27, 91, 68); it.write(b, 0, b.size) } }) { Text("←") }
+                TextButton(onClick = { session?.let { val b = byteArrayOf(27, 91, 67); it.write(b, 0, b.size) } }) { Text("→") }
             }
             AndroidView(
                 modifier = Modifier.fillMaxWidth().weight(1f),
