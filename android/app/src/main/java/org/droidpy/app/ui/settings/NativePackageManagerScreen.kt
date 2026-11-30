@@ -177,7 +177,7 @@ fun NativePackageManagerScreen(
             ) {
                 // Compact runtime status card, using the active theme's native Material surface.
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                     shape = RoundedCornerShape(20.dp)
                 ) {
                     Column(
@@ -314,7 +314,7 @@ fun NativePackageManagerScreen(
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     } else if (filteredInstalled.isEmpty()) {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Text(
@@ -330,7 +330,7 @@ fun NativePackageManagerScreen(
                         }
                     } else {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                             shape = RoundedCornerShape(18.dp)
                         ) {
                             Column {
@@ -461,7 +461,7 @@ fun NativePackageManagerScreen(
                     }
                     if (showOutput) {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Text(
