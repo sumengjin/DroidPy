@@ -18,7 +18,7 @@ import {
   triggerInAppApkDownload,
 } from '../services/appUpdater';
 import { useI18n } from '../services/i18n';
-import { APP_VERSION, saveGithubRepo } from '../version';
+import { APP_VERSION } from '../version';
 import { formatStorageBytes } from '../services/storageManager';
 
 interface AppUpdateModalProps {
@@ -38,17 +38,11 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
   updateResult,
   checking,
   repoSlug,
-  onChangeRepoSlug,
   onCheckNow,
   onNotify,
 }) => {
   const { t } = useI18n();
-  const [repoInput, setRepoInput] = useState(repoSlug);
   const [dlState, setDlState] = useState<NativeApkDownloadEvent | null>(null);
-
-  useEffect(() => {
-    setRepoInput(repoSlug);
-  }, [repoSlug, open]);
 
   useEffect(() => {
     const onProgress = (ev: Event) => {
@@ -74,18 +68,11 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
     latest?.apkAssets[0] ??
     null;
   const currentNorm = normalizeVersionStr(currentVersion);
+  // Never substitute another version's notes: show only an exact match for the installed version.
   const currentRelease: AppReleaseInfo | null =
     releases.find((r) => normalizeVersionStr(r.version) === currentNorm) ??
     BUILTIN_LOCAL_RELEASES.find((r) => normalizeVersionStr(r.version) === currentNorm) ??
-    BUILTIN_LOCAL_RELEASES[0] ??
     null;
-
-  const handleSaveAndCheck = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = saveGithubRepo(repoInput);
-    onChangeRepoSlug(cleaned);
-    await onCheckNow(cleaned);
-  };
 
   const handleDownloadApk = (apkUrl: string, fileName: string) => {
     setDlState({ status: 'downloading', progress: 0, fileName });
@@ -108,7 +95,7 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-xl max-h-[88dvh] md-sheet rounded-b-none sm:rounded-b-[1.75rem] flex flex-col overflow-hidden text-[var(--ide-text)]"
+        className="w-full sm:max-w-xl max-h-[88dvh] dp-sheet rounded-b-none sm:rounded-b-[1.75rem] flex flex-col overflow-hidden text-[var(--ide-text)]"
       >
         <div className="w-10 h-1 bg-[var(--ide-border)] rounded-full mx-auto mt-2.5 sm:hidden shrink-0" />
 
@@ -135,36 +122,22 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto ide-scroll p-5 space-y-5">
-          {/* Repo Source Config */}
-          <form onSubmit={handleSaveAndCheck} className="space-y-2">
-            <label className="block text-xs font-medium text-[var(--ide-text-muted)]">
-              {t('upd_repo_label')}
-            </label>
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-              <input
-                type="text"
-                value={repoInput}
-                onChange={(e) => setRepoInput(e.target.value)}
-                placeholder="owner/DroidPy"
-                className="flex-1 min-w-[160px] min-h-[42px] px-3.5 rounded-xl bg-[var(--ide-bg)] border border-[var(--ide-border)] text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[var(--ide-accent)]"
-              />
-              <button
-                type="submit"
-                disabled={checking}
-                className="min-h-[42px] px-4 rounded-xl bg-[var(--ide-accent)] hover:bg-[var(--ide-accent-hover)] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-              >
-                {checking ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <RefreshCw className="w-3.5 h-3.5" />
-                )}
-                <span>{checking ? t('upd_checking') : t('upd_check_btn')}</span>
-              </button>
-            </div>
-            <p className="text-[11px] text-[var(--ide-text-muted)] leading-relaxed">
-              {t('upd_repo_hint')}
-            </p>
-          </form>
+          {/* Update source stays internal; only the check action is shown. */}
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => void onCheckNow(repoSlug)}
+              disabled={checking}
+              className="min-h-[42px] px-4 rounded-xl bg-[var(--ide-accent)] hover:bg-[var(--ide-accent-hover)] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+            >
+              {checking ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="w-3.5 h-3.5" />
+              )}
+              <span>{checking ? t('upd_checking') : t('upd_check_btn')}</span>
+            </button>
+          </div>
 
           {/* Error Banner */}
           {updateResult?.error && (
@@ -205,7 +178,7 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
 
           {/* New Version Available Card + Changelog */}
           {hasUpdate && latest ? (
-            <div className="md-card-tonal border-[var(--ide-accent)] p-4 space-y-3">
+            <div className="dp-callout border-l-2 border-[var(--ide-accent)] p-4 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ide-accent-text)]">
@@ -252,7 +225,7 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
               )}
             </div>
           ) : (
-            <div className="md-card p-4 flex items-center justify-between gap-3">
+            <div className="dp-panel p-4 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <CheckCircle2 className="w-5 h-5 text-[var(--ide-accent)] shrink-0" />
                 <div className="min-w-0">
@@ -283,7 +256,7 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
           )}
 
           {/* Current Installed Version Changelog Only (shown when already up to date) */}
-          {!hasUpdate && currentRelease && (
+          {!hasUpdate && (
             <div className="rounded-xl border border-[var(--ide-border)] bg-[var(--ide-bg)] p-4 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
@@ -291,13 +264,13 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
                     <span>{t('upd_current_changelog_title')}</span>
                     <span className="font-mono text-[var(--ide-accent-text)]">v{currentVersion}</span>
                   </div>
-                  {currentRelease.publishedAt && (
+                  {currentRelease?.publishedAt && (
                     <div className="text-[11px] text-[var(--ide-text-muted)] tabular-nums mt-0.5">
                       {currentRelease.publishedAt.slice(0, 10)}
                     </div>
                   )}
                 </div>
-                {currentRelease.apkAssets[0] && (
+                {currentRelease?.apkAssets[0] && (
                   <button
                     type="button"
                     onClick={() =>
@@ -314,7 +287,7 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
                 )}
               </div>
               <pre className="selectable-text text-xs text-[var(--ide-text)] whitespace-pre-wrap font-sans leading-relaxed max-h-60 overflow-y-auto ide-scroll">
-                {currentRelease.body || t('upd_no_notes')}
+                {currentRelease?.body || t('upd_no_notes')}
               </pre>
             </div>
           )}

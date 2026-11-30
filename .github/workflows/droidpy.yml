@@ -5,7 +5,7 @@ on:
     branches: ["main", "master"]
     tags:
       - "v*"
-  # Run validation for stacked PRs as well as PRs targeting the default branch.
+  # Run CI for PRs targeting any branch, including stacked PRs.
   pull_request:
   workflow_dispatch:
     inputs:
@@ -71,13 +71,9 @@ jobs:
           npm run check:probe-url-security
           npm run check:package-inventory
           npm run check:apt-security
+          npm run check:interaction-system
+          npm run check:native-android
           npm run build
-
-      - name: 上傳離線前端建置產物
-        uses: actions/upload-artifact@v4
-        with:
-          name: droidpy-web-dist
-          path: dist/
 
   build-apk:
     name: 打包 Android APK (ARM64)
@@ -94,29 +90,24 @@ jobs:
       - name: 檢出程式碼
         uses: actions/checkout@v5
 
-      - name: 下載前端建置產物
-        uses: actions/download-artifact@v4
-        with:
-          name: droidpy-web-dist
-          path: dist
-
       - name: 設定 Node.js 20
         uses: actions/setup-node@v5
         with:
           node-version: "20"
 
-      - name: 安裝依賴並產生 Android Gradle 專案與離線資源
+      - name: 建置不含 PWA 的 Android WebView 過渡資產
+        env:
+          VITE_GITHUB_REPO: ${{ github.repository }}
+          DROIDPY_ANDROID_BUILD: "true"
         run: |
           if [ -f "package-lock.json" ]; then
             npm ci || npm install --legacy-peer-deps --no-audit --no-fund
           else
             npm install --legacy-peer-deps --no-audit --no-fund
           fi
-          rm -rf android
-          npx tsx scripts/prepare-android.ts
-          rm -rf android/app/src/main/assets/www
-          mkdir -p android/app/src/main/assets/www
-          cp -r dist/* android/app/src/main/assets/www/
+          npm run build
+          node scripts/check-android-web-assets.mjs dist-android
+          node scripts/prepare-android.mjs
 
       - name: 下載內嵌 Termux ARM64 Bootstrap
         run: |
@@ -143,6 +134,8 @@ jobs:
           CUSTOM_KEY_ALIAS: ${{ secrets.DROIDPY_KEY_ALIAS }}
           CUSTOM_KEY_PASS: ${{ secrets.DROIDPY_KEY_PASSWORD }}
           INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          CURRENT_REPO: ${{ github.repository }}
         run: |
           INPUT_TAG="${INPUT_RELEASE_TAG:-}"
           if [ -n "$INPUT_TAG" ] && ! [[ "$INPUT_TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
@@ -164,13 +157,27 @@ jobs:
           fi
           echo "DROIDPY_RELEASE_BUILD=$IS_RELEASE_REF" >> "$GITHUB_ENV"
 
-          if [ "$IS_RELEASE_REF" = "true" ]; then
+          # Same-repository PRs may use the protected signing key for stable Beta updates.
+          # Fork PRs never receive signing secrets. Release builds always require the key.
+          USE_SIGNING_KEY="$IS_RELEASE_REF"
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ "${PR_HEAD_REPO:-}" = "${CURRENT_REPO:-}" ]; then
+            if [ -n "$CUSTOM_KS_B64" ] && [ -n "$CUSTOM_STORE_PASS" ] && [ -n "$CUSTOM_KEY_ALIAS" ] && [ -n "$CUSTOM_KEY_PASS" ]; then
+              USE_SIGNING_KEY=true
+            fi
+          fi
+          if [ "$USE_SIGNING_KEY" = "true" ]; then
             for secret_name in CUSTOM_KS_B64 CUSTOM_STORE_PASS CUSTOM_KEY_ALIAS CUSTOM_KEY_PASS; do
               if [ -z "${!secret_name}" ]; then
-                echo "::error::正式發布缺少必要的 GitHub Actions Secret：$secret_name（請確認四項 Secret 均已建立且名稱完全一致）。"
-                exit 1
+                if [ "$IS_RELEASE_REF" = "true" ]; then
+                  echo "::error::正式發布缺少必要的 GitHub Actions Secret：$secret_name（請確認四項 Secret 均已建立且名稱完全一致）。"
+                  exit 1
+                fi
+                USE_SIGNING_KEY=false
+                break
               fi
             done
+          fi
+          if [ "$USE_SIGNING_KEY" = "true" ]; then
             # Normalize pasted line breaks/spaces before decoding the one-line Base64 file.
             CUSTOM_KS_B64_CLEAN=$(printf '%s' "$CUSTOM_KS_B64" | tr -d '[:space:]')
             if ! printf '%s' "$CUSTOM_KS_B64_CLEAN" | base64 --decode > android/app/droidpy-release.keystore 2>base64-error.txt; then
@@ -228,9 +235,17 @@ jobs:
               exit 1
             fi
             echo "DROIDPY_EXPECTED_CERT_SHA256=$KEYSTORE_SHA256" >> "$GITHUB_ENV"
-            echo "已驗證新的 DroidPy Release 憑證：$KEYSTORE_SHA256"
+            if [ "$IS_RELEASE_REF" = "true" ]; then
+              echo "已驗證新的 DroidPy Release 憑證：$KEYSTORE_SHA256"
+            else
+              echo "已驗證 Beta 使用受保護的穩定 DroidPy 簽名憑證：$KEYSTORE_SHA256"
+            fi
           else
-            echo "PR／非正式建置使用 GitHub Actions 臨時 Debug 簽名；不需要正式發布金鑰。"
+            if [ "$IS_RELEASE_REF" = "true" ]; then
+              echo "::error::正式 Release 不可使用臨時 Debug 簽名。"
+              exit 1
+            fi
+            echo "非可信任 PR／Fork 使用臨時 Debug 簽名；同一來源的 Beta 更新請保持來源可信任。"
           fi
           if [ -n "$INPUT_TAG" ]; then
             REL_TAG="v${INPUT_TAG#v}"
@@ -253,10 +268,16 @@ jobs:
             done
             VNAME="${REL_TAG#v}"
           fi
-          CODE=$(echo "$VNAME" | awk -F. '{print ($1*1000000)+($2*1000)+$3}')
+          if [ "$IS_RELEASE_REF" != "true" ]; then VNAME="${REL_TAG#v}-Beta"; fi
+          CODE_VERSION="${VNAME%%-*}"
+          CODE=$(echo "$CODE_VERSION" | awk -F. '{print ($1*1000000)+($2*1000)+$3}')
           echo "DROIDPY_VERSION_NAME=$VNAME" >> "$GITHUB_ENV"
           echo "DROIDPY_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
           echo "DROIDPY_RESOLVED_TAG=$REL_TAG" >> "$GITHUB_ENV"
+      - name: Kotlin 原生系統單元測試
+        working-directory: android
+        run: gradle testDebugUnitTest --no-daemon
+
       - name: 編譯 Debug APK (arm64-v8a)
         working-directory: android
         run: gradle assembleDebug --no-daemon
@@ -282,6 +303,18 @@ jobs:
             exit 1
           fi
           APK_PATH="${APK_FILES[0]}"
+          if [ "${DROIDPY_RELEASE_BUILD:-false}" != "true" ]; then
+            AAPT=$(find "${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}/build-tools" -type f -name aapt -perm -u+x 2>/dev/null | sort -V | tail -n1)
+            if [ -z "$AAPT" ]; then
+              echo "::error::找不到 Android aapt，無法驗證 Beta APK 套件名稱。"
+              exit 1
+            fi
+            APK_PACKAGE=$("$AAPT" dump badging "$APK_PATH" | sed -n "s/^package: name=\x27\([^\x27]*\)\x27.*/\1/p" | head -n1)
+            case "$APK_PACKAGE" in
+              *.beta) echo "已確認測試版使用獨立套件 ID：$APK_PACKAGE" ;;
+              *) echo "::error::測試版套件 ID 未以 .beta 結尾：$APK_PACKAGE"; exit 1 ;;
+            esac
+          fi
           APKSIGNER=$(find "${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}/build-tools" -type f -name apksigner -perm -u+x 2>/dev/null | sort -V | tail -n1)
           if [ -z "$APKSIGNER" ]; then
             echo "::error::找不到 Android apksigner，拒絕略過簽名驗證。"
@@ -306,7 +339,15 @@ jobs:
             fi
             echo "已確認 Release APK 使用本次受保護的新簽名憑證（SHA-256: $ACTUAL_SHA256）。"
           else
-            echo "已確認 PR Debug APK 簽名結構有效（SHA-256: $ACTUAL_SHA256）。"
+            if [ -n "${DROIDPY_EXPECTED_CERT_SHA256:-}" ]; then
+              if [ "$ACTUAL_SHA256" != "$DROIDPY_EXPECTED_CERT_SHA256" ]; then
+                echo "::error::Beta APK 簽名與受保護的穩定憑證不一致，拒絕產出可更新測試版。"
+                exit 1
+              fi
+              echo "已確認 Beta APK 使用穩定 DroidPy 憑證（SHA-256: $ACTUAL_SHA256）。"
+            else
+              echo "已確認 PR Debug APK 簽名結構有效（臨時憑證 SHA-256: $ACTUAL_SHA256）。"
+            fi
           fi
 
       - name: 整理發佈版本與 APK 檔名
@@ -327,7 +368,7 @@ jobs:
             REL_TAG="debug-${GITHUB_RUN_NUMBER}"
             SAFE_TAG="$REL_TAG"
             ART_NAME="DroidPy-arm64-debug-${GITHUB_RUN_NUMBER}-a${GITHUB_RUN_ATTEMPT:-1}"
-            cp android/app/build/outputs/apk/debug/*.apk "release-apk/DroidPy-arm64-debug-${GITHUB_RUN_NUMBER}.apk"
+            cp android/app/build/outputs/apk/debug/*.apk "release-apk/DroidPy-arm64-${DROIDPY_VERSION_NAME}.apk"
           else
             REL_TAG="${DROIDPY_RESOLVED_TAG}"
             SAFE_TAG="${REL_TAG//\//-}"
@@ -374,9 +415,24 @@ jobs:
           # 產生包含歷史版本 APK 下載清單的發佈說明（不刪除既有歷史 Release 與 APK）
           {
             if [ -f CHANGELOG.md ]; then
-              cat CHANGELOG.md
+              # Publish only the newest numbered release section; keep Unreleased and older history out of the in-app notes.
+              CHANGELOG_SECTION=$(awk '
+                /^## \[[0-9]+\.[0-9]+\.[0-9]+\]/ {
+                  if (found) exit
+                  found = 1
+                }
+                /^## \[/ && found && $0 !~ /^## \[[0-9]+\.[0-9]+\.[0-9]+\]/ { exit }
+                found { print }
+              ' CHANGELOG.md)
+              if [ -n "$CHANGELOG_SECTION" ]; then
+                printf '%s\n' "$CHANGELOG_SECTION"
+              else
+                echo "# DroidPy ${REL_TAG}"
+                echo "此版本尚未提供專屬更新日誌。"
+              fi
             else
               echo "# DroidPy ${REL_TAG}"
+              echo "此版本尚未提供專屬更新日誌。"
             fi
             echo ""
             echo "---"

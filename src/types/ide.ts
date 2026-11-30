@@ -6,6 +6,7 @@ export interface PythonFile {
   name: string;
   content: string;
   updatedAt: number;
+  externalPath?: string;
 }
 
 export type TerminalEntryType =
@@ -49,10 +50,11 @@ export interface EditorSettings {
   pipTrustedHostEmergency?: boolean;
   enable3dBg?: boolean;
   atmosphere3dMode?: Atmosphere3dMode;
+  workspaceTransparency?: number;
 }
 
-export type MobileTab = 'editor' | 'console' | 'browser' | 'files';
-export type NegativeScreenSection = 'termux' | 'packages' | 'android' | 'settings';
+export type MobileTab = 'editor' | 'console' | 'browser' | 'files' | 'packages';
+export type SettingsWorkspaceSection = 'termux' | 'packages' | 'android' | 'settings' | 'files';
 export type DeviceClass = 'phone' | 'tablet';
 export type TabletPaneTab = 'terminal' | 'browser' | 'files';
 
@@ -101,6 +103,7 @@ export interface TermuxHealthInfo {
   workspaceDir: string;
   embedded?: boolean;
   hasPython?: boolean;
+  hasStoragePermission?: boolean;
   installedPipPackages?: string[];
   installedPkgPackages?: string[];
 }
@@ -185,12 +188,25 @@ export interface AppStorageCleanupResult {
 }
 
 export interface DroidPyNativeBridge {
+  setSystemBarAppearance?: (isDark: boolean) => void;
   isNativeApp?: () => boolean;
   getAppVersionName?: () => string;
   getBridgeToken?: () => string;
+  getBridgeEndpoint?: () => string;
   downloadAndInstallApk?: (apkUrl: string, fileName: string) => void;
   readPersistedState?: () => string;
-  writePersistedState?: (json: string) => void;
+  readScriptBackups?: () => string;
+  writeScriptBackups?: (json: string) => boolean;
+  createScriptBackup?: (filesJson: string, label: string, reason: 'manual' | 'pre-restore' | 'import', createdAtMillis: number) => string;
+  deleteScriptBackup?: (id: string) => string;
+  importScriptBackup?: (rawJson: string, importedAtMillis: number) => string;
+  exportScriptBackup?: (id: string, exportedAtMillis: number) => string;
+  writePersistedState?: (json: string) => boolean;
+  syncNativeWorkspaceSnapshot?: (json: string) => boolean;
+  persistNativeWorkspaceSnapshot?: (json: string) => boolean;
+  mutateNativeWorkspaceFile?: (operation: 'create' | 'rename' | 'delete', fileId: string, name: string, content: string, sourceJson: string) => string;
+  completeNativeEditorSave?: (requestId: string, status: string, savedAtMillis: number) => void;
+  completeNativeWorkspaceFileSelection?: (requestId: string, success: boolean, selectedFileId: string) => void;
   getInternalStoragePath?: () => string;
   hasStoragePermission?: () => boolean;
   requestStoragePermission?: () => void;
@@ -198,6 +214,11 @@ export interface DroidPyNativeBridge {
   closeCrawlerBrowser?: () => void;
   saveBase64File?: (base64Data: string, fileName: string, mimeType: string) => void;
   copyToClipboard?: (text: string) => boolean;
+  syncWorkspaceNavigation?: (profile: string, phoneDestination: string, tabletDestination: string, overlay: string, splitEnabled: boolean) => string;
+  getWorkspaceNavigationState?: () => string;
+  handleWorkspaceBack?: () => string;
+  openNativeSettings?: (settingsJson: string) => void;
+  openNativeWorkspaceEditor?: () => void;
 }
 
 declare global {
