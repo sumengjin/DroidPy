@@ -113,7 +113,8 @@ fun NativeTerminalScreen(
     val sessionClient = remember(bridge) {
         object : TerminalSessionClient {
             override fun onTextChanged(changedSession: TerminalSession) {
-                terminalViewRef.value?.postInvalidate()
+                // Termux updates scroll position, cursor and transcript state here, not just pixels.
+                terminalViewRef.value?.onScreenUpdated()
             }
             override fun onTitleChanged(changedSession: TerminalSession) {
                 changedSession.getTitle()?.takeIf { it.isNotBlank() }?.let { status = it.take(80) }
@@ -150,12 +151,17 @@ fun NativeTerminalScreen(
             override fun onScale(scale: Float): Float = scale.coerceIn(0.65f, 2.5f)
             override fun onSingleTapUp(e: MotionEvent) {
                 val view = terminalViewRef.value ?: return
-                view.requestFocus()
-                (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
-                    .showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+                view.post {
+                    view.requestFocus()
+                    val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                    // Recreate the terminal InputConnection after focus changes so Gboard/IME
+                    // sends characters, Enter and Delete to TerminalView instead of a stale target.
+                    imm.restartInput(view)
+                    imm.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+                }
             }
             override fun shouldBackButtonBeMappedToEscape(): Boolean = true
-            override fun shouldEnforceCharBasedInput(): Boolean = true
+            override fun shouldEnforceCharBasedInput(): Boolean = false
             override fun shouldUseCtrlSpaceWorkaround(): Boolean = false
             override fun isTerminalViewSelected(): Boolean = true
             override fun copyModeChanged(copyMode: Boolean) {}
@@ -167,7 +173,14 @@ fun NativeTerminalScreen(
             override fun readShiftKey(): Boolean = shiftKeyState.value
             override fun readFnKey(): Boolean = fnKeyState.value
             override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean = false
-            override fun onEmulatorSet() {}
+            override fun onEmulatorSet() {
+                terminalViewRef.value?.post {
+                    terminalViewRef.value?.requestFocus()
+                    val view = terminalViewRef.value ?: return@post
+                    (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).restartInput(view)
+                    view.onScreenUpdated()
+                }
+            }
             override fun logError(tag: String, message: String) {}
             override fun logWarn(tag: String, message: String) {}
             override fun logInfo(tag: String, message: String) {}
@@ -262,6 +275,7 @@ fun NativeTerminalScreen(
                         setBackgroundColor(Color.rgb(12, 14, 18))
                         isFocusable = true
                         isFocusableInTouchMode = true
+                        isClickable = true
                         terminalViewRef.value = this
                         try {
                             val created = bridge.createNativeTerminalSession(sessionClient)
