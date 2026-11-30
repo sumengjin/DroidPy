@@ -3701,70 +3701,66 @@ export default function App() {
                   : 'hidden'
               }
             >
-                {/* Keep editor actions on the first workspace row, aligned with the terminal header. */}
-                <div className="shrink-0 bg-transparent w-full">
-                  <div className="h-11 w-full flex items-center justify-center gap-2 px-2">
-                    <div className="flex items-center justify-center gap-1" aria-label="Editor tools">
-                      <button
-                        type="button"
-                        onClick={handleFormatActiveFile}
-                        aria-label={t('toolbar_format_title')}
-                        title={t('toolbar_format_title')}
-                        className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
-                      >
-                        <AlignLeft className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => editorRef.current?.openSearch()}
-                        data-dp-search-trigger="true"
-                        aria-label={t('toolbar_search_title')}
-                        title={t('toolbar_search_title')}
-                        className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
-                      >
-                        <Search className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setScriptExamplesVisible(true);
-                        }}
-                        aria-label={t('files_templates_btn')}
-                        title={t('files_templates_btn')}
-                        className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
-                      >
-                        <BookOpen className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => window.DroidPyNative?.openNativeWorkspaceEditor?.()}
-                        aria-label={settings.locale.startsWith('zh') ? '原生編輯器' : 'Native editor'}
-                        title={settings.locale.startsWith('zh') ? '原生編輯器' : 'Native editor'}
-                        className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
-                      >
-                        <Smartphone className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleUpdateSettings({ showSymbolBar: !settings.showSymbolBar })}
-                        aria-label={t('toolbar_symbol_bar_title')}
-                        title={t('toolbar_symbol_bar_title')}
-                        aria-pressed={settings.showSymbolBar}
-                        className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg ${
-                          settings.showSymbolBar
-                            ? 'text-[var(--ide-accent-text)]'
-                            : 'text-[var(--ide-text-muted)]'
-                        }`}
-                      >
-                        <Keyboard className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                  <div className="flex min-h-[30px] items-center gap-2 px-3 pt-0.5 pb-1 min-w-0">
+                {/* One compact toolbar row keeps the editor's vertical space for code. */}
+                <div className="shrink-0 bg-transparent w-full h-11 flex items-center gap-1 px-2">
+                  <div className="min-w-0 flex-1 flex items-center gap-1.5 px-1 overflow-hidden">
                     <Code2 className="w-3.5 h-3.5 shrink-0 text-[var(--ide-accent-text)]" />
-                    <span className="min-w-0 truncate text-[10px] font-mono text-[var(--ide-text)]" title={activeFile.name}>
-                      {t('editor_current_file', { name: activeFile.name })}
+                    <span className="min-w-0 truncate text-[11px] font-mono text-[var(--ide-text)]" title={activeFile.name}>
+                      {activeFile.name}
                     </span>
+                  </div>
+                  <div className="flex items-center gap-0 shrink-0" aria-label="Editor tools">
+                    <button
+                      type="button"
+                      onClick={handleFormatActiveFile}
+                      aria-label={t('toolbar_format_title')}
+                      title={t('toolbar_format_title')}
+                      className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
+                    >
+                      <AlignLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => editorRef.current?.openSearch()}
+                      data-dp-search-trigger="true"
+                      aria-label={t('toolbar_search_title')}
+                      title={t('toolbar_search_title')}
+                      className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
+                    >
+                      <Search className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setScriptExamplesVisible(true)}
+                      aria-label={t('files_templates_btn')}
+                      title={t('files_templates_btn')}
+                      className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
+                    >
+                      <BookOpen className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { flushNativeStateNow(); window.DroidPyNative?.openNativeWorkspaceEditor?.(); }}
+                      aria-label={settings.locale.startsWith('zh') ? '原生編輯器' : 'Native editor'}
+                      title={settings.locale.startsWith('zh') ? '原生編輯器' : 'Native editor'}
+                      className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
+                    >
+                      <Smartphone className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleUpdateSettings({ showSymbolBar: !settings.showSymbolBar })}
+                      aria-label={t('toolbar_symbol_bar_title')}
+                      title={t('toolbar_symbol_bar_title')}
+                      aria-pressed={settings.showSymbolBar}
+                      className={`h-9 w-9 inline-flex items-center justify-center rounded-lg ${
+                        settings.showSymbolBar
+                          ? 'text-[var(--ide-accent-text)] bg-[var(--ide-accent-soft)]'
+                          : 'text-[var(--ide-text-muted)]'
+                      }`}
+                    >
+                      <Keyboard className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
 
