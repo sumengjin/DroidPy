@@ -37,6 +37,9 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
@@ -53,6 +56,7 @@ import org.droidpy.app.ui.navigation.WorkspaceNavigationSnapshot
 import org.droidpy.app.ui.navigation.WorkspaceDestination
 import org.droidpy.app.ui.navigation.WorkspaceProfile
 import org.droidpy.app.ui.navigation.WorkspaceOverlay
+import org.droidpy.app.ui.workspace.NativeWorkspaceToolbar
 import org.droidpy.app.ui.theme.DroidPyTheme
 import org.droidpy.app.ui.theme.isDroidPyDarkPalette
 import org.droidpy.app.ui.settings.NativeEditorPreferences
@@ -144,6 +148,11 @@ class MainActivity : AppCompatActivity() {
     private var nativeEditorSaveRequestId = 0L
     private val nativeWorkspaceSelectionStatus = mutableStateOf<String?>(null)
     private var nativeWorkspaceSelectionRequestId = 0L
+
+    private fun openNativeSettingsFromToolbar() {
+        nativeSettingsOpen.value = true
+        workspaceNavigationState.showOverlay(WorkspaceOverlay.SETTINGS)
+    }
 
     private fun showNativeWorkspaceRoute(route: String?) {
         nativeSettingsOpen.value = false
@@ -1832,6 +1841,53 @@ class MainActivity : AppCompatActivity() {
                             factory = { webView },
                             modifier = Modifier.fillMaxSize()
                         )
+                        val nativeOverlayVisible = nativeSettingsOpen.value ||
+                            nativeWorkspaceNavigation.overlay != WorkspaceOverlay.NONE
+                        SideEffect {
+                            val toolbarEnabled = !nativeOverlayVisible
+                            val css = """
+                                (function() {
+                                  const id = 'droidpy-native-workspace-toolbar-style';
+                                  if (!document.getElementById(id)) {
+                                    const style = document.createElement('style');
+                                    style.id = id;
+                                    style.textContent = 'html.droidpy-native-toolbar-active [data-legacy-workspace-chrome="true"]{display:none!important;} html.droidpy-native-toolbar-active [data-legacy-workspace-content="true"]{padding-top:calc(48px + max(env(safe-area-inset-top, 0px), var(--droidpy-statusbar-inset, 0px)));box-sizing:border-box;}';
+                                    document.head.appendChild(style);
+                                  }
+                                  document.documentElement.classList.toggle('droidpy-native-toolbar-active', $toolbarEnabled);
+                                })();
+                            """.trimIndent()
+                            webView.evaluateJavascript(css, null)
+                        }
+                        if (!nativeOverlayVisible) {
+                            NativeWorkspaceToolbar(
+                                locale = nativeSettingsPreferences.value.locale,
+                                onNavigate = { action ->
+                                    when (action) {
+                                        "terminal" -> showNativeWorkspaceRoute("terminal")
+                                        "files" -> showNativeWorkspaceRoute("files")
+                                        "settings" -> openNativeSettingsFromToolbar()
+                                        else -> webView.evaluateJavascript(
+                                            "window.dispatchEvent(new CustomEvent('droidpy-native-toolbar-action',{detail:{action:${JSONObject.quote(action)}}}));",
+                                            null
+                                        )
+                                    }
+                                },
+                                onRun = {
+                                    webView.evaluateJavascript(
+                                        "window.dispatchEvent(new CustomEvent('droidpy-native-toolbar-action',{detail:{action:'run'}}));",
+                                        null
+                                    )
+                                },
+                                onStop = {
+                                    webView.evaluateJavascript(
+                                        "window.dispatchEvent(new CustomEvent('droidpy-native-toolbar-action',{detail:{action:'stop'}}));",
+                                        null
+                                    )
+                                },
+                                modifier = Modifier.align(Alignment.TopCenter)
+                            )
+                        }
                         if (nativeSettingsOpen.value || nativeWorkspaceNavigation.overlay == WorkspaceOverlay.SETTINGS) {
                             NativeSettingsScreen(
                                 onClose = {
@@ -2049,8 +2105,22 @@ class MainActivity : AppCompatActivity() {
                 val loadedNativeRoute = nativeWorkspaceRoute(workspaceNavigationState.snapshot.overlay)
                 val nativeWorkspaceVisibleAfterLoad =
                     loadedNativeRoute == "terminal"
+                val toolbarEnabledAfterLoad = !nativeSettingsOpen.value &&
+                    workspaceNavigationState.snapshot.overlay == WorkspaceOverlay.NONE
                 webView.evaluateJavascript(
-                    "document.documentElement.classList.toggle('droidpy-native-workspace-active', ${nativeWorkspaceVisibleAfterLoad})",
+                    """
+                    (function() {
+                      const id = 'droidpy-native-workspace-toolbar-style';
+                      if (!document.getElementById(id)) {
+                        const style = document.createElement('style');
+                        style.id = id;
+                        style.textContent = 'html.droidpy-native-toolbar-active [data-legacy-workspace-chrome="true"]{display:none!important;} html.droidpy-native-toolbar-active [data-legacy-workspace-content="true"]{padding-top:calc(48px + max(env(safe-area-inset-top, 0px), var(--droidpy-statusbar-inset, 0px)));box-sizing:border-box;}';
+                        document.head.appendChild(style);
+                      }
+                      document.documentElement.classList.toggle('droidpy-native-toolbar-active', $toolbarEnabledAfterLoad);
+                      document.documentElement.classList.toggle('droidpy-native-workspace-active', $nativeWorkspaceVisibleAfterLoad);
+                    })();
+                    """.trimIndent(),
                     null
                 )
                 webView.evaluateJavascript(
