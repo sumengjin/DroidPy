@@ -3706,7 +3706,7 @@ export default function App() {
                   <div className="min-w-0 flex-1 flex items-center gap-1.5 px-1 overflow-hidden">
                     <Code2 className="w-3.5 h-3.5 shrink-0 text-[var(--ide-accent-text)]" />
                     <span className="min-w-0 truncate text-[11px] font-mono text-[var(--ide-text)]" title={activeFile.name}>
-                      {activeFile.name}
+                      {t('editor_current_file', { name: activeFile.name })}
                     </span>
                   </div>
                   <div className="flex items-center gap-0 shrink-0" aria-label="Editor tools">
