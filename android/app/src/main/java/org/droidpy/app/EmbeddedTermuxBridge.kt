@@ -16,6 +16,8 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
+import com.termux.terminal.TerminalSession
+import com.termux.terminal.TerminalSessionClient
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -59,6 +61,7 @@ class EmbeddedTermuxBridge(
     )
     @Volatile private var running = false
     @Volatile private var activeProcess: Process? = null
+    @Volatile private var activeTerminalSession: TerminalSession? = null
     @Volatile private var activeProcessStarting: Boolean = false
     private val activeProcessLock = Any()
     private val atomicFileWriteLock = Any()
@@ -208,6 +211,111 @@ class EmbeddedTermuxBridge(
     }
 
     fun isRunning(): Boolean = running
+
+    /**
+     * Create a real Termux PTY-backed shell session. The TerminalView owns rendering and
+     * keyboard/IME input; this bridge owns the shared process reservation and lifecycle.
+     */
+    fun createNativeTerminalSession(client: TerminalSessionClient): TerminalSession? {
+        val reserved = synchronized(activeProcessLock) {
+            if (activeProcess != null || activeTerminalSession != null || activeProcessStarting) {
+                false
+            } else {
+                activeProcessStarting = true
+                activeProcessStopRequested = false
+                true
+            }
+        }
+        if (!reserved) return null
+
+        return try {
+            val shell = listOf(File(usrDir, "bin/bash"), File(usrDir, "bin/sh"), File(usrDir, "bin/dash"))
+                .firstOrNull { it.isFile && it.canExecute() }
+                ?: throw IllegalStateException("Termux shell is not installed")
+            val env = buildEnv().toMutableMap().apply {
+                put("TERM", "xterm-256color")
+                put("COLORTERM", "truecolor")
+                put("TERM_PROGRAM", "DroidPy")
+            }.map { (key, value) -> "$key=$value" }.toTypedArray()
+
+            val lifecycleClient = object : TerminalSessionClient by client {
+                override fun setTerminalShellPid(changedSession: TerminalSession, pid: Int) {
+                    synchronized(activeProcessLock) {
+                        if (activeTerminalSession === changedSession) {
+                            activeProcessStarting = false
+                            activeProcessPaused = false
+                            if (pid > 0) {
+                                activeProcessPidFile.parentFile?.mkdirs()
+                                activeProcessPidFile.writeText(pid.toString(), Charsets.US_ASCII)
+                                activeProcessStartedAt.set(System.currentTimeMillis())
+                            }
+                        }
+                    }
+                    client.setTerminalShellPid(changedSession, pid)
+                    if (pid > 0 && activeProcessStopRequested) changedSession.finishIfRunning()
+                }
+
+                override fun onSessionFinished(finishedSession: TerminalSession) {
+                    try {
+                        client.onSessionFinished(finishedSession)
+                    } finally {
+                        releaseNativeTerminalSession(finishedSession)
+                    }
+                }
+            }
+            val session = TerminalSession(
+                shell.absolutePath,
+                workspaceDir.absolutePath,
+                arrayOf("-l"),
+                env,
+                4000,
+                lifecycleClient
+            )
+            synchronized(activeProcessLock) {
+                activeTerminalSession = session
+                if (activeProcessStopRequested) activeProcessStarting = true
+            }
+            appendNativeLog("Terminal", "Native PTY session created shell=\${shell.name}")
+            session
+        } catch (error: Exception) {
+            synchronized(activeProcessLock) {
+                activeProcessStarting = false
+                activeProcessPaused = false
+                activeProcessStopRequested = false
+            }
+            appendNativeLog("Terminal", "Native PTY session creation failed: \${error.javaClass.simpleName}: \${error.message}")
+            throw error
+        }
+    }
+
+    fun finishNativeTerminalSession(session: TerminalSession) {
+        val isCurrent = synchronized(activeProcessLock) { activeTerminalSession === session }
+        if (!isCurrent) return
+        if (session.getPid() > 0) {
+            session.finishIfRunning()
+        } else {
+            releaseNativeTerminalSession(session)
+        }
+    }
+
+    private fun releaseNativeTerminalSession(session: TerminalSession) {
+        val released = synchronized(activeProcessLock) {
+            if (activeTerminalSession !== session) {
+                false
+            } else {
+                activeTerminalSession = null
+                activeProcessStarting = false
+                activeProcessPaused = false
+                activeProcessStopRequested = false
+                true
+            }
+        }
+        if (released) {
+            activeProcessStartedAt.set(0L)
+            try { activeProcessPidFile.delete() } catch (_: Exception) {}
+            appendNativeLog("Terminal", "Native PTY session released pid=\${session.getPid()}")
+        }
+    }
 
     fun stop() {
         running = false
