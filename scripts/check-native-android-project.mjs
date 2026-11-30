@@ -16,7 +16,6 @@ const requiredFiles = [
   'android/app/src/test/java/org/droidpy/app/data/files/NativeWorkspaceRepositoryTest.kt',
   'android/app/src/main/java/org/droidpy/app/data/files/NativeEditorSaveRecovery.kt',
   'android/app/src/main/java/org/droidpy/app/data/files/NativeEditorDraftStore.kt',
-  'android/app/src/main/java/org/droidpy/app/ui/settings/NativeCodeEditorPrototypeScreen.kt',
   'android/app/src/test/java/org/droidpy/app/data/files/NativeEditorSaveContractTest.kt',
   'android/app/src/test/java/org/droidpy/app/data/files/NativeEditorSaveRecoveryTest.kt',
   'android/app/src/test/java/org/droidpy/app/data/files/NativeEditorDraftStoreTest.kt',
@@ -132,7 +131,6 @@ assert.ok(workflow.includes('gradle assembleDebug --no-daemon'));
 
 
 const nativeEditorDraft = read('android/app/src/main/java/org/droidpy/app/data/files/NativeEditorDraft.kt');
-const nativeEditorScreen = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeCodeEditorPrototypeScreen.kt');
 const nativeEditorSaveContract = read('android/app/src/main/java/org/droidpy/app/data/files/NativeEditorSaveContract.kt');
 const nativeEditorSaveTests = read('android/app/src/test/java/org/droidpy/app/data/files/NativeEditorSaveContractTest.kt');
 const nativeEditorSaveRecovery = read('android/app/src/main/java/org/droidpy/app/data/files/NativeEditorSaveRecovery.kt');
@@ -145,7 +143,6 @@ assert.ok(activity.includes('fun persistNativeWorkspaceSnapshot(json: String): B
 assert.ok(activity.includes('android.system.Os.rename(temp.absolutePath, target.absolutePath)'), 'Native snapshot persistence must atomically replace the private snapshot');
 assert.ok(activity.includes('future.get(30, java.util.concurrent.TimeUnit.SECONDS)'), 'Native persistence must wait for the serialized disk write');
 assert.ok(nativeEditorDraft.includes('fun markSaved(savedAtMillis: Long)'), 'A successful save must advance the draft baseline');
-assert.ok(nativeEditorScreen.includes('enabled = draft.isDirty && !savePending && canSave') && nativeEditorScreen.includes('onSave(draft)'), 'The native editor save control must be gated by dirty and pending state');
 assert.ok(nativeEditorSaveContract.includes('draft.stillMatches(source)'), 'Native save contract must reject stale source revisions');
 assert.ok(nativeEditorSaveContract.includes('DEFAULT_MAX_CONTENT_BYTES = 2 * 1024 * 1024'), 'Native save contract must enforce the 2 MiB bound');
 assert.ok(nativeEditorSaveTests.includes('rejectsChangedContentTimestampOrNameAsConflict'), 'Native save conflict tests must cover stale source data');
@@ -155,7 +152,6 @@ assert.ok(nativeEditorSaveRecovery.includes('current.content == draft.originalCo
 assert.ok(nativeEditorSaveRecoveryTests.includes('recognizesCommitWhenAcknowledgementWasLost') && nativeEditorSaveRecoveryTests.includes('reportsConflictWhenAnotherVersionWon'), 'Save recovery tests must cover lost acknowledgements and conflicts');
 assert.ok(nativeEditorDraftStore.includes('StandardCopyOption.ATOMIC_MOVE') && nativeEditorDraftStore.includes('stream.fd.sync()'), 'Unsaved drafts must be journaled with a synced atomic replacement');
 assert.ok(activity.includes('restoreNativeEditorDraftFromDisk()') && activity.includes('nativeEditorDraftStore.save(draft)'), 'Activity must restore and journal drafts across process recreation');
-assert.ok(nativeEditorScreen.includes('onDraftChanged(nextDraft)') && nativeEditorScreen.includes('onPersistDraft(draft)') && nativeEditorScreen.includes('initialDraft ?: NativeEditorDraft.from(file)'), 'Native editor must publish immediate in-memory edits, debounce disk journal writes and accept a restored draft');
 assert.ok(activity.includes('nativeEditorCurrentDraft.value = draft') && activity.includes('onPause()') && activity.includes('nativeEditorDraftStore.save(draft)'), 'Activity must checkpoint the latest in-memory editor draft when backgrounded');
 assert.ok(nativeEditorDraftStoreTests.includes('persistsAndRestoresUnsavedDraft') && nativeEditorDraftStoreTests.includes('rejectsOversizedDraftWithoutWriting'), 'Draft journal tests must cover restore and size bounds');
 assert.equal((nativeStrings.match(/"native_editor_saved" to/g) ?? []).length, 4, 'Native editor save status must be localized in all four languages');
@@ -168,7 +164,8 @@ const nativeTerminalBridge = read('android/app/src/main/java/org/droidpy/app/Emb
 const nativeSettingsPreferences = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeSettingsPreferences.kt');
 const terminalAppGradle = read('android/app/build.gradle.kts');
 const androidSettings = read('android/settings.gradle.kts');
-assert.ok(activity.includes('import org.droidpy.app.ui.settings.NativeTerminalScreen') && activity.includes('private fun NativeTerminalWorkspaceContent') && activity.includes('"native-editor-prototype", "terminal" -> DroidPyAdaptiveWorkspace'), 'Native editor and terminal must share the adaptive Compose workspace host');
+assert.ok(activity.includes('import org.droidpy.app.ui.settings.NativeTerminalScreen') && activity.includes('private fun NativeTerminalWorkspaceContent') && activity.includes('"terminal" -> NativeTerminalWorkspaceContent'), 'The native terminal must remain independently reachable after removing the duplicate native editor surface');
+assert.ok(!activity.includes('NativeCodeEditorPrototypeScreen') && !activity.includes('native-editor-prototype') && !activity.includes('openNativeWorkspaceEditor') && !app.includes('openNativeWorkspaceEditor'), 'The duplicate native editor surface, route and toolbar entry must be removed');
 assert.ok(activity.includes('"files" -> NativeStorageManagerScreen') && activity.includes('initialPath = "DroidPy"') && activity.includes('screenTitle = if (nativeSettingsPreferences.value.locale.startsWith("zh")) "檔案"'), 'The main Files entry must open a general shared-storage browser at the storage root');
 assert.ok(activity.includes('"workspace" -> NativeWorkspaceFilesScreen'), 'Project files must remain a separate workspace-only destination');
 const nativeWorkspaceFiles = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeWorkspaceFilesScreen.kt');
@@ -185,21 +182,16 @@ const adaptiveWorkspace = read('android/app/src/main/java/org/droidpy/app/ui/lay
 assert.ok(adaptiveWorkspace.includes('enum class DroidPyWorkspacePane { EDITOR, TERMINAL }'), 'Adaptive split workspace should contain only editor and terminal panes');
 const nativeStorage = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeStorageManagerScreen.kt');
 assert.ok(nativeStorage.includes('initialPath: String = "DroidPy"') && nativeStorage.includes('showStorageTools: Boolean = true') && nativeStorage.includes('currentPathIsInsideDroidPy'), 'General file browsing must support root navigation while preserving existing scoped mutation safeguards');
-assert.ok(nativeStorage.includes('onOpenPythonFile: ((NativePythonFile) -> Unit)? = null') && nativeStorage.includes('entry.name.endsWith(".py", ignoreCase = true)') && nativeStorage.includes('onOpenPythonFile('), 'Python files selected in the general file browser must open in the native editor workspace');
-assert.ok(activity.includes('initialPath = "DroidPy"') && activity.includes('nativeEditorExternalPath.value = file.externalPath'), 'The main file browser must start in DroidPy and preserve the selected external file path');
-assert.ok(activity.includes('requestNativeExternalEditorSave(draft, externalPath, requestId)') && activity.includes('/sdcard/write'), 'Saving an external Python document must write back to its original shared-storage path');
-assert.ok(activity.includes('nativeEditorExternalPath.value?.trim(\'/\')?.substringBefore(\'/\') == "DroidPy"') && nativeEditorScreen.includes('readOnlyNotice: String? = null'), 'External editor writes must remain scoped to DroidPy and explain read-only locations');
+assert.ok(nativeStorage.includes('onOpenPythonFile: ((NativePythonFile) -> Unit)? = null') && nativeStorage.includes('entry.name.endsWith(".py", ignoreCase = true)') && nativeStorage.includes('onOpenPythonFile('), 'Python files selected in the general file browser must be routed to the main editor');
+assert.ok(activity.includes('openPythonFileInMainEditor') && activity.includes("droidpy-open-external-python") && app.includes("droidpy-open-external-python") && app.includes('handleSaveWorkspaceFile(name, content, true, externalPath)') && app.includes("setTabletPaneTab('editor')"), 'Shared-storage Python files must load into the main editor pane on phones and tablets');
 assert.ok(nativeStorage.includes('Text(if (zh) "上一層資料夾" else "Parent folder")'), 'The main file browser must allow navigating from DroidPy to shared-storage root');
 assert.ok(nativeSettingsPreferences.includes('onOpenManager("terminal")'), 'Native terminal must have a reachable workspace settings entry');
 assert.ok(nativeTerminal.includes('AndroidView') && nativeTerminal.includes('TerminalView') && nativeTerminal.includes('TerminalSession'), 'Native terminal must render the Termux PTY emulator through Android View interop');
-assert.ok(nativeEditorScreen.includes('workspaceTransparency: Int') && nativeEditorScreen.includes('workspaceSurfaceColor(MaterialTheme.colorScheme.surface, workspaceTransparency, enable3dBg)'), 'Native editor surface must honor the shared transparency slider and 3D background toggle through the design system');
 assert.ok(nativeTerminal.includes('workspaceTransparency: Int') && nativeTerminal.includes('workspaceSurfaceColor(MaterialTheme.colorScheme.surface, workspaceTransparency, enable3dBg)'), 'Native terminal surface must honor the shared transparency slider and 3D background toggle through the design system');
-assert.ok(nativeEditorScreen.includes('contentColor = MaterialTheme.colorScheme.onSurface'), 'Translucent native editor surfaces must keep text contrast tied to the selected theme');
 assert.ok(nativeTerminal.includes('contentColor = MaterialTheme.colorScheme.onSurface'), 'Translucent native terminal surfaces must keep text contrast tied to the selected theme');
 assert.ok(read('android/app/src/main/java/org/droidpy/app/ui/theme/DroidPyTheme.kt').includes('fun workspaceSurfaceColor('), 'Native workspace transparency must use one shared design-system color mapping');
-assert.ok(nativeEditorScreen.includes('workspaceSurfaceColor(MaterialTheme.colorScheme.surface, workspaceTransparency, enable3dBg)'), 'Native editor must use the shared workspace surface mapping');
 assert.ok(nativeTerminal.includes('workspaceSurfaceColor(MaterialTheme.colorScheme.surface, workspaceTransparency, enable3dBg)'), 'Native terminal must use the shared workspace surface mapping');
-assert.ok(activity.includes('workspaceTransparency = nativeSettingsPreferences.value.workspaceTransparency') && activity.includes('enable3dBg = nativeSettingsPreferences.value.enable3dBg'), 'Activity must pass current workspace appearance preferences into both native panes');
+assert.ok(nativeTerminal.includes('workspaceTransparency: Int') && activity.includes('workspaceTransparency = nativeSettingsPreferences.value.workspaceTransparency') && activity.includes('enable3dBg = nativeSettingsPreferences.value.enable3dBg'), 'Activity must pass current workspace appearance preferences into the native terminal pane');
 assert.ok(nativeTerminal.includes('setTerminalViewClient') && nativeTerminal.includes('attachSession'), 'Native terminal must attach a real Termux terminal session to the native view');
 assert.ok(nativeTerminal.includes('onScreenUpdated()') && nativeTerminal.includes('override fun onEmulatorSet()'), 'Native terminal must refresh emulator state and cursor through Termux callbacks');
 assert.ok(nativeTerminal.includes('imm.restartInput(host)') && nativeTerminal.includes('imm.showSoftInput(host'), 'Native terminal must refresh the wrapper-owned IME input connection on tap');
