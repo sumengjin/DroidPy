@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,8 +27,11 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.droidpy.app.data.files.NativeEditorDraft
 import org.droidpy.app.data.files.NativePythonFile
 
@@ -46,13 +51,30 @@ fun NativeCodeEditorPrototypeScreen(
     onPersistDraft: (NativeEditorDraft) -> Unit,
     onSave: (NativeEditorDraft) -> Unit,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fontSizeSp: Int = 14,
+    tabSize: Int = 4,
+    showSymbolBar: Boolean = true
 ) {
     val strings = NativeSettingsStrings(locale)
     var draft by remember(file.id, file.updatedAt, file.content, initialDraft) {
         mutableStateOf(initialDraft ?: NativeEditorDraft.from(file))
     }
+    var selection by remember(file.id, file.updatedAt, file.content, initialDraft) {
+        mutableStateOf(TextRange((initialDraft ?: NativeEditorDraft.from(file)).content.length))
+    }
     var showDiscardDialog by remember { mutableStateOf(false) }
+
+    fun insertAtCursor(insertText: String) {
+        val start = selection.min.coerceIn(0, draft.content.length)
+        val end = selection.max.coerceIn(start, draft.content.length)
+        val updated = draft.content.replaceRange(start, end, insertText)
+        val nextSelection = TextRange(start + insertText.length)
+        val nextDraft = draft.withContent(updated)
+        draft = nextDraft
+        selection = nextSelection
+        onDraftChanged(nextDraft)
+    }
 
     LaunchedEffect(draft) {
         delay(350L)
@@ -109,16 +131,44 @@ fun NativeCodeEditorPrototypeScreen(
             )
         }
 
+        if (showSymbolBar) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf(
+                    "Tab" to " ".repeat(tabSize.coerceIn(2, 8)),
+                    "()" to "()",
+                    "[]" to "[]",
+                    "{}" to "{}",
+                    ":" to ":",
+                    "=" to "=",
+                    "#" to "#",
+                    "\"" to "\"\"\""
+                ).forEach { (label, insertion) ->
+                    TextButton(
+                        onClick = { insertAtCursor(insertion) },
+                        enabled = !savePending
+                    ) { Text(label) }
+                }
+            }
+        }
+
         OutlinedTextField(
-            value = draft.content,
-            onValueChange = {
-                val nextDraft = draft.withContent(it)
+            value = TextFieldValue(text = draft.content, selection = selection),
+            onValueChange = { fieldValue ->
+                selection = fieldValue.selection
+                val nextDraft = draft.withContent(fieldValue.text)
                 draft = nextDraft
                 onDraftChanged(nextDraft)
             },
             enabled = !savePending,
             modifier = Modifier.fillMaxWidth().weight(1f),
-            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                fontFamily = FontFamily.Monospace,
+                fontSize = fontSizeSp.coerceIn(11, 22).sp
+            ),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
             maxLines = Int.MAX_VALUE,
             label = { Text(file.name) }
