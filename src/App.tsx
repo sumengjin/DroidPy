@@ -2441,8 +2441,34 @@ export default function App() {
       setMobileTab('editor');
       window.DroidPyNative?.completeNativeWorkspaceFileSelection?.(requestId, true, fileId);
     };
+    const onNativeWorkspaceMutated = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ snapshotJson?: string }>).detail;
+      const raw = detail?.snapshotJson;
+      if (!raw || raw.length > 8 * 1024 * 1024) return;
+      try {
+        const snapshot = JSON.parse(raw) as PersistedIdeSnapshot;
+        if (!Array.isArray(snapshot.files) || snapshot.files.length === 0) return;
+        const nextFiles = upgradeLegacyDefaultFiles(snapshot.files);
+        const validIds = new Set(nextFiles.map((file) => file.id));
+        const nextActiveId = snapshot.activeFileId && validIds.has(snapshot.activeFileId)
+          ? snapshot.activeFileId
+          : nextFiles[0].id;
+        const nextHistory = Array.isArray(snapshot.editorHistoryIds)
+          ? snapshot.editorHistoryIds.filter((id): id is string => typeof id === 'string' && validIds.has(id))
+          : [];
+        setFiles(nextFiles);
+        setActiveFileId(nextActiveId);
+        setEditorHistoryIds(nextHistory.length > 0 ? nextHistory : [nextActiveId]);
+      } catch {
+        // Ignore malformed native events; the current React-owned workspace remains intact.
+      }
+    };
     window.addEventListener('droidpy-native-select-file', onNativeWorkspaceSelect);
-    return () => window.removeEventListener('droidpy-native-select-file', onNativeWorkspaceSelect);
+    window.addEventListener('droidpy-native-workspace-mutated', onNativeWorkspaceMutated);
+    return () => {
+      window.removeEventListener('droidpy-native-select-file', onNativeWorkspaceSelect);
+      window.removeEventListener('droidpy-native-workspace-mutated', onNativeWorkspaceMutated);
+    };
   }, []);
 
   useEffect(() => {
