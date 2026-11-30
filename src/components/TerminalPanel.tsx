@@ -388,9 +388,9 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
               onClick={handleCopySelection}
               aria-label={copiedSel ? t('term_copied_selection') : t('term_copy_selection')}
               title={copiedSel ? t('term_copied_selection') : t('term_copy_selection')}
-              className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
+              className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-accent-text)] transition-colors hover:bg-[var(--ide-accent-soft)]"
             >
-              {copiedSel ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              {copiedSel ? <Check className="w-[18px] h-[18px]" /> : <Copy className="w-[18px] h-[18px]" />}
             </button>
           ) : (
             <button
@@ -399,9 +399,9 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
               disabled={entries.length === 0}
               aria-label={copied ? t('term_copied') : t('term_copy')}
               title={copied ? t('term_copied') : t('term_copy')}
-              className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)] disabled:opacity-40"
+              className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)] disabled:opacity-40"
             >
-              {copied ? <Check className="w-4 h-4 text-[var(--ide-accent)]" /> : <Copy className="w-4 h-4" />}
+              {copied ? <Check className="w-[18px] h-[18px] text-[var(--ide-accent)]" /> : <Copy className="w-4 h-4" />}
             </button>
           )}
           {onOpenLogs && (
@@ -412,7 +412,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
               title={t('logs_btn')}
               className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
             >
-              <FileText className="w-4 h-4 text-[var(--ide-accent)]" />
+              <FileText className="w-[18px] h-[18px]" />
             </button>
           )}
           <button
@@ -421,9 +421,9 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
             disabled={entries.length === 0}
             aria-label={t('term_clear')}
             title={t('term_clear')}
-            className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-text)] hover:bg-[var(--ide-accent-soft)] disabled:opacity-40"
+            className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)] disabled:opacity-40"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="w-[18px] h-[18px]" />
           </button>
         </div>
       </div>
