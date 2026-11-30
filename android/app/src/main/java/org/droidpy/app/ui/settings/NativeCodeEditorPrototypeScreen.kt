@@ -69,6 +69,7 @@ fun NativeCodeEditorPrototypeScreen(
         mutableStateOf(TextRange((initialDraft ?: NativeEditorDraft.from(file)).content.length))
     }
     var showDiscardDialog by remember { mutableStateOf(false) }
+    var saveAndCloseRequested by remember { mutableStateOf(false) }
 
     fun insertAtCursor(insertText: String, cursorOffset: Int = insertText.length) {
         val start = selection.min.coerceIn(0, draft.content.length)
@@ -87,8 +88,21 @@ fun NativeCodeEditorPrototypeScreen(
     }
 
     LaunchedEffect(saveStatus?.requestId, saveStatus?.status, saveStatus?.savedAtMillis) {
-        if (saveStatus?.status == "saved" && saveStatus.savedAtMillis > 0L) {
-            draft = draft.markSaved(saveStatus.savedAtMillis)
+        when (saveStatus?.status) {
+            "saved" -> {
+                if (saveStatus.savedAtMillis > 0L) {
+                    draft = draft.markSaved(saveStatus.savedAtMillis)
+                }
+                // Close only after this screen explicitly requested a save and the
+                // workspace has acknowledged that the save was committed.
+                if (saveAndCloseRequested) {
+                    saveAndCloseRequested = false
+                    onClose()
+                }
+            }
+            "conflict", "missing", "invalid", "failed" -> {
+                saveAndCloseRequested = false
+            }
         }
     }
 
@@ -237,7 +251,10 @@ fun NativeCodeEditorPrototypeScreen(
                 )
             }
             Button(
-                onClick = { onSave(draft) },
+                onClick = {
+                    saveAndCloseRequested = true
+                    onSave(draft)
+                },
                 enabled = draft.isDirty && !savePending
             ) {
                 Text(strings.get(if (savePending) "native_editor_saving" else "native_editor_save"))
