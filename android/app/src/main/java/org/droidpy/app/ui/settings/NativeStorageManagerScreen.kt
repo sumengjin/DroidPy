@@ -58,6 +58,14 @@ private fun storageBytes(value: Long): String {
     return String.format(java.util.Locale.US, "%.1f %s", amount, units[index])
 }
 
+private fun currentPathIsInsideDroidPy(path: String): Boolean {
+    // Storage bridge paths are relative to the shared-storage root. Treat only
+    // DroidPy itself and descendants as writable; similarly named folders do not qualify.
+    val normalized = path.replace('\\\\', '/').trim().trim('/')
+    if (normalized.isBlank()) return false
+    return normalized.substringBefore('/').equals("DroidPy", ignoreCase = false)
+}
+
 @Composable
 fun NativeStorageManagerScreen(
     endpoint: String, token: String, locale: String, onClose: () -> Unit,
