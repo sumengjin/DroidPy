@@ -197,7 +197,7 @@ const zhTW = {
   tmx_env_embedded: '內建引擎',
   tmx_env_external: '外部 Termux',
   tmx_py_ready: 'Python 已就緒',
-  tmx_py_missing: '尚未安裝 Python；首次執行或安裝套件時會自動安裝。',
+  tmx_py_missing: '尚未就緒；首次使用前需先完成存取權限與 Python 初始化。',
   tmx_py_unknown: '尚未確認 Python 狀態；首次執行前會先檢查環境。',
 
   // Settings, Storage, Packages & Android Deployment
@@ -786,7 +786,7 @@ const zhCN: Record<TranslationKey, string> = {
   tmx_env_embedded: '内置引擎',
   tmx_env_external: '外部 Termux',
   tmx_py_ready: 'Python 已就绪',
-  tmx_py_missing: '尚未安装 Python；首次运行或安装软件包时会自动安装。',
+  tmx_py_missing: '尚未就绪；首次使用前需先完成存取权限与 Python 初始化。',
   tmx_py_unknown: '尚未确认 Python 状态；首次运行前会先检查环境。',
 
   set_lang_title: '界面语言',
@@ -1369,7 +1369,7 @@ const en: Record<TranslationKey, string> = {
   tmx_env_embedded: 'Embedded Engine',
   tmx_env_external: 'External Termux',
   tmx_py_ready: 'Python Ready',
-  tmx_py_missing: 'Python is not installed; it will be installed on the first run or package install.',
+  tmx_py_missing: 'Not ready yet; grant storage access and complete Python setup before first use.',
   tmx_py_unknown: 'Python status has not been verified; the environment will be checked before first use.',
 
   set_lang_title: 'Language',
@@ -1952,7 +1952,7 @@ const ja: Record<TranslationKey, string> = {
   tmx_env_embedded: '内蔵エンジン',
   tmx_env_external: '外部 Termux',
   tmx_py_ready: 'Python 準備完了',
-  tmx_py_missing: 'Python は未導入です。初回実行またはパッケージ導入時に自動インストールされます。',
+  tmx_py_missing: '未準備です。初回使用前にストレージ権限と Python の初期化が必要です。',
   tmx_py_unknown: 'Python の状態は未確認です。初回実行前に環境を確認します。',
 
   set_lang_title: '表示言語',
