@@ -408,7 +408,7 @@ class MainActivity : AppCompatActivity() {
     private fun requestNativeExternalEditorSave(draft: NativeEditorDraft, path: String, requestId: String) {
         val normalizedPath = path.trim().trim('/')
         val segments = normalizedPath.split('/')
-        if (segments.size < 2 || segments.first() != "DroidPy" || segments.any { it.isBlank() || it == "." || it == ".." || it.contains('\\\\') }) {
+        if (segments.size < 2 || segments.first() != "DroidPy" || segments.any { it.isBlank() || it == "." || it == ".." || it.contains(92.toChar()) }) {
             nativeEditorSaveStatus.value = NativeEditorSaveUiState(requestId, "failed")
             pendingNativeEditorSaveRequestId = null
             return
