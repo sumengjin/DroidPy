@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const read = (file) => fs.readFileSync(file, 'utf8');
+const requiredFiles = [
+  'android/settings.gradle.kts',
+  'android/build.gradle.kts',
+  'android/gradle.properties',
+  'android/app/build.gradle.kts',
+  'android/app/src/main/AndroidManifest.xml',
+  'android/app/src/main/res/xml/file_paths.xml',
+  'android/app/src/main/res/drawable/ic_launcher.xml',
+  'android/app/src/main/java/org/droidpy/app/MainActivity.kt',
+  'android/app/src/main/java/org/droidpy/app/data/files/NativeEditorSaveContract.kt',
+  'android/app/src/main/java/org/droidpy/app/data/files/NativeEditorSaveRecovery.kt',
+  'android/app/src/main/java/org/droidpy/app/data/files/NativeEditorDraftStore.kt',
+  'android/app/src/main/java/org/droidpy/app/ui/settings/NativeCodeEditorPrototypeScreen.kt',
+  'android/app/src/test/java/org/droidpy/app/data/files/NativeEditorSaveContractTest.kt',
+  'android/app/src/test/java/org/droidpy/app/data/files/NativeEditorSaveRecoveryTest.kt',
+  'android/app/src/test/java/org/droidpy/app/data/files/NativeEditorDraftStoreTest.kt',
+  'android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt',
+  'android/app/src/main/java/org/droidpy/app/ui/theme/DroidPyTheme.kt',
+  'android/app/src/main/java/org/droidpy/app/ui/layout/AdaptiveWorkspaceLayout.kt',
+  'android/app/src/main/java/org/droidpy/app/ui/interaction/GestureCoordinator.kt',
+  'android/app/src/test/java/org/droidpy/app/ui/interaction/GestureCoordinatorTest.kt',
+  'scripts/prepare-android.mjs',
+  'src/services/pwaRegisterStub.ts',
+  'scripts/check-android-web-assets.mjs',
+];
+for (const file of requiredFiles) {
+  assert.ok(fs.existsSync(file), `Missing canonical Android source: ${file}`);
+}
+
+const appGradle = read('android/app/build.gradle.kts');
+assert.ok(appGradle.includes('namespace = "org.droidpy.app"'));
+assert.ok(appGradle.includes('applicationId = "org.droidpy.app"'));
+assert.ok(appGradle.includes('abiFilters += listOf("arm64-v8a")'));
+assert.ok(appGradle.includes('targetSdk = 28'));
+assert.ok(appGradle.includes('versionCode = System.getenv("DROIDPY_VERSION_CODE")'));
+
+const manifest = read('android/app/src/main/AndroidManifest.xml');
+assert.ok(manifest.includes('android:name=".MainActivity"'));
+assert.ok(manifest.includes('android:windowSoftInputMode="adjustResize"'));
+assert.ok(manifest.includes('android:name="androidx.core.content.FileProvider"'));
+
+const activity = read('android/app/src/main/java/org/droidpy/app/MainActivity.kt');
+const bridge = read('android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt');
+assert.ok(activity.startsWith('package org.droidpy.app'));
+assert.ok(bridge.startsWith('package org.droidpy.app'));
+assert.ok(activity.includes('CookieManager.getInstance().getCookie'));
+assert.ok(activity.includes('crawlerWebView'));
+assert.ok(activity.includes('ComposeView(this)'));
+assert.ok(activity.includes('ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed'));
+assert.ok(activity.includes('DroidPyTheme(themeId = nativeSettingsPreferences.value.theme) {'), 'Native Compose settings must receive the selected theme');
+assert.ok(activity.includes('AndroidView('));
+assert.ok(activity.includes('factory = { webView }'));
+assert.ok(!activity.includes('rootContainer.addView(webView'), 'Primary WebView must be hosted by Compose, not attached beside it');
+assert.ok(activity.includes('EmbeddedTermuxBridge'));
+assert.ok(bridge.includes('127.0.0.1'));
+assert.ok(bridge.includes('X-DroidPy-Token'));
+assert.ok(!/\$\{safePkg\}|\$\{pkgPath\}/.test(activity + bridge));
+
+// Native settings must be wired end-to-end, not merely render inert controls.
+const nativePreferences = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeSettingsPreferences.kt');
+const nativeStrings = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeSettingsStrings.kt');
+const nativeTheme = read('android/app/src/main/java/org/droidpy/app/ui/theme/DroidPyTheme.kt');
+const app = read('src/App.tsx');
+const codeEditorSurface = read('src/components/CodeEditorSurface.tsx');
+const dynamicAtmosphere = read('src/components/DynamicAtmosphere3D.tsx');
+const settingsFields = [
+  'fontSize', 'tabSize', 'wordWrap', 'showSymbolBar', 'theme', 'locale',
+  'enable3dBg', 'atmosphere3dMode', 'workspaceTransparency', 'autoUpdatePackages', 'pipTrustedHostEmergency',
+];
+for (const field of settingsFields) {
+  assert.ok(nativePreferences.includes(`val ${field}:`), `Native preference model is missing ${field}`);
+  assert.ok(activity.includes(`.put("${field}"`), `Native settings bridge does not serialize ${field}`);
+  assert.ok(app.includes(`${field}:`), `App settings defaults or state are missing ${field}`);
+}
+assert.ok(app.includes('handleUpdateSettings(patch)'), 'Native changes must use the existing settings owner');
+assert.ok(app.includes('localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(settings))'), 'Native settings must persist through the existing settings store');
+assert.ok(app.includes('fontSize={settings.fontSize}') && codeEditorSurface.includes('fontSize={fontSize}'));
+assert.ok(app.includes('tabSize={settings.tabSize}') && codeEditorSurface.includes('tabSize={tabSize}'));
+assert.ok(app.includes('wordWrap={settings.wordWrap}') && codeEditorSurface.includes('wordWrap={wordWrap}'));
+assert.ok(app.includes('showSymbolBar={settings.showSymbolBar}') && codeEditorSurface.includes('{showSymbolBar &&'));
+assert.ok(app.includes('mode={settings.atmosphere3dMode') && dynamicAtmosphere.includes('mode: Atmosphere3dMode'));
+assert.ok(app.includes('enabled={is3dBgActive}') && app.includes('workspaceSurfaceAlpha'));
+assert.ok(app.includes('themeId={settings.theme}') && app.includes('locale={settings.locale}'));
+assert.ok(nativePreferences.includes('.toggleable(value = checked, role = Role.Switch'), 'Switch preference labels must toggle the whole Android row');
+assert.ok(nativePreferences.includes('Switch(checked = checked, onCheckedChange = null)'), 'Switch indicator must not have a competing click handler');
+assert.ok(nativePreferences.includes('autoUpdatePackages = it'), 'Startup package updates must be adjustable from native settings');
+assert.ok(nativePreferences.includes('pipTrustedHostEmergency = it'), 'The existing pip trusted-host option must be adjustable from native settings');
+assert.ok(activity.includes('optBoolean("autoUpdatePackages", false)'));
+assert.ok(activity.includes('optBoolean("pipTrustedHostEmergency", false)'));
+assert.ok(app.includes('setAutoUpdatePackagesPref(patch.autoUpdatePackages)'));
+assert.ok(app.includes('settingsRef.current.pipTrustedHostEmergency'));
+
+const nativeThemeIds = [...nativePreferences.matchAll(/NativeChoice\("([^"]+)", "theme_/g)].map((match) => match[1]);
+const composeThemeIds = [...nativeTheme.matchAll(/^\s*"([^"]+)" to ThemePalette/gm)].map((match) => match[1]);
+assert.deepEqual([...nativeThemeIds].sort(), [...composeThemeIds].sort(), 'Every selectable native theme must have a Compose palette');
+for (const locale of ['zh-TW', 'zh-CN', 'en', 'ja']) {
+  assert.ok(nativePreferences.includes(`NativeChoice("${locale}"`), `Native language option ${locale} is missing`);
+  assert.ok(locale === 'zh-TW' ? nativeStrings.includes('else -> "zh-TW"') : nativeStrings.includes(`"${locale}" ->`), `Native language strings do not recognize ${locale}`);
+}
+assert.equal((nativeStrings.match(/"auto_update_packages" to/g) ?? []).length, 4, 'Auto-update setting must be localized in all native languages');
+assert.equal((nativeStrings.match(/"pip_trusted_host" to/g) ?? []).length, 4, 'Trusted-host warning must be localized in all native languages');
+
+const prepare = read('scripts/prepare-android.mjs');
+assert.ok(!prepare.includes('androidApkBuilder'));
+assert.ok(!prepare.includes('tsx'));
+assert.ok(prepare.includes('settings.gradle.kts'));
+assert.ok(prepare.includes('拒絕從 TypeScript 模板自動生成 APK 專案'));
+
+const workflow = read('.github/workflows/droidpy.yml');
+assert.ok(workflow.includes('node scripts/prepare-android.mjs'));
+assert.ok(workflow.includes('DROIDPY_ANDROID_BUILD: "true"'));
+assert.ok(workflow.includes('node scripts/check-android-web-assets.mjs dist-android'));
+assert.ok(!workflow.includes('droidpy-web-dist'), 'Android APK must not reuse browser PWA build artifacts');
+
+const vite = read('vite.config.ts');
+assert.ok(vite.includes("process.env.DROIDPY_ANDROID_BUILD === 'true'"));
+assert.ok(vite.includes("outDir: outputDir"));
+assert.ok(vite.includes("'virtual:pwa-register'"));
+assert.ok(vite.includes('dist-android'));
+const pwaStub = read('src/services/pwaRegisterStub.ts');
+assert.ok(pwaStub.includes('export function registerSW'));
+
+assert.ok(!/^\\s*rm -rf android\\s*$/m.test(workflow), 'CI must not delete the canonical Android project');
+assert.ok(workflow.includes('gradle assembleDebug --no-daemon'));
+
+
+const nativeEditorDraft = read('android/app/src/main/java/org/droidpy/app/data/files/NativeEditorDraft.kt');
+const nativeEditorScreen = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeCodeEditorPrototypeScreen.kt');
+const nativeEditorSaveContract = read('android/app/src/main/java/org/droidpy/app/data/files/NativeEditorSaveContract.kt');
+const nativeEditorSaveTests = read('android/app/src/test/java/org/droidpy/app/data/files/NativeEditorSaveContractTest.kt');
+const nativeEditorSaveRecovery = read('android/app/src/main/java/org/droidpy/app/data/files/NativeEditorSaveRecovery.kt');
+const nativeEditorSaveRecoveryTests = read('android/app/src/test/java/org/droidpy/app/data/files/NativeEditorSaveRecoveryTest.kt');
+const nativeEditorDraftStore = read('android/app/src/main/java/org/droidpy/app/data/files/NativeEditorDraftStore.kt');
+const nativeEditorDraftStoreTests = read('android/app/src/test/java/org/droidpy/app/data/files/NativeEditorDraftStoreTest.kt');
+assert.ok(activity.includes('fun requestNativeEditorSave(draft: NativeEditorDraft)'), 'Native editor save must enter through the Activity bridge');
+assert.ok(activity.includes('fun persistNativeWorkspaceSnapshot(json: String): Boolean'), 'Native snapshot persistence must report success synchronously');
+assert.ok(activity.includes('android.system.Os.rename(temp.absolutePath, target.absolutePath)'), 'Native snapshot persistence must atomically replace the private snapshot');
+assert.ok(activity.includes('future.get(30, java.util.concurrent.TimeUnit.SECONDS)'), 'Native persistence must wait for the serialized disk write');
+assert.ok(activity.includes('fun completeNativeEditorSave(requestId: String, status: String, savedAtMillis: Long)'), 'Native editor must receive a correlated save acknowledgement');
+assert.ok(app.includes("window.addEventListener('droidpy-native-editor-save', onNativeEditorSave)"), 'React must receive native editor save requests');
+assert.ok(app.includes('source.name !== fileName') && app.includes('source.updatedAt !== sourceUpdatedAt') && app.includes('source.content !== originalContent'), 'React must compare the exact source file revision before saving');
+assert.ok(app.includes('encoder.encode(content).byteLength > maxContentBytes'), 'React must enforce the UTF-8 file-size limit');
+assert.ok(app.includes('window.DroidPyNative?.persistNativeWorkspaceSnapshot?.(snapshot) === true'), 'React must wait for durable native snapshot persistence before acknowledging success');
+assert.ok(app.includes('filesRef.current = nextFiles') && app.includes('setFiles(nextFiles)'), 'React must remain the workspace state owner after successful persistence');
+assert.ok(nativeEditorDraft.includes('fun markSaved(savedAtMillis: Long)'), 'A successful save must advance the draft baseline');
+assert.ok(nativeEditorScreen.includes('enabled = draft.isDirty && !savePending') && nativeEditorScreen.includes('onSave(draft)'), 'The native editor save control must be gated by dirty and pending state');
+assert.ok(nativeEditorSaveContract.includes('draft.stillMatches(source)'), 'Native save contract must reject stale source revisions');
+assert.ok(nativeEditorSaveContract.includes('DEFAULT_MAX_CONTENT_BYTES = 2 * 1024 * 1024'), 'Native save contract must enforce the 2 MiB bound');
+assert.ok(nativeEditorSaveTests.includes('rejectsChangedContentTimestampOrNameAsConflict'), 'Native save conflict tests must cover stale source data');
+assert.ok(activity.includes('reconcilePendingNativeEditorSave()') && activity.includes('pendingNativeEditorSaveDraft'), 'Activity must reconcile pending saves from the durable snapshot after a WebView reload or timeout');
+assert.ok(nativeEditorSaveRecovery.includes('current.content == draft.content && current.updatedAt > draft.sourceUpdatedAt'), 'Recovery must require exact saved content and an advanced revision');
+assert.ok(nativeEditorSaveRecovery.includes('current.content == draft.originalContent && current.updatedAt == draft.sourceUpdatedAt'), 'Recovery must distinguish an unapplied save from a committed save');
+assert.ok(nativeEditorSaveRecoveryTests.includes('recognizesCommitWhenAcknowledgementWasLost') && nativeEditorSaveRecoveryTests.includes('reportsConflictWhenAnotherVersionWon'), 'Save recovery tests must cover lost acknowledgements and conflicts');
+assert.ok(nativeEditorDraftStore.includes('StandardCopyOption.ATOMIC_MOVE') && nativeEditorDraftStore.includes('stream.fd.sync()'), 'Unsaved drafts must be journaled with a synced atomic replacement');
+assert.ok(activity.includes('restoreNativeEditorDraftFromDisk()') && activity.includes('nativeEditorDraftStore.save(draft)'), 'Activity must restore and journal drafts across process recreation');
+assert.ok(nativeEditorScreen.includes('onDraftChanged(nextDraft)') && nativeEditorScreen.includes('onPersistDraft(draft)') && nativeEditorScreen.includes('initialDraft ?: NativeEditorDraft.from(file)'), 'Native editor must publish immediate in-memory edits, debounce disk journal writes and accept a restored draft');
+assert.ok(activity.includes('nativeEditorCurrentDraft.value = draft') && activity.includes('onPause()') && activity.includes('nativeEditorDraftStore.save(draft)'), 'Activity must checkpoint the latest in-memory editor draft when backgrounded');
+assert.ok(activity.includes('savedDraft.markSaved(savedAtMillis.coerceAtLeast(1L))'), 'A committed save must update the Activity checkpoint so onPause cannot restore a stale dirty draft');
+assert.ok(nativeEditorDraftStoreTests.includes('persistsAndRestoresUnsavedDraft') && nativeEditorDraftStoreTests.includes('rejectsOversizedDraftWithoutWriting'), 'Draft journal tests must cover restore and size bounds');
+assert.equal((nativeStrings.match(/"native_editor_saved" to/g) ?? []).length, 4, 'Native editor save status must be localized in all four languages');
+assert.equal((nativeStrings.match(/"native_editor_conflict" to/g) ?? []).length, 4, 'Native editor conflict status must be localized in all four languages');
+assert.equal((nativeStrings.match(/"native_editor_restored" to/g) ?? []).length, 4, 'Native editor draft recovery status must be localized in all four languages');
+
+const nativeTerminal = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeTerminalScreen.kt');
+const nativeSettingsPreferences = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeSettingsPreferences.kt');
+assert.ok(activity.includes('import org.droidpy.app.ui.settings.NativeTerminalScreen') && activity.includes('"terminal" -> NativeTerminalScreen('), 'Native terminal must be wired into the Compose manager route');
+assert.ok(nativeSettingsPreferences.includes('onOpenManager("terminal")'), 'Native terminal must have a reachable workspace settings entry');
+const nativeTerminalBridge = read('android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt');
+const appGradle = read('android/app/build.gradle.kts');
+const androidSettings = read('android/settings.gradle.kts');
+assert.ok(nativeTerminal.includes('AndroidView') && nativeTerminal.includes('TerminalView') && nativeTerminal.includes('TerminalSession'), 'Native terminal must render the Termux PTY emulator through Android View interop');
+assert.ok(nativeTerminal.includes('setTerminalViewClient') && nativeTerminal.includes('attachSession'), 'Native terminal must attach a real Termux terminal session to the native view');
+assert.ok(nativeTerminal.includes('onCopyTextToClipboard') && nativeTerminal.includes('onPasteTextFromClipboard'), 'Native terminal must preserve terminal copy and paste');
+assert.ok(nativeTerminal.includes('terminalControl(endpoint, token, \"/stop\")') && nativeTerminal.includes('if (paused) \"/resume\" else \"/pause\"'), 'Native terminal must use shared process lifecycle controls');
+assert.ok(nativeTerminalBridge.includes('createNativeTerminalSession') && nativeTerminalBridge.includes('activeTerminalSession'), 'Embedded bridge must own and track native PTY sessions');
+assert.ok(nativeTerminalBridge.includes('TerminalSessionClient by client') && nativeTerminalBridge.includes('releaseNativeTerminalSession'), 'Native PTY lifecycle callbacks must release the shared process reservation');
+assert.ok(nativeTerminalBridge.includes('activeTerminalSession != null') && nativeTerminalBridge.includes('signalActiveProcess(9)'), 'Shell execution must not overlap PTY sessions and PTY stop must signal its process tree');
+assert.ok(appGradle.includes('com.github.termux.termux-app:terminal-view:0.118.0') && androidSettings.includes('https://jitpack.io'), 'Android build must resolve the pinned native Termux terminal emulator library');
+assert.equal((nativeStrings.match(/"open_native_terminal" to/g) ?? []).length, 4, 'Native terminal entry must be localized in all four languages');
+
+console.log('Canonical Kotlin Android project, protected native bridge and direct Gradle build checks passed.');
