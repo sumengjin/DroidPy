@@ -13,6 +13,7 @@ interface TerminalPanelProps {
   engine: ExecutionEngine;
   onChangeEngine: (engine: ExecutionEngine) => void;
   termuxConnected: boolean;
+  termuxPythonReady?: boolean;
   embeddedMissingPython?: boolean;
   lastDurationMs: number | null;
   runStartedAt?: number | null;
@@ -166,6 +167,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
   engine,
   onChangeEngine,
   termuxConnected,
+  termuxPythonReady = false,
   embeddedMissingPython,
   lastDurationMs,
   runStartedAt,
@@ -319,9 +321,11 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
 
   const statusLabel =
     engine === 'termux'
-      ? termuxConnected
-        ? t('term_status_termux_ok')
-        : t('term_status_termux_off')
+      ? !termuxConnected
+        ? t('term_status_termux_off')
+        : termuxPythonReady
+        ? t('term_status_python_ready')
+        : t('term_status_python_missing')
       : status === 'loading' || status === 'idle'
       ? t('term_status_loading')
       : status === 'running'
