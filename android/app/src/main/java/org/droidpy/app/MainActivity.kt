@@ -778,7 +778,12 @@ class MainActivity : AppCompatActivity() {
             }
             workspaceNavigationState.navigateTablet(nextTablet)
             workspaceNavigationState.setSplitEnabled(splitEnabled)
-            workspaceNavigationState.showOverlay(nextOverlay)
+            val effectiveOverlay = when {
+                nextOverlay != WorkspaceOverlay.NONE -> nextOverlay
+                nextPhone == WorkspaceDestination.FILES -> WorkspaceOverlay.FILE_BROWSER
+                else -> WorkspaceOverlay.NONE
+            }
+            workspaceNavigationState.showOverlay(effectiveOverlay)
 
             val state = workspaceNavigationState.snapshot
             return JSONObject()
