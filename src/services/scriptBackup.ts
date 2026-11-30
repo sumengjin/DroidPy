@@ -161,6 +161,23 @@ export function createScriptBackup(
     files: clonedFiles,
   };
 
+  const nativeBridge = typeof window !== 'undefined' ? window.DroidPyNative : undefined;
+  if (nativeBridge?.createScriptBackup) {
+    // Ensure any pre-existing localStorage snapshots are migrated before mutation.
+    readSnapshotsStrict();
+    const raw = nativeBridge.createScriptBackup(JSON.stringify(clonedFiles), snapshot.label, reason, now);
+    if (raw === '__DROIDPY_NATIVE_BACKUP_OPERATION_ERROR__') throw new Error('DROIDPY_BACKUP_SAVE_FAILED');
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed) || !parsed.every(isBackupSnapshot) || !parsed[0]) {
+        throw new Error('Invalid native backup response');
+      }
+      return parsed[0] as ScriptBackupSnapshot;
+    } catch {
+      throw new Error('DROIDPY_BACKUP_SAVE_FAILED');
+    }
+  }
+
   // Do not silently evict any previous backup. If storage is full, this throws
   // and the caller must report failure; the previous stored value is retained.
   const existing = readSnapshotsStrict();
@@ -169,11 +186,30 @@ export function createScriptBackup(
 }
 
 export function deleteScriptBackup(id: string): ScriptBackupSnapshot[] {
+  const nativeBridge = typeof window !== 'undefined' ? window.DroidPyNative : undefined;
+  if (nativeBridge?.deleteScriptBackup) {
+    readSnapshotsStrict();
+    const raw = nativeBridge.deleteScriptBackup(id);
+    if (raw === '__DROIDPY_NATIVE_BACKUP_OPERATION_ERROR__') throw new Error('DROIDPY_BACKUP_SAVE_FAILED');
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed) || !parsed.every(isBackupSnapshot)) throw new Error('Invalid native backup response');
+      return [...parsed].sort((a, b) => b.createdAt - a.createdAt);
+    } catch {
+      throw new Error('DROIDPY_BACKUP_SAVE_FAILED');
+    }
+  }
   const next = readSnapshotsStrict().filter((b) => b.id !== id);
   return writeSnapshots(next);
 }
 
 export function exportScriptBackupJson(snapshot: ScriptBackupSnapshot): string {
+  const nativeBridge = typeof window !== 'undefined' ? window.DroidPyNative : undefined;
+  if (nativeBridge?.exportScriptBackup) {
+    const raw = nativeBridge.exportScriptBackup(snapshot.id, Date.now());
+    if (raw === '__DROIDPY_NATIVE_BACKUP_OPERATION_ERROR__' || !raw.trim()) throw new Error('DROIDPY_BACKUP_EXPORT_FAILED');
+    return raw;
+  }
   return JSON.stringify(
     {
       format: 'droidpy-script-backup-v1',
@@ -186,6 +222,18 @@ export function exportScriptBackupJson(snapshot: ScriptBackupSnapshot): string {
 }
 
 export function parseScriptBackupJson(raw: string): ScriptBackupSnapshot | null {
+  const nativeBridge = typeof window !== 'undefined' ? window.DroidPyNative : undefined;
+  if (nativeBridge?.importScriptBackup) {
+    try {
+      const result = nativeBridge.importScriptBackup(raw, Date.now());
+      if (result === '__DROIDPY_NATIVE_BACKUP_OPERATION_ERROR__') return null;
+      const parsed: unknown = JSON.parse(result);
+      if (!Array.isArray(parsed) || !parsed.every(isBackupSnapshot) || !parsed[0]) return null;
+      return parsed[0] as ScriptBackupSnapshot;
+    } catch {
+      return null;
+    }
+  }
   try {
     const parsed = JSON.parse(raw) as {
       format?: string;
