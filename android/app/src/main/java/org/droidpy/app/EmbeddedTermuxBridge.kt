@@ -266,7 +266,7 @@ class EmbeddedTermuxBridge(
             val session = TerminalSession(
                 shell.absolutePath,
                 workspaceDir.absolutePath,
-                arrayOf("-l"),
+                arrayOf(shell.absolutePath, "-l"),
                 env,
                 4000,
                 lifecycleClient
