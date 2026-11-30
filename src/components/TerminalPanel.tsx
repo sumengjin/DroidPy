@@ -333,7 +333,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
   return (
     <div className="flex flex-col h-full bg-transparent text-[var(--ide-text)] overflow-hidden">
       {/* Compact terminal controls: preserve output space, avoid decorative framing. */}
-      <div className="flex flex-nowrap items-center justify-between gap-1 px-2 py-0.5 bg-transparent shrink-0 min-h-[38px]">
+      <div className="flex h-9 min-h-9 items-center justify-between gap-1 px-2 py-0 bg-transparent shrink-0">
         <div className="flex items-center gap-1.5 text-[11px] text-[var(--ide-text-muted)] min-w-0 flex-1 overflow-hidden">
           <div className="flex items-center gap-2 shrink-0">
             {(enableSandboxAddon || engine === 'pyodide') && (
@@ -341,7 +341,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
                 type="button"
                 onClick={() => onChangeEngine('pyodide')}
                 disabled={executionBusy}
-                className={`min-h-[32px] px-1 text-[11px] font-medium transition-colors whitespace-nowrap disabled:opacity-40 ${
+                className={`h-9 px-1 text-[11px] font-medium transition-colors whitespace-nowrap disabled:opacity-40 ${
                   engine === 'pyodide'
                     ? 'text-[var(--ide-accent-text)]'
                     : 'text-[var(--ide-text-muted)]'
@@ -354,7 +354,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
               type="button"
               onClick={() => onChangeEngine('termux')}
               disabled={executionBusy}
-              className={`min-h-[44px] px-2 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap disabled:opacity-40 ${
+              className={`h-9 px-2 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap disabled:opacity-40 ${
                 engine === 'termux'
                   ? 'text-[var(--ide-accent-text)]'
                   : 'text-[var(--ide-text-muted)]'
