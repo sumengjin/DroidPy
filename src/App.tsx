@@ -1467,6 +1467,12 @@ export default function App() {
         return false;
       }
     }
+    if (health?.embedded && health.hasStoragePermission === false) {
+      window.DroidPyNative?.requestStoragePermission?.();
+      showToast(t('toast_dir_opening_sys'));
+      appLog('termux', 'Python first-use setup paused: storage permission is not granted yet', { level: 'warn' });
+      return false;
+    }
     if (!health?.embedded || health.hasPython !== false) return true;
 
     if (termuxStopRequestedRef.current) return false;
