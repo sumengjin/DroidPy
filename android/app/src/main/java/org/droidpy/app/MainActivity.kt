@@ -71,6 +71,7 @@ import org.droidpy.app.data.files.NativeEditorDraft
 import org.droidpy.app.data.files.NativeEditorSaveDecision
 import org.droidpy.app.data.files.NativeEditorDraftStore
 import org.droidpy.app.data.files.NativeWorkspaceRepository
+import org.droidpy.app.data.files.NativeWorkspaceSnapshotWriter
 import org.droidpy.app.data.files.NativeEditorSaveRecovery
 import org.droidpy.app.data.files.NativeEditorSaveRecoveryResult
 import org.droidpy.app.data.files.NativePythonFile
