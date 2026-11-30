@@ -9,6 +9,8 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -225,7 +227,7 @@ fun NativeTerminalScreen(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 TextButton(onClick = { controlKey = !controlKey }) { Text(if (controlKey) "Ctrl ✓" else "Ctrl") }
                 TextButton(onClick = { altKey = !altKey }) { Text(if (altKey) "Alt ✓" else "Alt") }
                 TextButton(onClick = { shiftKey = !shiftKey }) { Text(if (shiftKey) "Shift ✓" else "Shift") }
