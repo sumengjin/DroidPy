@@ -3,6 +3,7 @@ package org.droidpy.app.ui.settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -85,6 +86,7 @@ fun NativePackageManagerScreen(
     val zh = locale == "zh-TW" || locale == "zh-CN"
     val scope = rememberCoroutineScope()
     var source by remember { mutableStateOf("apt") }
+    var category by remember { mutableStateOf("all") }
     var search by remember { mutableStateOf("") }
     var packageName by remember { mutableStateOf("") }
     var output by remember { mutableStateOf(if (zh) "正在讀取套件環境…" else "Loading package environment…") }
@@ -136,6 +138,7 @@ fun NativePackageManagerScreen(
         else installed.filter { it.contains(search.trim(), ignoreCase = true) }
     }
     val validPackage = packageName.trim().matches(packageNamePattern)
+    val catalogMatches = remember(search, category) { searchNativePackageCatalog(search, category) }
 
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
@@ -295,6 +298,104 @@ fun NativePackageManagerScreen(
                             }
                         }
                     ) { Text(if (zh) "搜尋來源套件庫" else "Search repository") }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (zh) "套件目錄" else "Package catalog",
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f))
+                        Text("${catalogMatches.size}" + (if (zh) " 項" else " items"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        nativePackageCategories.forEach { id ->
+                            val label = when (id) {
+                                "all" -> if (zh) "全部" else "All"
+                                "crawler" -> if (zh) "爬蟲網路" else "Crawler"
+                                "data" -> if (zh) "科學數據" else "Data"
+                                "media" -> if (zh) "影音文件" else "Media"
+                                "web" -> if (zh) "Web API" else "Web/API"
+                                "niche" -> if (zh) "進階套件" else "Advanced"
+                                else -> if (zh) "系統工具" else "System"
+                            }
+                            FilterChip(
+                                selected = category == id,
+                                onClick = { category = id },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                    if (catalogMatches.isEmpty()) {
+                        Text(
+                            if (zh) "沒有符合條件的目錄套件，可直接搜尋來源套件庫。" else
+                                "No catalog matches. You can still search the package repository.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            Column {
+                                catalogMatches.forEachIndexed { index, item ->
+                                    Column(
+                                        Modifier.fillMaxWidth()
+                                            .clickable(enabled = !busy) {
+                                                packageName = item.target
+                                                source = if (item.mode == "pkg") "apt" else "pip"
+                                                output = item.runtimeHint
+                                                showOutput = true
+                                            }
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                item.name,
+                                                modifier = Modifier.weight(1f),
+                                                style = MaterialTheme.typography.titleSmall
+                                            )
+                                            Text(
+                                                if (item.tier == "popular") {
+                                                    if (zh) "常用" else "Popular"
+                                                } else {
+                                                    if (zh) "進階" else "Advanced"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                        Text(
+                                            item.description,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            (if (zh) "建議來源：" else "Suggested source: ") +
+                                                (if (item.mode == "pkg") "Termux APT · " else "PyPI · ") +
+                                                item.target,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.secondary
+                                        )
+                                        Text(
+                                            item.runtimeHint,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (index != catalogMatches.lastIndex) {
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
