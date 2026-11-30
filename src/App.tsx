@@ -852,7 +852,9 @@ export default function App() {
         if (raw) {
           const nativeBack = JSON.parse(raw) as {
             disposition?: string;
+            profile?: string;
             phoneDestination?: string;
+            tabletDestination?: string;
           };
           if (nativeBack.disposition === 'CLOSE_OVERLAY') {
             if (ov.showUpdateModal) setShowUpdateModal(false);
@@ -867,12 +869,20 @@ export default function App() {
           }
           if (nativeBack.disposition === 'POP_PHONE_HISTORY' ||
               nativeBack.disposition === 'RETURN_TO_EDITOR') {
-            const destination = nativeBack.phoneDestination;
-            const nextTab: MobileTab = destination === 'TERMINAL' ? 'console'
-              : destination === 'FILES' ? 'files'
-              : destination === 'BROWSER' ? 'browser' : 'editor';
-            suppressMobileTabHistoryRef.current = true;
-            setMobileTab(nextTab);
+            if (nativeBack.profile === 'TABLET_LANDSCAPE') {
+              const destination = nativeBack.tabletDestination;
+              const nextPane = destination === 'TERMINAL' ? 'terminal'
+                : destination === 'FILES' ? 'files'
+                : destination === 'BROWSER' ? 'browser' : 'editor';
+              setTabletPaneTab(nextPane);
+            } else {
+              const destination = nativeBack.phoneDestination;
+              const nextTab: MobileTab = destination === 'TERMINAL' ? 'console'
+                : destination === 'FILES' ? 'files'
+                : destination === 'BROWSER' ? 'browser' : 'editor';
+              suppressMobileTabHistoryRef.current = true;
+              setMobileTab(nextTab);
+            }
             return true;
           }
           if (nativeBack.disposition === 'NOT_HANDLED') return false;
