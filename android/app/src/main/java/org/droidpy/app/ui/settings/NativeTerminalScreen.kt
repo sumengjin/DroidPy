@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,7 @@ import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.rememberCoroutineScope
 import org.json.JSONObject
@@ -132,9 +134,6 @@ fun NativeTerminalScreen(
             override fun onBell(session: TerminalSession) {}
             override fun onColorsChanged(session: TerminalSession) { terminalViewRef.value?.postInvalidate() }
             override fun onTerminalCursorStateChange(state: Boolean) { terminalViewRef.value?.postInvalidate() }
-            override fun setTerminalShellPid(session: TerminalSession, pid: Int) {
-                status = if (pid > 0) runningLabel else endedLabel
-            }
             override fun getTerminalCursorStyle(): Int = TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK
             override fun logError(tag: String, message: String) {}
             override fun logWarn(tag: String, message: String) {}
@@ -188,6 +187,20 @@ fun NativeTerminalScreen(
 
     DisposableEffect(session) {
         onDispose { session?.let(bridge::finishNativeTerminalSession) }
+    }
+
+    LaunchedEffect(session) {
+        val activeSession = session ?: return@LaunchedEffect
+        while (true) {
+            val pid = activeSession.getPid()
+            if (pid > 0) {
+                bridge.registerNativeTerminalPid(activeSession, pid)
+                status = runningLabel
+                break
+            }
+            if (pid < 0) break
+            delay(100L)
+        }
     }
 
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
