@@ -584,7 +584,6 @@ export default function App() {
   const [termuxScriptRunning, setTermuxScriptRunning] = useState(false);
   const [backupStatus, setBackupStatus] = useState<PackageBackupStatus | null>(null);
   const [restoringBackup, setRestoringBackup] = useState(false);
-  const [dismissedBackupBanner, setDismissedBackupBanner] = useState(false);
   const backupAlertedRef = useRef(false);
   const [cleaningProcesses, setCleaningProcesses] = useState(false);
   const [lastCleanupResult, setLastCleanupResult] = useState<ProcessCleanupResult | null>(null);
@@ -1329,7 +1328,6 @@ export default function App() {
         if (st.hasBackup && missingCount > 0) {
           if (!backupAlertedRef.current) {
             backupAlertedRef.current = true;
-            setDismissedBackupBanner(false);
             const list = [...(st.missingPkgPackages ?? []), ...(st.missingPipPackages ?? [])];
             appLog('package', `Detected ${missingCount} missing backed-up package(s): ${list.join(', ')}`);
           }
@@ -2246,6 +2244,35 @@ export default function App() {
     showToast,
     t,
   ]);
+
+  useEffect(() => {
+    const handleNativeToolbarAction = (event: Event) => {
+      const action = (event as CustomEvent<{ action?: string }>).detail?.action;
+      switch (action) {
+        case 'editor':
+        case 'browser':
+          setScriptExamplesVisible(false);
+          if (deviceClass === 'tablet') {
+            tabletWorkspace.navigate(action);
+          } else {
+            navigatePhoneWorkspace(action);
+          }
+          break;
+        case 'run':
+          void handleRunCode();
+          break;
+        case 'stop':
+          handleCancelInput();
+          void handleStopTermux('unknown');
+          break;
+        case 'split':
+          tabletWorkspace.toggleSplit();
+          break;
+      }
+    };
+    window.addEventListener('droidpy-native-toolbar-action', handleNativeToolbarAction);
+    return () => window.removeEventListener('droidpy-native-toolbar-action', handleNativeToolbarAction);
+  }, [deviceClass, handleRunCode, handleStopTermux, handleCancelInput, navigatePhoneWorkspace, tabletWorkspace.navigate, tabletWorkspace.toggleSplit]);
 
   const handleCancelInput = useCallback(() => {
     if (inputResolverRef.current) {
@@ -3487,44 +3514,6 @@ export default function App() {
         />
         </div>
       )}
-
-      {/* Missing Backed-up Packages Quick Restore Bar */}
-      {!dismissedBackupBanner &&
-        backupStatus?.hasBackup &&
-        ((backupStatus.missingPipPackages?.length ?? 0) > 0 ||
-          (backupStatus.missingPkgPackages?.length ?? 0) > 0) && (
-          <div className="relative z-10 flex items-center justify-between gap-2 px-3 py-2 border-b border-amber-300/70 dark:border-amber-800/70 bg-amber-50/95 dark:bg-amber-950/60 text-amber-950 dark:text-amber-100 shrink-0">
-            <div className="min-w-0 flex-1 text-xs leading-snug">
-              <span className="font-semibold">{t('backup_banner_title')}</span>
-              <span className="ml-1.5 font-mono text-[11px] opacity-85 truncate inline-block max-w-full align-bottom">
-                {[...backupStatus.missingPkgPackages, ...backupStatus.missingPipPackages].join(', ')}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                disabled={restoringBackup || termuxRunning}
-                onClick={() => void handleRestoreBackedUpPackages()}
-                className="min-h-[34px] px-3 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
-              >
-                {restoringBackup ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Download className="w-3.5 h-3.5" />
-                )}
-                <span>{restoringBackup ? t('backup_restoring_btn') : t('backup_restore_btn')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setDismissedBackupBanner(true)}
-                aria-label={t('files_cancel')}
-                className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-amber-800 dark:text-amber-200 hover:bg-amber-200/50 dark:hover:bg-amber-900/40"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
 
       {/* Main Content Area (Mobile & Tablet Only) */}
       <main data-legacy-workspace-content="true" data-active-workspace={isPhoneLayout ? mobileTab : tabletPaneTab} className="relative z-10 flex-1 min-h-0 min-w-0 w-full flex flex-col overflow-hidden bg-transparent">
