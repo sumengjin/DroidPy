@@ -181,14 +181,19 @@ class WorkspaceNavigationStateTest {
     }
 
     @Test
-    fun mainFilesDestinationOpensGeneralBrowserAndBackReturnsToPreviousTab() {
+    fun mainFilesDestinationOpensGeneralBrowserAndBackReturnsToEditor() {
         val state = WorkspaceNavigationState()
-        state.navigatePhone(WorkspaceDestination.FILES)
-        state.showOverlay(WorkspaceOverlay.FILE_BROWSER)
+        state.restore(
+            WorkspaceNavigationSnapshot(
+                phoneDestination = WorkspaceDestination.FILES,
+                phoneHistory = listOf(WorkspaceDestination.EDITOR, WorkspaceDestination.FILES),
+                overlay = WorkspaceOverlay.FILE_BROWSER
+            )
+        )
 
-        assertEquals(WorkspaceOverlay.FILE_BROWSER, state.snapshot.overlay)
-        assertEquals(BackDisposition.POP_PHONE_HISTORY, state.handleBack())
+        assertEquals(BackDisposition.RETURN_TO_EDITOR, state.handleBack())
         assertEquals(WorkspaceDestination.EDITOR, state.snapshot.phoneDestination)
+        assertTrue(state.snapshot.phoneHistory.isEmpty())
         assertEquals(WorkspaceOverlay.NONE, state.snapshot.overlay)
     }
 
