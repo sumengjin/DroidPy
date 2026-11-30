@@ -101,7 +101,9 @@ const zhTW = {
 
   // Terminal Panel
   term_sandbox: '沙盒',
-  term_status_termux_ok: '已就緒',
+  term_status_termux_ok: '橋接已連線',
+  term_status_python_ready: 'Python 已就緒',
+  term_status_python_missing: 'Python 未就緒',
   term_status_termux_off: '未連線',
   term_status_loading: '核心載入中',
   term_status_running: '執行中',
@@ -692,7 +694,9 @@ const zhCN: Record<TranslationKey, string> = {
   log_plot_output: '图表输出',
 
   term_sandbox: '沙盒',
-  term_status_termux_ok: '已就绪',
+  term_status_termux_ok: '桥接已连接',
+  term_status_python_ready: 'Python 已就绪',
+  term_status_python_missing: 'Python 未就绪',
   term_status_termux_off: '未连接',
   term_status_loading: '核心加载中',
   term_status_running: '运行中',
@@ -1275,7 +1279,9 @@ const en: Record<TranslationKey, string> = {
   log_plot_output: 'Plot Output',
 
   term_sandbox: 'Sandbox',
-  term_status_termux_ok: 'Ready',
+  term_status_termux_ok: 'Bridge connected',
+  term_status_python_ready: 'Python ready',
+  term_status_python_missing: 'Python not ready',
   term_status_termux_off: 'Offline',
   term_status_loading: 'Loading',
   term_status_running: 'Running',
@@ -1858,7 +1864,9 @@ const ja: Record<TranslationKey, string> = {
   log_plot_output: 'グラフ出力',
 
   term_sandbox: 'サンドボックス',
-  term_status_termux_ok: '準備完了',
+  term_status_termux_ok: 'ブリッジ接続済み',
+  term_status_python_ready: 'Python 準備完了',
+  term_status_python_missing: 'Python 未準備',
   term_status_termux_off: '未接続',
   term_status_loading: '読込中',
   term_status_running: '実行中',
