@@ -937,3 +937,13 @@ button.dp-execution-control::after {
 html.droidpy-native-workspace-active body > [role="separator"][aria-label="調整編輯器與工作區面板大小"] {
   display: none !important;
 }
+
+/* Native Compose owns the editor/terminal workspace while the legacy WebView
+   remains mounted only as the 3D atmosphere and translucent paper backdrop.
+   Hide the old React chrome and pane content as a whole: leaving those layers
+   visible underneath transparent Compose surfaces can expose duplicate edge
+   strokes at the top and bottom of the native workspace. */
+html.droidpy-native-workspace-active [data-legacy-workspace-chrome="true"],
+html.droidpy-native-workspace-active [data-legacy-workspace-content="true"] {
+  display: none !important;
+}
