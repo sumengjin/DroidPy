@@ -814,7 +814,10 @@ export default function App() {
       // Native Compose receives the live in-memory workspace independently
       // of the delayed disk snapshot. React/localStorage remains the owner.
       window.DroidPyNative?.syncNativeWorkspaceSnapshot?.(snapshot);
-      window.DroidPyNative?.writePersistedState?.(snapshot);
+      const persisted = window.DroidPyNative?.writePersistedState?.(snapshot);
+      if (persisted === false) {
+        appLog('storage', 'Android workspace snapshot was not durably saved', { level: 'error' });
+      }
     } catch {
       // ignore bridge errors
     }

@@ -1398,29 +1398,35 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun writePersistedState(json: String) {
-            stateIoExecutor.execute {
-                val target = File(filesDir, "droidpy_ide_state.json")
-                // Never replace the last known-good workspace with malformed or partial JSON.
-                // The native writer validates the workspace, fsyncs a same-directory temp file,
-                // then atomically swaps it into place.
-                if (!NativeWorkspaceSnapshotWriter.write(target, json)) return@execute
+        fun writePersistedState(json: String): Boolean {
+            if (json.isBlank() || json.toByteArray(Charsets.UTF_8).size > NativeWorkspaceSnapshotWriter.MAX_SNAPSHOT_BYTES) {
+                return false
+            }
+            return try {
+                // Acknowledgement is returned only after the private native snapshot
+                // has passed validation, fsync and atomic replacement. This lets the
+                // editor distinguish a completed autosave from a merely queued write.
+                val future = stateIoExecutor.submit<Boolean> {
+                    val target = File(filesDir, "droidpy_ide_state.json")
+                    if (!NativeWorkspaceSnapshotWriter.write(target, json)) return@submit false
 
-                if (hasStoragePermission()) {
-                    try {
-                        // The shared-storage recovery copy must not contain the per-install bridge credential.
-                        // Fail closed: never copy an unparseable state (which may still contain a bridge token)
-                        // into shared storage. The previous valid recovery snapshot remains untouched.
-                        val backupJson = JSONObject(json).apply {
-                            optJSONObject("termuxConfig")?.put("token", "")
-                        }.toString()
-                        val backupDir = File(Environment.getExternalStorageDirectory(), "DroidPy/.droidpy_backup").apply { mkdirs() }
-                        val backup = File(backupDir, "droidpy_ide_state.json")
-                        // Keep the shared recovery copy on the same validated atomic-write path.
-                        NativeWorkspaceSnapshotWriter.write(backup, backupJson)
-                    } catch (_: Exception) {
+                    if (hasStoragePermission()) {
+                        try {
+                            // The shared recovery copy must never contain the per-install bridge credential.
+                            val backupJson = JSONObject(json).apply {
+                                optJSONObject("termuxConfig")?.put("token", "")
+                            }.toString()
+                            val backupDir = File(Environment.getExternalStorageDirectory(), "DroidPy/.droidpy_backup").apply { mkdirs() }
+                            val backup = File(backupDir, "droidpy_ide_state.json")
+                            NativeWorkspaceSnapshotWriter.write(backup, backupJson)
+                        } catch (_: Exception) {
+                        }
                     }
+                    true
                 }
+                future.get(30, java.util.concurrent.TimeUnit.SECONDS)
+            } catch (_: Exception) {
+                false
             }
         }
 
