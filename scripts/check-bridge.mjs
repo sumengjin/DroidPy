@@ -44,7 +44,7 @@ assert.throws(
   /檔案名稱無效/
 );
 
-const token = 'a'.repeat(64);
+const durationBundle = await build({\n  entryPoints: ['src/utils/formatDuration.ts'],\n  bundle: true,\n  platform: 'node',\n  format: 'esm',\n  target: 'node20',\n  write: false,\n});\nconst durationModuleUrl = `data:text/javascript;base64,${Buffer.from(durationBundle.outputFiles[0].text).toString('base64')}`;\nconst { formatDurationHMS } = await import(durationModuleUrl);\nassert.equal(formatDurationHMS(456), '00:00:00.456', 'sub-second execution time must remain visible');\nassert.equal(formatDurationHMS(2345), '00:00:02', 'normal durations must retain the compact clock format');\n\nconst token = 'a'.repeat(64);
 const origin = 'https://droidpy-ci.example';
 const generated = buildTermuxBridgeScript(token, origin);
 
@@ -208,7 +208,7 @@ const androidBuilder = `${androidMainActivity}\n${androidNativeBridge}`;
 
 // Native and external Termux bridges emit NDJSON records terminated by real LF bytes.
 // The client must split on an actual newline, not the two-character backslash+n sequence.
-assert.ok(termuxBridgeSource.includes("buffer.split('\\n')"), 'NDJSON parser must split on real newline characters');
+assert.ok(termuxBridgeSource.includes("buffer.split('\\n')"), 'NDJSON parser must split on real newline characters');\nassert.ok(termuxBridgeSource.includes('const requestStartedAtMs = Date.now()'), 'streamed execution must retain a measured elapsed-time fallback');\nassert.ok(termuxBridgeSource.includes('durationMs > 0 ? durationMs : (sawDone ? measuredElapsedMs : 0)'), 'completed streams with missing or zero duration must not display a false zero');
 assert.ok(!termuxBridgeSource.includes("buffer.split('\\\\n')"), 'NDJSON parser must not split on a literal backslash+n sequence');
 
 // Native diagnostics start a fresh session before recording the new process launch.
