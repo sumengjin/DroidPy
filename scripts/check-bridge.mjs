@@ -406,7 +406,7 @@ assert.ok(androidBuilder.includes('Stop arrived during process launch'));
 const streamReservation = androidBuilder.indexOf('activeProcessStarting = true', streamShellStart);
 const streamHeaders = androidBuilder.indexOf('HTTP/1.1 200 OK', streamShellStart);
 assert.ok(streamReservation >= 0 && streamHeaders > streamReservation, 'native process start must be reserved before acknowledging the stream');
-const streamReservationGuard = androidBuilder.indexOf('if (activeProcess != null || activeProcessStarting)', streamShellStart);
+const streamReservationGuard = androidBuilder.indexOf('if (activeProcess != null || activeTerminalSession != null || activeProcessStarting)', streamShellStart);
 const workspaceStageCall = androidBuilder.indexOf('beforeStart?.invoke()', streamShellStart);
 assert.ok(streamReservationGuard >= 0 && streamReservationGuard < workspaceStageCall, 'overlapping streamed operations must be rejected before touching workspace files');
 assert.ok(androidBuilder.includes('Rejected overlapping streamed operation'));
