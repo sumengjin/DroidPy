@@ -5,6 +5,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.util.UUID
 
 /**
  * Native workspace repository.
@@ -37,6 +38,15 @@ class NativeWorkspaceRepository(
         data class Rejected(val decision: NativeEditorSaveDecision) : SaveDraftResult()
         data class InvalidSnapshot(val reason: LegacyWorkspaceReadResult.Reason) : SaveDraftResult()
         data class Unavailable(val cause: IOException) : SaveDraftResult()
+    }
+
+    enum class MutationRejection { INVALID_NAME, DUPLICATE_NAME, MISSING_FILE, LAST_FILE }
+
+    sealed class MutationResult {
+        data class Updated(val snapshot: NativeWorkspaceSnapshot, val rawJson: String) : MutationResult()
+        data class Rejected(val reason: MutationRejection) : MutationResult()
+        data class InvalidSnapshot(val reason: LegacyWorkspaceReadResult.Reason) : MutationResult()
+        data class Unavailable(val cause: IOException) : MutationResult()
     }
 
     fun load(): LoadResult {
@@ -135,6 +145,99 @@ class NativeWorkspaceRepository(
                 else -> SaveDraftResult.Rejected(decision)
             }
         }
+
+    /** Creates a project file in the native-owned snapshot and makes it active. */
+    fun createFile(name: String, content: String = "", updatedAtMillis: Long): MutationResult =
+        mutateSnapshot { root, files ->
+            val safeName = name.trim()
+            if (!isValidFileName(safeName)) return@mutateSnapshot MutationResult.Rejected(MutationRejection.INVALID_NAME)
+            if ((0 until files.length()).any { files.optJSONObject(it)?.optString("name").equals(safeName, ignoreCase = true) }) {
+                return@mutateSnapshot MutationResult.Rejected(MutationRejection.DUPLICATE_NAME)
+            }
+            val id = UUID.randomUUID().toString()
+            files.put(JSONObject()
+                .put("id", id)
+                .put("name", safeName)
+                .put("content", content)
+                .put("updatedAt", updatedAtMillis))
+            root.put("files", files)
+            root.put("activeFileId", id)
+            val history = root.optJSONArray("editorHistoryIds") ?: org.json.JSONArray()
+            history.put(id)
+            root.put("editorHistoryIds", history)
+            null
+        }
+
+    /** Renames only the workspace entry; unknown file metadata is retained. */
+    fun renameFile(fileId: String, name: String, updatedAtMillis: Long): MutationResult =
+        mutateSnapshot { root, files ->
+            val safeName = name.trim()
+            if (!isValidFileName(safeName)) return@mutateSnapshot MutationResult.Rejected(MutationRejection.INVALID_NAME)
+            if ((0 until files.length()).any { index ->
+                    val item = files.optJSONObject(index)
+                    item != null && item.optString("id") != fileId && item.optString("name").equals(safeName, ignoreCase = true)
+                }) return@mutateSnapshot MutationResult.Rejected(MutationRejection.DUPLICATE_NAME)
+            val item = (0 until files.length()).mapNotNull(files::optJSONObject).firstOrNull { it.optString("id") == fileId }
+                ?: return@mutateSnapshot MutationResult.Rejected(MutationRejection.MISSING_FILE)
+            item.put("name", safeName).put("updatedAt", updatedAtMillis)
+            root.put("files", files)
+            null
+        }
+
+    /** Removes a project entry and repairs active/history references atomically. */
+    fun deleteFile(fileId: String): MutationResult =
+        mutateSnapshot { root, files ->
+            val index = (0 until files.length()).firstOrNull { files.optJSONObject(it)?.optString("id") == fileId }
+                ?: return@mutateSnapshot MutationResult.Rejected(MutationRejection.MISSING_FILE)
+            if (files.length() <= 1) return@mutateSnapshot MutationResult.Rejected(MutationRejection.LAST_FILE)
+            val remaining = org.json.JSONArray()
+            for (i in 0 until files.length()) if (i != index) remaining.put(files.getJSONObject(i))
+            root.put("files", remaining)
+            val fallbackId = remaining.getJSONObject(0).optString("id")
+            if (root.optString("activeFileId") == fileId) root.put("activeFileId", fallbackId)
+            val oldHistory = root.optJSONArray("editorHistoryIds") ?: org.json.JSONArray()
+            val history = org.json.JSONArray()
+            for (i in 0 until oldHistory.length()) {
+                val id = oldHistory.optString(i)
+                if (id != fileId && (0 until remaining.length()).any { remaining.optJSONObject(it)?.optString("id") == id }) history.put(id)
+            }
+            root.put("editorHistoryIds", history)
+            null
+        }
+
+    private fun isValidFileName(name: String): Boolean =
+        name.isNotBlank() && name.length <= 128 && name != "." && name != ".." &&
+            name.none { it == '/' || it == '\\\\' || it.isISOControl() }
+
+    /** All workspace mutations share one lock, validation pass and atomic commit. */
+    private fun mutateSnapshot(
+        mutation: (JSONObject, org.json.JSONArray) -> MutationResult?
+    ): MutationResult = synchronized(snapshotFile.absolutePath.intern()) {
+        if (!snapshotFile.exists()) return@synchronized MutationResult.Unavailable(IOException("Workspace snapshot is missing"))
+        val raw = try { snapshotFile.readText(Charsets.UTF_8) }
+        catch (error: IOException) { return@synchronized MutationResult.Unavailable(error) }
+        val root = try { JSONObject(raw) }
+        catch (_: JSONException) { return@synchronized MutationResult.InvalidSnapshot(LegacyWorkspaceReadResult.Reason.INVALID_JSON) }
+        val files = root.optJSONArray("files")
+            ?: return@synchronized MutationResult.InvalidSnapshot(LegacyWorkspaceReadResult.Reason.MISSING_FILES)
+        when (val loaded = loadJson(raw)) {
+            is LoadResult.Invalid -> return@synchronized MutationResult.InvalidSnapshot(loaded.reason)
+            is LoadResult.Unavailable -> return@synchronized MutationResult.Unavailable(loaded.cause)
+            is LoadResult.Ready -> Unit
+            LoadResult.Missing -> return@synchronized MutationResult.InvalidSnapshot(LegacyWorkspaceReadResult.Reason.MISSING_FILES)
+        }
+        mutation(root, files)?.let { return@synchronized it }
+        val nextJson = root.toString()
+        val nextSnapshot = when (val verified = loadJson(nextJson)) {
+            is LoadResult.Ready -> verified.snapshot
+            is LoadResult.Invalid -> return@synchronized MutationResult.InvalidSnapshot(verified.reason)
+            is LoadResult.Unavailable -> return@synchronized MutationResult.Unavailable(verified.cause)
+            LoadResult.Missing -> return@synchronized MutationResult.InvalidSnapshot(LegacyWorkspaceReadResult.Reason.MISSING_FILES)
+        }
+        try { writeAtomically(nextJson) }
+        catch (error: IOException) { return@synchronized MutationResult.Unavailable(error) }
+        MutationResult.Updated(nextSnapshot, nextJson)
+    }
 
     private fun writeAtomically(content: String) {
         val parent = snapshotFile.parentFile
