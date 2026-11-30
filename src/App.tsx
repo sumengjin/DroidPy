@@ -2245,6 +2245,16 @@ export default function App() {
     t,
   ]);
 
+
+  const handleCancelInput = useCallback(() => {
+    if (inputResolverRef.current) {
+      inputResolverRef.current.reject(new Error('KeyboardInterrupt'));
+      inputResolverRef.current = null;
+      setPendingInputPrompt(null);
+      setInputSessionActive(false);
+    }
+  }, []);
+
   useEffect(() => {
     const handleNativeToolbarAction = (event: Event) => {
       const action = (event as CustomEvent<{ action?: string }>).detail?.action;
@@ -2273,15 +2283,6 @@ export default function App() {
     window.addEventListener('droidpy-native-toolbar-action', handleNativeToolbarAction);
     return () => window.removeEventListener('droidpy-native-toolbar-action', handleNativeToolbarAction);
   }, [deviceClass, handleRunCode, handleStopTermux, handleCancelInput, navigatePhoneWorkspace, tabletWorkspace.navigate, tabletWorkspace.toggleSplit]);
-
-  const handleCancelInput = useCallback(() => {
-    if (inputResolverRef.current) {
-      inputResolverRef.current.reject(new Error('KeyboardInterrupt'));
-      inputResolverRef.current = null;
-      setPendingInputPrompt(null);
-      setInputSessionActive(false);
-    }
-  }, []);
 
   const handleSubmitInput = useCallback((value: string) => {
     if (inputResolverRef.current) {
