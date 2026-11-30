@@ -1460,7 +1460,8 @@ def clipboard_set(text):
         var outputFile: File? = null
         return try {
             val tmpDir = File(workspaceDir.parentFile!!, "tmp").apply { mkdirs() }
-            outputFile = File.createTempFile("droidpy-python-health-", ".txt", tmpDir)
+            val probeOutput = File.createTempFile("droidpy-python-health-", ".txt", tmpDir)
+            outputFile = probeOutput
             val pb = ProcessBuilder(
                 pyBin.absolutePath,
                 "-c",
@@ -1468,27 +1469,28 @@ def clipboard_set(text):
             )
             pb.directory(workspaceDir)
             pb.redirectErrorStream(true)
-            pb.redirectOutput(outputFile)
+            pb.redirectOutput(probeOutput)
             pb.environment().putAll(buildEnv())
-            process = pb.start()
+            val runningProcess = pb.start()
+            process = runningProcess
             val finished = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                process.waitFor(6, TimeUnit.SECONDS)
+                runningProcess.waitFor(6, TimeUnit.SECONDS)
             } else {
-                process.waitFor()
+                runningProcess.waitFor()
                 true
             }
             if (!finished) {
-                process.destroy()
+                runningProcess.destroy()
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                    !process.waitFor(1, TimeUnit.SECONDS)
+                    !runningProcess.waitFor(1, TimeUnit.SECONDS)
                 ) {
-                    process.destroyForcibly()
+                    runningProcess.destroyForcibly()
                 }
                 null
-            } else if (process.exitValue() != 0 || !outputFile.isFile) {
+            } else if (runningProcess.exitValue() != 0 || !probeOutput.isFile) {
                 null
             } else {
-                outputFile.readText(Charsets.UTF_8)
+                probeOutput.readText(Charsets.UTF_8)
                     .lineSequence()
                     .map { it.trim() }
                     .firstOrNull { it.matches(Regex("\\d+\\.\\d+\\.\\d+")) }
