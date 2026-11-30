@@ -191,7 +191,6 @@ declare global {
     __droidpyHandleBack?: () => boolean;
     __droidpyCloseSearch?: () => boolean;
     __droidpyApplyNativeSettings?: (patch: string) => void;
-    __droidpyOpenLegacyPackageManager?: () => void;
   }
 }
 
@@ -2589,16 +2588,6 @@ export default function App() {
       setGithubRepo(cleaned);
     }
     setSettings((prev) => ({ ...prev, ...patch }));
-  }, []);
-
-  useEffect(() => {
-    window.__droidpyOpenLegacyPackageManager = () => {
-      // Keep the complete, mature package catalog and bulk operations available
-      // until the native package manager has feature parity.
-      setSettingsWorkspaceSection('packages');
-      setSettingsWorkspaceOpen(true);
-    };
-    return () => { delete window.__droidpyOpenLegacyPackageManager; };
   }, []);
 
   useEffect(() => {
