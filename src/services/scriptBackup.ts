@@ -2,6 +2,42 @@ import { PythonFile, ScriptBackupSnapshot } from '../types/ide';
 
 const BACKUP_STORAGE_KEY = 'droidpy_script_backups_v1';
 
+const NATIVE_BACKUP_STORE_ERROR = '__DROIDPY_NATIVE_BACKUP_STORE_ERROR__';
+
+function readRawBackupStore(): string | null {
+  const bridge = typeof window !== 'undefined' ? window.DroidPyNative : undefined;
+  if (bridge?.readScriptBackups) {
+    const nativeRaw = bridge.readScriptBackups();
+    if (nativeRaw === NATIVE_BACKUP_STORE_ERROR) {
+      throw new Error('DROIDPY_BACKUP_STORE_CORRUPT');
+    }
+    if (nativeRaw.trim()) return nativeRaw;
+
+    // One-time, lossless migration: keep the old localStorage copy as a
+    // recovery fallback, but use the validated private native file thereafter.
+    const legacyRaw = localStorage.getItem(BACKUP_STORAGE_KEY);
+    if (legacyRaw !== null) {
+      if (!bridge.writeScriptBackups?.(legacyRaw)) {
+        throw new Error('DROIDPY_BACKUP_MIGRATION_FAILED');
+      }
+      return legacyRaw;
+    }
+    return null;
+  }
+  return localStorage.getItem(BACKUP_STORAGE_KEY);
+}
+
+function writeRawBackupStore(raw: string): void {
+  const bridge = typeof window !== 'undefined' ? window.DroidPyNative : undefined;
+  if (bridge?.readScriptBackups) {
+    if (!bridge.writeScriptBackups || !bridge.writeScriptBackups(raw)) {
+      throw new Error('DROIDPY_BACKUP_SAVE_FAILED');
+    }
+    return;
+  }
+  localStorage.setItem(BACKUP_STORAGE_KEY, raw);
+}
+
 function calcFilesBytes(files: PythonFile[]): number {
   let bytes = 0;
   for (const f of files) {
@@ -48,7 +84,7 @@ export type ScriptBackupReadResult =
  * It never repairs, initializes, or writes the localStorage key.
  */
 export function readScriptBackupsStrict(): ScriptBackupReadResult {
-  const raw = localStorage.getItem(BACKUP_STORAGE_KEY);
+  const raw = readRawBackupStore();
   if (raw === null) return { status: 'missing', backups: [] };
 
   try {
@@ -80,7 +116,7 @@ function readSnapshotsStrict(): ScriptBackupSnapshot[] {
  */
 function writeSnapshots(list: ScriptBackupSnapshot[]): ScriptBackupSnapshot[] {
   try {
-    localStorage.setItem(BACKUP_STORAGE_KEY, JSON.stringify(list));
+    writeRawBackupStore(JSON.stringify(list));
   } catch {
     throw new Error('DROIDPY_BACKUP_SAVE_FAILED');
   }
