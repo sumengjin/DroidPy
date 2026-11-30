@@ -1658,13 +1658,16 @@ class MainActivity : AppCompatActivity() {
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
-                            "terminal" -> NativeTerminalScreen(
-                                endpoint = "http://127.0.0.1:${bridgePort}",
-                                token = bridgeToken,
-                                locale = nativeSettingsPreferences.value.locale,
-                                onClose = { nativeManagerSection.value = null },
-                                modifier = Modifier.fillMaxSize()
-                            )
+                            "terminal" -> localBridge?.let { bridge ->
+                                NativeTerminalScreen(
+                                    bridge = bridge,
+                                    endpoint = "http://127.0.0.1:${bridgePort}",
+                                    token = bridgeToken,
+                                    locale = nativeSettingsPreferences.value.locale,
+                                    onClose = { nativeManagerSection.value = null },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } ?: Text("Termux bridge is not ready")
                             "packages" -> NativePackageManagerScreen(
                                 endpoint = "http://127.0.0.1:${bridgePort}",
                                 token = bridgeToken,
