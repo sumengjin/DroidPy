@@ -37,8 +37,6 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
@@ -56,7 +54,6 @@ import org.droidpy.app.ui.navigation.WorkspaceDestination
 import org.droidpy.app.ui.navigation.WorkspaceProfile
 import org.droidpy.app.ui.navigation.WorkspaceOverlay
 import org.droidpy.app.ui.theme.DroidPyTheme
-import org.droidpy.app.ui.workspace.NativeWorkspaceToolbar
 import org.droidpy.app.ui.theme.isDroidPyDarkPalette
 import org.droidpy.app.ui.settings.NativeEditorPreferences
 import org.droidpy.app.ui.settings.NativeSettingsScreen
@@ -1831,58 +1828,10 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     Box(Modifier.fillMaxSize()) {
-                        Column(Modifier.fillMaxSize()) {
-                            NativeWorkspaceToolbar(
-                                locale = nativeSettingsPreferences.value.locale,
-                                onNavigate = { destination ->
-                                    when (destination) {
-                                        "terminal", "files" -> showNativeWorkspaceRoute(destination)
-                                        "settings" -> {
-                                            nativeSettingsOpen.value = true
-                                            workspaceNavigationState.showOverlay(WorkspaceOverlay.SETTINGS)
-                                        }
-                                        else -> {
-                                            val action = JSONObject.quote(destination)
-                                            webView.post {
-                                                webView.evaluateJavascript(
-                                                    "window.dispatchEvent(new CustomEvent('droidpy-native-toolbar-action', { detail: { action: $action } }));",
-                                                    null
-                                                )
-                                            }
-                                        }
-                                    }
-                                },
-                                onRun = {
-                                    webView.post {
-                                        webView.evaluateJavascript(
-                                            "window.dispatchEvent(new CustomEvent('droidpy-native-toolbar-action', { detail: { action: 'run' } }));",
-                                            null
-                                        )
-                                    }
-                                },
-                                onStop = {
-                                    webView.post {
-                                        webView.evaluateJavascript(
-                                            "window.dispatchEvent(new CustomEvent('droidpy-native-toolbar-action', { detail: { action: 'stop' } }));",
-                                            null
-                                        )
-                                    }
-                                },
-                                onToggleSplit = {
-                                    webView.post {
-                                        webView.evaluateJavascript(
-                                            "window.dispatchEvent(new CustomEvent('droidpy-native-toolbar-action', { detail: { action: 'split' } }));",
-                                            null
-                                        )
-                                    }
-                                },
-                                showSplitAction = resources.configuration.smallestScreenWidthDp >= 600
-                            )
-                            AndroidView(
-                                factory = { webView },
-                                modifier = Modifier.weight(1f).fillMaxWidth()
-                            )
-                        }
+                        AndroidView(
+                            factory = { webView },
+                            modifier = Modifier.fillMaxSize()
+                        )
                         if (nativeSettingsOpen.value || nativeWorkspaceNavigation.overlay == WorkspaceOverlay.SETTINGS) {
                             NativeSettingsScreen(
                                 onClose = {
@@ -2102,23 +2051,6 @@ class MainActivity : AppCompatActivity() {
                     loadedNativeRoute == "terminal"
                 webView.evaluateJavascript(
                     "document.documentElement.classList.toggle('droidpy-native-workspace-active', ${nativeWorkspaceVisibleAfterLoad})",
-                    null
-                )
-                webView.evaluateJavascript(
-                    """
-                    (function() {
-                      const root = document.documentElement;
-                      if (!root) return;
-                      root.classList.add('droidpy-native-toolbar-active');
-                      let style = document.getElementById('droidpy-native-toolbar-style');
-                      if (!style) {
-                        style = document.createElement('style');
-                        style.id = 'droidpy-native-toolbar-style';
-                        style.textContent = '[data-legacy-workspace-chrome="true"]{display:none!important;}';
-                        document.head.appendChild(style);
-                      }
-                    })();
-                    """.trimIndent(),
                     null
                 )
                 webView.evaluateJavascript(
