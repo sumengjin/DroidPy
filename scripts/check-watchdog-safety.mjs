@@ -25,7 +25,7 @@ assert.ok(pythonStopStart >= 0 && pythonStopEnd > pythonStopStart, 'Python Bridg
 assert.match(pythonBridge.slice(pythonStopStart, pythonStopEnd), /os\.killpg\(pgid,\s*signal\.SIGKILL\)/, 'Explicit user Stop must still terminate the selected process group');
 
 const nativeCleanupStart = androidBuilder.indexOf('private fun cleanupStuckPythonProcesses(');
-const nativeCleanupEnd = androidBuilder.indexOf('private fun buildEnv()', nativeCleanupStart);
+const nativeCleanupEnd = androidBuilder.indexOf('/**', nativeCleanupStart);
 assert.ok(nativeCleanupStart >= 0 && nativeCleanupEnd > nativeCleanupStart, 'Native cleanup function must exist');
 const nativeCleanup = androidBuilder.slice(nativeCleanupStart, nativeCleanupEnd);
 assert.doesNotMatch(nativeCleanup, /Os\.kill\s*\(|killProcess\s*\(|destroyForcibly\s*\(|SIGKILL|SIGTERM|thresholdSec/);
