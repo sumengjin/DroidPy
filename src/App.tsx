@@ -1979,26 +1979,6 @@ export default function App() {
     }
   }, [termuxConfig, termuxRunning, termuxScriptRunning, restoringBackup, appendEntry, showToast, t]);
 
-  // Native Compose toolbar actions reuse the existing workspace handlers.
-  useEffect(() => {
-    const onNativeToolbarAction = (event: Event) => {
-      const action = (event as CustomEvent<{ action?: string }>).detail?.action;
-      if (action === 'run') {
-        void handleRunCode();
-      } else if (action === 'stop') {
-        void handleStopTermux('unknown');
-      } else if (action === 'editor' || action === 'browser') {
-        if (deviceClass === 'tablet' && isLandscape) {
-          tabletWorkspace.navigate(action);
-        } else {
-          navigatePhoneWorkspace(action);
-        }
-      }
-    };
-    window.addEventListener('droidpy-native-toolbar-action', onNativeToolbarAction);
-    return () => window.removeEventListener('droidpy-native-toolbar-action', onNativeToolbarAction);
-  }, [deviceClass, isLandscape, tabletWorkspace.navigate, navigatePhoneWorkspace, handleRunCode, handleStopTermux]);
-
   const handleCleanupStuckProcesses = useCallback(
     async (manual = false) => {
       if (
@@ -2266,6 +2246,26 @@ export default function App() {
     showToast,
     t,
   ]);
+
+  // Native Compose toolbar actions reuse the existing workspace handlers.
+  useEffect(() => {
+    const onNativeToolbarAction = (event: Event) => {
+      const action = (event as CustomEvent<{ action?: string }>).detail?.action;
+      if (action === 'run') {
+        void handleRunCode();
+      } else if (action === 'stop') {
+        void handleStopTermux('unknown');
+      } else if (action === 'editor' || action === 'browser') {
+        if (deviceClass === 'tablet' && isLandscape) {
+          tabletWorkspace.navigate(action);
+        } else {
+          navigatePhoneWorkspace(action);
+        }
+      }
+    };
+    window.addEventListener('droidpy-native-toolbar-action', onNativeToolbarAction);
+    return () => window.removeEventListener('droidpy-native-toolbar-action', onNativeToolbarAction);
+  }, [deviceClass, isLandscape, tabletWorkspace.navigate, navigatePhoneWorkspace, handleRunCode, handleStopTermux]);
 
   const handleCancelInput = useCallback(() => {
     if (inputResolverRef.current) {
