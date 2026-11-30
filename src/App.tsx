@@ -3571,7 +3571,7 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => window.DroidPyNative?.openNativeWorkspaceEditor?.()}
+                    onClick={() => { flushNativeStateNow(); window.DroidPyNative?.openNativeWorkspaceEditor?.(); }}
                     aria-label={settings.locale.startsWith('zh') ? '原生編輯器' : 'Native editor'}
                     title={settings.locale.startsWith('zh') ? '原生編輯器' : 'Native editor'}
                     className="min-h-[32px] min-w-[32px] p-1 inline-flex items-center justify-center rounded-md text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
