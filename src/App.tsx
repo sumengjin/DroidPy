@@ -295,6 +295,8 @@ export default function App() {
   // Portrait tablets deliberately use the same single-workspace shell as phones.
   // The adjustable two-pane workbench is reserved for landscape tablets.
   const isPhoneLayout = deviceClass === 'phone' || (deviceClass === 'tablet' && !isLandscape);
+  // On Android tablet landscape, Compose owns navigation chrome; React keeps only execution controls.
+  const isNativeTabletChrome = deviceClass === 'tablet' && isLandscape && window.DroidPyNative?.isNativeApp?.() === true;
 
   // Android WebView versions on Android 11 do not consistently apply 100dvh
   // when the IME opens. Mirror the actually visible viewport into the app shell

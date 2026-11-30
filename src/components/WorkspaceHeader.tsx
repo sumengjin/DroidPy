@@ -47,6 +47,7 @@ interface WorkspaceHeaderProps {
   tabletSplit?: boolean;
   onToggleSplit?: () => void;
   execution: WorkspaceExecutionState;
+  nativeTabletChrome?: boolean;
 }
 
 /** Form-factor-specific workspace navigation and shared execution controls. */
@@ -59,6 +60,7 @@ export function WorkspaceHeader({
   tabletSplit = false,
   onToggleSplit,
   execution,
+  nativeTabletChrome = false,
 }: WorkspaceHeaderProps) {
   const isPhone = variant === 'phone';
   const title = activeTab === 'editor'
@@ -73,7 +75,7 @@ export function WorkspaceHeader({
 
   return (
     <header
-      className={`relative z-30 isolate flex h-auto items-center justify-between gap-2 pt-safe pb-1 bg-transparent shrink-0 overflow-visible ${
+      className={`relative z-30 isolate flex h-auto items-center ${nativeTabletChrome ? 'justify-end px-3' : 'justify-between gap-2'} pt-safe bg-transparent shrink-0 overflow-visible ${
         isPhone ? 'px-2' : 'px-3 gap-3'
       }`}
       style={{
@@ -89,12 +91,14 @@ export function WorkspaceHeader({
             onClick={onOpenSettings}
             aria-label={labels.openSettings}
             title={labels.settings}
-            className="dp-icon-button min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl shrink-0"
+            className="dp-icon-button h-[40px] min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl shrink-0"
           >
             <Settings className="w-5 h-5" />
           </button>
           <span className="text-sm font-semibold leading-tight truncate">{title}</span>
         </div>
+      ) : nativeTabletChrome ? (
+        <span className="sr-only">原生工具列已接管導覽</span>
       ) : (
         <nav aria-label={labels.editor} className="flex items-center gap-1 min-w-0 flex-1 basis-0 overflow-hidden">
           {([
@@ -112,7 +116,7 @@ export function WorkspaceHeader({
                 aria-label={label}
                 aria-current={active ? 'page' : undefined}
                 title={label}
-                className="dp-nav-item min-h-[38px] min-w-0 px-2 inline-flex items-center justify-center gap-1.5 text-xs font-medium whitespace-nowrap"
+                className="dp-nav-item h-[40px] min-h-[40px] min-w-0 px-2 inline-flex items-center justify-center gap-1.5 text-xs font-medium whitespace-nowrap"
               >
                 <Icon className="w-4 h-4 shrink-0" />
                 <span>{label}</span>
@@ -123,7 +127,7 @@ export function WorkspaceHeader({
       )}
 
       <div className="relative z-30 flex items-center gap-1.5 shrink-0 overflow-visible">
-        {!isPhone && (
+        {!isPhone && !nativeTabletChrome && (
           <button
             type="button"
             onClick={onToggleSplit}
@@ -134,7 +138,7 @@ export function WorkspaceHeader({
             <span>{tabletSplit ? labels.focusEditor : labels.splitView}</span>
           </button>
         )}
-        {!isPhone && onOpenSettings && (
+        {!isPhone && !nativeTabletChrome && onOpenSettings && (
           <button
             type="button"
             onClick={onOpenSettings}
