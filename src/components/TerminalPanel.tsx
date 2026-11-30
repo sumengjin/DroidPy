@@ -390,7 +390,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
               title={copiedSel ? t('term_copied_selection') : t('term_copy_selection')}
               className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-accent-text)] transition-colors hover:bg-[var(--ide-accent-soft)]"
             >
-              {copiedSel ? <Check className="w-[18px] h-[18px]" /> : <Copy className="w-[18px] h-[18px]" />}
+              {copiedSel ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
             </button>
           ) : (
             <button
@@ -401,7 +401,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
               title={copied ? t('term_copied') : t('term_copy')}
               className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)] disabled:opacity-40"
             >
-              {copied ? <Check className="w-[18px] h-[18px] text-[var(--ide-accent)]" /> : <Copy className="w-4 h-4" />}
+              {copied ? <Check className="w-4 h-4 text-[var(--ide-accent)]" /> : <Copy className="w-4 h-4" />}
             </button>
           )}
           {onOpenLogs && (
@@ -412,7 +412,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
               title={t('logs_btn')}
               className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
             >
-              <FileText className="w-[18px] h-[18px]" />
+              <FileText className="w-4 h-4" />
             </button>
           )}
           <button
@@ -423,7 +423,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
             title={t('term_clear')}
             className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)] disabled:opacity-40"
           >
-            <Trash2 className="w-[18px] h-[18px]" />
+            <Trash2 className="w-4 h-4" />
           </button>
         </div>
       </div>
