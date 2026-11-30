@@ -187,7 +187,7 @@ fun NativeCodeEditorPrototypeScreen(
                 verticalAlignment = Alignment.Top
             ) {
                 Text(
-                    text = (1..draft.lineCount.coerceAtLeast(1)).joinToString("\\n"),
+                    text = (1..draft.lineCount.coerceAtLeast(1)).joinToString("\n"),
                     modifier = Modifier.padding(start = 12.dp, top = 12.dp, end = 10.dp),
                     style = editorTextStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
