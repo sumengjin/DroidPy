@@ -225,6 +225,8 @@ export function parseScriptBackupJson(raw: string): ScriptBackupSnapshot | null 
   const nativeBridge = typeof window !== 'undefined' ? window.DroidPyNative : undefined;
   if (nativeBridge?.importScriptBackup) {
     try {
+      // Preserve any existing legacy snapshots before native import mutates the store.
+      readSnapshotsStrict();
       const result = nativeBridge.importScriptBackup(raw, Date.now());
       if (result === '__DROIDPY_NATIVE_BACKUP_OPERATION_ERROR__') return null;
       const parsed: unknown = JSON.parse(result);
