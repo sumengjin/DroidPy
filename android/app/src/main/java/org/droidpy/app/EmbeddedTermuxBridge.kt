@@ -1438,6 +1438,18 @@ def clipboard_set(text):
             .put("message", "Read-only process scan; no Python process is terminated based on age.")
     }
 
+    /** Storage access is a prerequisite for DroidPy's first-use workspace setup. */
+    private fun hasRequiredStorageAccess(): Boolean {
+        val requiresAllFilesAccess = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            appContext.applicationInfo.targetSdkVersion >= Build.VERSION_CODES.R
+        return if (requiresAllFilesAccess) {
+            Environment.isExternalStorageManager()
+        } else {
+            appContext.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+                PackageManager.PERMISSION_GRANTED
+        }
+    }
+
     /**
      * Python is considered initialized only after DroidPy's first-use bootstrap
      * has completed. This prevents a preloaded package or leftover binary from
@@ -2161,10 +2173,11 @@ def clipboard_set(text):
                     // A runnable binary alone is not proof that DroidPy's Python
                     // environment has been initialized. Require both a registered,
                     // fully-installed Termux package and a successful interpreter probe.
+                    val storageAccessGranted = hasRequiredStorageAccess()
                     val pythonInitialized = isPythonEnvironmentInitialized()
-                    val pythonPackageInstalled = pythonInitialized && isPythonPackageInstalled()
+                    val pythonPackageInstalled = storageAccessGranted && pythonInitialized && isPythonPackageInstalled()
                     val pythonVersion = if (pythonPackageInstalled) probePythonVersion() else null
-                    val hasPython = pythonInitialized && pythonPackageInstalled && pythonVersion != null
+                    val hasPython = storageAccessGranted && pythonInitialized && pythonPackageInstalled && pythonVersion != null
 
                     val pipInventory = collectInstalledPipInventory()
                     val pipList = pipInventory.names
@@ -2181,6 +2194,7 @@ def clipboard_set(text):
                         .put("streaming", true)
                         .put("embedded", true)
                         .put("hasPython", hasPython)
+                        .put("hasStoragePermission", storageAccessGranted)
                         .put("pythonVersion", pythonVersion?.let { "Python $it" } ?: "Python not initialized")
                         .put("arch", System.getProperty("os.arch") ?: "aarch64")
                         .put("hasClang", File(usrDir, "bin/clang").exists())
