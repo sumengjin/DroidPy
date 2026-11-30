@@ -67,6 +67,11 @@ private suspend fun packageHealth(endpoint: String, token: String): JSONObject =
 
 private fun quotePackage(value: String) = "'" + value.replace("'", "'\\''") + "'"
 
+private fun normalizePackageName(value: String) = value.trim().lowercase().replace(Regex("[-_.]+"), "-")
+
+private val protectedAptPackages = setOf("apt", "dpkg", "bash", "dash", "coreutils", "python", "python-pip", "busybox", "termux-tools", "libandroid-support", "libc++")
+private val protectedPipPackages = setOf("pip", "setuptools", "wheel")
+
 private val packageNamePattern = Regex("[A-Za-z0-9][A-Za-z0-9_.+:-]{0,127}")
 
 private fun JSONObject.readNames(key: String): List<String> {
@@ -87,6 +92,7 @@ fun NativePackageManagerScreen(
     val scope = rememberCoroutineScope()
     var source by remember { mutableStateOf("apt") }
     var category by remember { mutableStateOf("all") }
+    var tierFilter by remember { mutableStateOf("all") }
     var search by remember { mutableStateOf("") }
     var packageName by remember { mutableStateOf("") }
     var output by remember { mutableStateOf(if (zh) "正在讀取套件環境…" else "Loading package environment…") }
@@ -138,7 +144,9 @@ fun NativePackageManagerScreen(
         else installed.filter { it.contains(search.trim(), ignoreCase = true) }
     }
     val validPackage = packageName.trim().matches(packageNamePattern)
-    val catalogMatches = remember(search, category) { searchNativePackageCatalog(search, category) }
+    val catalogMatches = remember(search, category, tierFilter) {
+        searchNativePackageCatalog(search, category).filter { tierFilter == "all" || it.tier == tierFilter }
+    }
 
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
@@ -313,6 +321,22 @@ fun NativePackageManagerScreen(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
+                        listOf("all", "popular", "niche").forEach { tier ->
+                            FilterChip(
+                                selected = tierFilter == tier,
+                                onClick = { tierFilter = tier },
+                                label = { Text(when (tier) {
+                                    "all" -> if (zh) "全部等級" else "All tiers"
+                                    "popular" -> if (zh) "常用" else "Popular"
+                                    else -> if (zh) "進階" else "Advanced"
+                                }) }
+                            )
+                        }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
                         nativePackageCategories.forEach { id ->
                             val label = when (id) {
                                 "all" -> if (zh) "全部" else "All"
@@ -344,6 +368,16 @@ fun NativePackageManagerScreen(
                         ) {
                             Column {
                                 catalogMatches.forEachIndexed { index, item ->
+                                    val isPolars = item.name.equals("polars", true)
+                                    val polarsAptInstalled = isPolars && aptPackages.any { normalizePackageName(it.substringBefore("==")) == "python-polars" }
+                                    val targetInstalled = if (item.mode == "pkg") {
+                                        aptPackages.any { normalizePackageName(it.substringBefore("==")) == normalizePackageName(item.target) }
+                                    } else {
+                                        pipPackages.any { normalizePackageName(it.substringBefore("==")) == normalizePackageName(item.target) } || polarsAptInstalled
+                                    }
+                                    val actionMode = if (polarsAptInstalled) "apt" else if (item.mode == "pkg") "apt" else "pip"
+                                    val actionTarget = if (polarsAptInstalled) "python-polars" else item.target
+                                    val protectedTarget = if (actionMode == "apt") actionTarget.lowercase() in protectedAptPackages else actionTarget.lowercase() in protectedPipPackages
                                     Column(
                                         Modifier.fillMaxWidth()
                                             .clickable(enabled = !busy) {
@@ -388,6 +422,37 @@ fun NativePackageManagerScreen(
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                            if (targetInstalled) {
+                                                OutlinedButton(
+                                                    enabled = !busy && !protectedTarget,
+                                                    onClick = {
+                                                        packageName = actionTarget
+                                                        source = actionMode
+                                                        confirmRemove = true
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)
+                                                ) { Text(if (zh) "移除" else "Remove") }
+                                            } else {
+                                                Button(
+                                                    enabled = !busy && !loading,
+                                                    onClick = {
+                                                        source = if (item.mode == "pkg") "apt" else "pip"
+                                                        packageName = item.target
+                                                        scope.launch {
+                                                            runOperation(
+                                                                "/install-stream",
+                                                                JSONObject().put("mode", item.mode)
+                                                                    .put("target", item.target)
+                                                                    .put("trustedHost", trustedHost),
+                                                                (if (zh) "安裝 " else "Installing ") + item.name
+                                                            )
+                                                        }
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)
+                                                ) { Text(if (zh) "一鍵安裝" else "Install") }
+                                            }
+                                        }
                                     }
                                     if (index != catalogMatches.lastIndex) {
                                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
@@ -459,11 +524,15 @@ fun NativePackageManagerScreen(
                                                 )
                                             }
                                         }
-                                        Text(
-                                            if (zh) "選取" else "Select",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
+                                        val installedName = item.substringBefore("==").trim()
+                                        val protected = if (source == "apt") installedName.lowercase() in protectedAptPackages else installedName.lowercase() in protectedPipPackages
+                                        TextButton(
+                                            enabled = !busy && !protected,
+                                            onClick = {
+                                                packageName = installedName
+                                                confirmRemove = true
+                                            }
+                                        ) { Text(if (zh) "移除" else "Remove") }
                                     }
                                     if (index != filteredInstalled.lastIndex && index != 119) {
                                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
