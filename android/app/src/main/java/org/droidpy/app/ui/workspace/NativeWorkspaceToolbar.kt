@@ -58,4 +58,5 @@ fun NativeWorkspaceToolbar(
         TextButton(onClick = onOpenSettings) {
             Text(if (chinese) "設定" else "Settings")
         }
-    }}
+    }
+}
