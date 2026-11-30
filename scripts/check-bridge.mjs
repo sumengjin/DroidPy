@@ -201,6 +201,7 @@ assert.ok(systemBarCss.includes('var(--droidpy-statusbar-inset, 0px)'));
 assert.ok(systemBarCss.includes('var(--droidpy-navigationbar-inset, 0px)'));
 
 const termuxBridgeSource = await readFile('src/services/termuxBridge.ts', 'utf8');
+assert.ok(termuxBridgeSource.includes("hasPython: typeof res.hasPython === 'boolean' ? res.hasPython : !Boolean(res.embedded)"), 'legacy embedded health responses must not default missing Python to ready');
 const androidMainActivity = await readFile('android/app/src/main/java/org/droidpy/app/MainActivity.kt', 'utf8');
 const androidNativeBridge = await readFile('android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt', 'utf8');
 const androidBuilder = `${androidMainActivity}\n${androidNativeBridge}`;
