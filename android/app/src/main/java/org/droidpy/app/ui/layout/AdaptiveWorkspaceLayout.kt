@@ -2,7 +2,9 @@ package org.droidpy.app.ui.layout
 
 import android.content.res.Configuration
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -25,12 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import org.droidpy.app.ui.interaction.GestureCoordinator
-import org.droidpy.app.ui.interaction.GestureOwner
 import org.droidpy.app.ui.theme.DroidPySpace
 
 enum class DroidPyWorkspacePane { EDITOR, TERMINAL }
@@ -60,7 +59,6 @@ fun DroidPyAdaptiveWorkspace(
     modifier: Modifier = Modifier,
 ) {
     val configuration = LocalConfiguration.current
-    val gestures = remember { GestureCoordinator() }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -82,42 +80,24 @@ fun DroidPyAdaptiveWorkspace(
                 Box(Modifier.weight(localSplitRatio).fillMaxHeight()) {
                     editorContent()
                 }
+                val dividerDragState = androidx.compose.foundation.gestures.rememberDraggableState { delta ->
+                    localSplitRatio = adjustedWorkspaceSplitRatio(
+                        currentRatio = localSplitRatio,
+                        dragDeltaPx = delta,
+                        availablePaneWidthPx = availablePaneWidthPx,
+                    )
+                    latestOnSplitRatioChange(localSplitRatio)
+                }
                 Box(
                     modifier = Modifier
                         .width(DroidPySpace.touchTarget)
                         .fillMaxHeight()
-                        .pointerInput(availablePaneWidthPx, gestures) {
-                            detectDragGestures(
-                                onDragStart = {
-                                    if (gestures.tryAcquire(GestureOwner.DIVIDER)) {
-                                        committedRatio = localSplitRatio
-                                    }
-                                },
-                                onDragEnd = {
-                                    if (gestures.activeOwner == GestureOwner.DIVIDER) {
-                                        committedRatio = localSplitRatio
-                                        gestures.release(GestureOwner.DIVIDER)
-                                    }
-                                },
-                                onDragCancel = {
-                                    if (gestures.activeOwner == GestureOwner.DIVIDER) {
-                                        localSplitRatio = committedRatio
-                                        latestOnSplitRatioChange(committedRatio)
-                                        gestures.release(GestureOwner.DIVIDER)
-                                    }
-                                },
-                                onDrag = { change, dragAmount ->
-                                    if (gestures.activeOwner == GestureOwner.DIVIDER) {
-                                        localSplitRatio = adjustedWorkspaceSplitRatio(
-                                            currentRatio = localSplitRatio,
-                                            dragDeltaPx = dragAmount.x,
-                                            availablePaneWidthPx = availablePaneWidthPx,
-                                        )
-                                        latestOnSplitRatioChange(localSplitRatio)
-                                    }
-                                },
-                            )
-                        },
+                        .draggable(
+                            state = dividerDragState,
+                            orientation = Orientation.Horizontal,
+                            onDragStarted = { committedRatio = localSplitRatio },
+                            onDragStopped = { committedRatio = localSplitRatio },
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     // Keep the divider lane transparent so the shared 3D backdrop
