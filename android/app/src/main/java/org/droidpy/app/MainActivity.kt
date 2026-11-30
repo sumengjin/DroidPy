@@ -40,6 +40,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.ComposeView
@@ -760,6 +762,7 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 nativeSettingsPreferences.value = next
                 nativeSettingsOpen.value = true
+                workspaceNavigationState.showOverlay(WorkspaceOverlay.SETTINGS)
             }
         }
 
@@ -1606,6 +1609,7 @@ class MainActivity : AppCompatActivity() {
         val composeRoot = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
+                val nativeWorkspaceNavigation by workspaceNavigationState.snapshots.collectAsState()
                 DroidPyTheme(themeId = nativeSettingsPreferences.value.theme) {
                     SideEffect {
                         val useDarkIcons = !isDroidPyDarkPalette(nativeSettingsPreferences.value.theme)
@@ -1619,9 +1623,12 @@ class MainActivity : AppCompatActivity() {
                             factory = { webView },
                             modifier = Modifier.fillMaxSize()
                         )
-                        if (nativeSettingsOpen.value) {
+                        if (nativeSettingsOpen.value || nativeWorkspaceNavigation.overlay == WorkspaceOverlay.SETTINGS) {
                             NativeSettingsScreen(
-                                onClose = { nativeSettingsOpen.value = false },
+                                onClose = {
+                                    nativeSettingsOpen.value = false
+                                    workspaceNavigationState.showOverlay(WorkspaceOverlay.NONE)
+                                },
                                 modifier = Modifier.fillMaxSize(),
                                 locale = nativeSettingsPreferences.value.locale
                             ) { category ->
