@@ -1,12 +1,17 @@
 package org.droidpy.app.ui.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -36,7 +41,7 @@ private suspend fun packagePost(endpoint: String, token: String, path: String, b
                 } catch (_: Exception) {
                     null
                 } ?: raw.takeIf { it.isNotBlank() } ?: "Request failed"
-                error("HTTP $code: $detail")
+                error("HTTP " + code + ": " + detail)
             }
             raw
         } finally { c.disconnect() }
@@ -54,12 +59,14 @@ private suspend fun packageHealth(endpoint: String, token: String): JSONObject =
             val code = c.responseCode
             val stream = if (code in 200..299) c.inputStream else c.errorStream
             val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: "{}"
-            if (code !in 200..299) error("HTTP $code: $raw")
+            if (code !in 200..299) error("HTTP " + code + ": " + raw)
             JSONObject(raw)
         } finally { c.disconnect() }
     }
 
 private fun quotePackage(value: String) = "'" + value.replace("'", "'\\''") + "'"
+
+private val packageNamePattern = Regex("[A-Za-z0-9][A-Za-z0-9_.+:-]{0,127}")
 
 private fun JSONObject.readNames(key: String): List<String> {
     val array = optJSONArray(key) ?: return emptyList()
@@ -89,6 +96,7 @@ fun NativePackageManagerScreen(
     var aptPackages by remember { mutableStateOf(emptyList<String>()) }
     var pipPackages by remember { mutableStateOf(emptyList<String>()) }
     var confirmRemove by remember { mutableStateOf(false) }
+    var showOutput by remember { mutableStateOf(true) }
 
     suspend fun refreshInventory() {
         loading = true
@@ -100,133 +108,372 @@ fun NativePackageManagerScreen(
             aptPackages = info.readNames("installedPkgPackages").sortedBy { it.lowercase() }
             pipPackages = info.readNames("installedPipPackages").sortedBy { it.lowercase() }
         } catch (e: Exception) {
-            output = (if (zh) "環境讀取失敗：" else "Environment read failed: ") + (e.message ?: "Unknown error")
+            output = (if (zh) "環境讀取失敗：" else "Environment read failed: ") +
+                (e.message ?: "Unknown error")
+            showOutput = true
         } finally { loading = false }
     }
 
     suspend fun runOperation(path: String, body: JSONObject, label: String) {
         if (busy) return
         busy = true
+        showOutput = true
         try {
-            output = packagePost(endpoint, token, path, body)
-            output = label + "\n" + output
+            output = label + "\n" + packagePost(endpoint, token, path, body)
             refreshInventory()
         } catch (e: Exception) {
-            output = (if (zh) "操作失敗：" else "Operation failed: ") + (e.message ?: "Unknown error")
+            output = (if (zh) "操作失敗：" else "Operation failed: ") +
+                (e.message ?: "Unknown error")
         } finally { busy = false }
     }
 
     LaunchedEffect(endpoint, token) { refreshInventory() }
     BackHandler(onBack = onClose)
 
-    Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(if (zh) "原生套件管理" else "Native package manager", style = MaterialTheme.typography.titleLarge)
-            Text(
-                if (zh) "APT 使用 Termux 套件來源；PyPI 安裝與更新使用 DroidPy 的 Android／Python 相容性規則。"
-                else "APT uses Termux repositories. PyPI installs and upgrades use DroidPy Android/Python compatibility rules.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(if (zh) "執行環境" else "Runtime", style = MaterialTheme.typography.titleMedium)
-                    Text("Python: " + pythonVersion + "  ·  " + (if (zh) "架構" else "Architecture") + ": " + arch)
+    val installed = if (source == "apt") aptPackages else pipPackages
+    val filteredInstalled = remember(installed, search) {
+        if (search.isBlank()) installed
+        else installed.filter { it.contains(search.trim(), ignoreCase = true) }
+    }
+    val validPackage = packageName.trim().matches(packageNamePattern)
+
+    Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize()) {
+            // Native app bar: a clear back action and a single, predictable refresh action.
+            Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
+                Row(
+                    Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 60.dp)
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onClose, enabled = !busy) {
+                        Text(if (zh) "返回" else "Back")
+                    }
+                    Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                        Text(
+                            if (zh) "套件管理" else "Package manager",
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            if (zh) "管理 Android 執行環境中的套件" else "Manage packages in the Android runtime",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                    TextButton(
+                        enabled = !busy && !loading,
+                        onClick = { scope.launch { refreshInventory() } }
+                    ) { Text(if (loading) "…" else if (zh) "重新整理" else "Refresh") }
+                }
+            }
+
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // Compact runtime status card, using the active theme's native Material surface.
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    shape = RoundedCornerShape(20.dp)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                if (zh) "執行環境" else "Runtime",
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            AssistChip(
+                                onClick = {},
+                                enabled = false,
+                                label = {
+                                    Text(
+                                        if (hasPython) {
+                                            if (zh) "Python 就緒" else "Python ready"
+                                        } else {
+                                            if (zh) "尚未就緒" else "Not ready"
+                                        }
+                                    )
+                                }
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Python", style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(pythonVersion, style = MaterialTheme.typography.bodyLarge)
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(if (zh) "裝置架構" else "Architecture",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(arch, style = MaterialTheme.typography.bodyLarge)
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(if (zh) "已安裝" else "Installed",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(installed.size.toString(), style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (zh) "套件來源" else "Package source",
+                        style = MaterialTheme.typography.titleMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = source == "apt",
+                            onClick = { if (!busy) { source = "apt"; search = "" } },
+                            label = { Text("APT / pkg") }
+                        )
+                        FilterChip(
+                            selected = source == "pip",
+                            onClick = { if (!busy) { source = "pip"; search = "" } },
+                            label = { Text("PyPI / pip") }
+                        )
+                    }
                     Text(
-                        if (hasPython) (if (zh) "Python 已就緒" else "Python is ready")
-                        else (if (zh) "尚未偵測到可執行的 Python" else "Executable Python was not detected"),
+                        if (source == "apt") {
+                            if (zh) "使用 Termux 官方套件來源。" else "Uses the Termux package repositories."
+                        } else {
+                            if (zh) "使用 PyPI，並套用 DroidPy 的 Android／Python 相容性規則。" else
+                                "Uses PyPI with DroidPy Android/Python compatibility rules."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedButton(enabled = !busy && !loading, onClick = { scope.launch { refreshInventory() } }) {
-                        Text(if (loading) (if (zh) "讀取中…" else "Loading…") else (if (zh) "重新整理清單" else "Refresh list"))
-                    }
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = source == "apt", onClick = { if (!busy) source = "apt" }, label = { Text("APT / pkg") })
-                FilterChip(selected = source == "pip", onClick = { if (!busy) source = "pip" }, label = { Text("PyPI / pip") })
-            }
-            OutlinedTextField(
-                value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
-                enabled = !busy, singleLine = true, label = { Text(if (zh) "搜尋套件" else "Search packages") }
-            )
-            Button(
-                enabled = !busy && search.trim().matches(Regex("[A-Za-z0-9][A-Za-z0-9_.+:-]{0,127}")),
-                onClick = {
-                    val name = search.trim()
-                    scope.launch {
-                        busy = true
-                        output = try {
-                            val command = if (source == "apt") "pkg search " + quotePackage(name)
-                                else "python -m pip index versions " + quotePackage(name)
-                            packagePost(endpoint, token, "/shell", JSONObject().put("command", command))
-                        } catch (e: Exception) { e.message ?: "Request failed" }
-                        busy = false
-                    }
-                }
-            ) { Text(if (zh) "搜尋" else "Search") }
 
-            Text(if (zh) "已安裝套件" else "Installed packages", style = MaterialTheme.typography.titleMedium)
-            val installed = if (source == "apt") aptPackages else pipPackages
-            Text((if (zh) "共 " else "Total: ") + installed.size + (if (zh) " 個" else ""))
-            if (loading && installed.isEmpty()) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-            } else if (installed.isEmpty()) {
-                Text(if (zh) "目前沒有可顯示的套件，或清單尚未載入。" else "No packages to display, or inventory is not loaded.")
-            } else {
-                installed.take(120).forEach { item ->
-                    TextButton(enabled = !busy, onClick = { packageName = item.substringBefore("==").trim() }) {
-                        Text(item, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium)
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (zh) "搜尋套件" else "Find packages",
+                        style = MaterialTheme.typography.titleMedium)
+                    OutlinedTextField(
+                        value = search,
+                        onValueChange = { search = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !busy,
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        label = { Text(if (zh) "套件名稱或關鍵字" else "Package name or keyword") },
+                        trailingIcon = {
+                            if (search.isNotEmpty()) {
+                                TextButton(onClick = { search = "" }, enabled = !busy) {
+                                    Text(if (zh) "清除" else "Clear")
+                                }
+                            }
+                        }
+                    )
+                    Button(
+                        enabled = !busy && search.trim().matches(packageNamePattern),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        onClick = {
+                            val name = search.trim()
+                            scope.launch {
+                                busy = true
+                                showOutput = true
+                                output = if (zh) "正在搜尋套件…" else "Searching packages…"
+                                try {
+                                    val command = if (source == "apt") {
+                                        "pkg search " + quotePackage(name)
+                                    } else {
+                                        "python -m pip index versions " + quotePackage(name)
+                                    }
+                                    output = packagePost(endpoint, token, "/shell",
+                                        JSONObject().put("command", command))
+                                } catch (e: Exception) {
+                                    output = e.message ?: "Request failed"
+                                } finally { busy = false }
+                            }
+                        }
+                    ) { Text(if (zh) "搜尋來源套件庫" else "Search repository") }
                 }
-                if (installed.size > 120) Text(if (zh) "僅顯示前 120 項。" else "Showing first 120 entries.")
-            }
 
-            OutlinedTextField(
-                value = packageName, onValueChange = { packageName = it }, modifier = Modifier.fillMaxWidth(),
-                enabled = !busy, singleLine = true, label = { Text(if (zh) "套件名稱" else "Package name") }
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    enabled = !busy && packageName.trim().matches(Regex("[A-Za-z0-9][A-Za-z0-9_.+:-]{0,127}")),
-                    onClick = {
-                        val name = packageName.trim()
-                        scope.launch {
-                            runOperation(
-                                "/install-stream",
-                                JSONObject().put("mode", if (source == "apt") "pkg" else "pip").put("target", name).put("trustedHost", trustedHost),
-                                if (zh) "安裝結果" else "Install result"
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (zh) "已安裝套件" else "Installed packages",
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            filteredInstalled.size.toString() + (if (zh) " 項" else " items"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (loading && installed.isEmpty()) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    } else if (filteredInstalled.isEmpty()) {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Text(
+                                if (installed.isEmpty()) {
+                                    if (zh) "尚無已安裝套件，或清單仍在載入。" else "No installed packages, or inventory is still loading."
+                                } else {
+                                    if (zh) "沒有符合搜尋條件的套件。" else "No installed packages match this search."
+                                },
+                                Modifier.fillMaxWidth().padding(16.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    } else {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            Column {
+                                filteredInstalled.take(120).forEachIndexed { index, item ->
+                                    Row(
+                                        Modifier.fillMaxWidth()
+                                            .clickable(enabled = !busy) {
+                                                packageName = item.substringBefore("==").trim()
+                                            }
+                                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                item.substringBefore("=="),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (item.contains("==")) {
+                                                Text(
+                                                    item.substringAfter("=="),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            if (zh) "選取" else "Select",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    if (index != filteredInstalled.lastIndex && index != 119) {
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                                    }
+                                }
+                            }
+                        }
+                        if (filteredInstalled.size > 120) {
+                            Text(
+                                if (zh) "目前顯示前 120 項；可使用上方搜尋縮小範圍。" else
+                                    "Showing the first 120 entries. Use search to narrow the list.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-                ) { Text(if (zh) "安裝" else "Install") }
-                OutlinedButton(
-                    enabled = !busy && packageName.trim().matches(Regex("[A-Za-z0-9][A-Za-z0-9_.+:-]{0,127}")),
-                    onClick = {
-                        val name = packageName.trim()
-                        scope.launch {
-                            runOperation(
-                                "/install-stream",
-                                JSONObject().put("mode", if (source == "apt") "pkg-upgrade" else "pip-upgrade").put("target", name).put("trustedHost", trustedHost),
-                                if (zh) "更新結果" else "Upgrade result"
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (zh) "套件操作" else "Package actions",
+                        style = MaterialTheme.typography.titleMedium)
+                    OutlinedTextField(
+                        value = packageName,
+                        onValueChange = { packageName = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !busy,
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        label = { Text(if (zh) "套件名稱" else "Package name") },
+                        supportingText = {
+                            Text(if (zh) "可從已安裝清單點選，也可直接輸入套件名稱。" else
+                                "Select an installed package above or enter a package name.")
+                        }
+                    )
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            enabled = !busy && validPackage,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            onClick = {
+                                val name = packageName.trim()
+                                scope.launch {
+                                    runOperation(
+                                        "/install-stream",
+                                        JSONObject().put("mode", if (source == "apt") "pkg" else "pip")
+                                            .put("target", name).put("trustedHost", trustedHost),
+                                        if (zh) "安裝結果" else "Install result"
+                                    )
+                                }
+                            }
+                        ) { Text(if (zh) "安裝" else "Install") }
+                        OutlinedButton(
+                            enabled = !busy && validPackage,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            onClick = {
+                                val name = packageName.trim()
+                                scope.launch {
+                                    runOperation(
+                                        "/install-stream",
+                                        JSONObject().put("mode", if (source == "apt") "pkg-upgrade" else "pip-upgrade")
+                                            .put("target", name).put("trustedHost", trustedHost),
+                                        if (zh) "更新結果" else "Upgrade result"
+                                    )
+                                }
+                            }
+                        ) { Text(if (zh) "更新" else "Upgrade") }
+                    }
+                    OutlinedButton(
+                        enabled = !busy && validPackage,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
+                        onClick = { confirmRemove = true }
+                    ) { Text(if (zh) "移除所選套件" else "Remove selected package") }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (zh) "操作結果" else "Operation details",
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = { showOutput = !showOutput }) {
+                            Text(if (showOutput) (if (zh) "收合" else "Hide") else (if (zh) "展開" else "Show"))
+                        }
+                    }
+                    if (busy) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text(if (zh) "套件操作進行中，請稍候…" else "Package operation in progress…",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    if (showOutput) {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Text(
+                                output.ifBlank { if (zh) "尚無操作記錄。" else "No operation output yet." },
+                                Modifier.fillMaxWidth().padding(14.dp),
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-                ) { Text(if (zh) "更新" else "Upgrade") }
-                OutlinedButton(
-                    enabled = !busy && packageName.trim().matches(Regex("[A-Za-z0-9][A-Za-z0-9_.+:-]{0,127}")),
-                    onClick = { confirmRemove = true }
-                ) { Text(if (zh) "移除" else "Remove") }
-            }
-            if (busy) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                CircularProgressIndicator()
-                Text(if (zh) "套件操作進行中…" else "Package operation in progress…")
-            }
-            Text(if (zh) "操作輸出" else "Operation output", style = MaterialTheme.typography.titleMedium)
-            Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
-                Text(output, Modifier.fillMaxWidth().padding(12.dp), style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(Modifier.height(12.dp))
             }
         }
     }
@@ -235,20 +482,31 @@ fun NativePackageManagerScreen(
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
             title = { Text(if (zh) "確認移除套件" else "Confirm package removal") },
-            text = { Text(if (zh) "確定要移除「" + packageName + "」嗎？這可能影響相依套件。" else "Remove '" + packageName + "'? This may affect dependent packages.") },
+            text = {
+                Text(
+                    if (zh) "確定要移除「" + packageName.trim() + "」嗎？這可能影響其他套件的相依關係。"
+                    else "Remove '" + packageName.trim() + "'? This may affect dependent packages."
+                )
+            },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmRemove = false
-                    val safeName = quotePackage(packageName.trim())
-                    val command = if (source == "apt") "pkg uninstall -y " + safeName
-                        else "python -m pip uninstall -y " + safeName
-                    scope.launch {
-                        runOperation("/shell", JSONObject().put("command", command), if (zh) "移除結果" else "Removal result")
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        confirmRemove = false
+                        val safeName = quotePackage(packageName.trim())
+                        val command = if (source == "apt") "pkg uninstall -y " + safeName
+                            else "python -m pip uninstall -y " + safeName
+                        scope.launch {
+                            runOperation("/shell", JSONObject().put("command", command),
+                                if (zh) "移除結果" else "Removal result")
+                        }
                     }
-                }) { Text(if (zh) "確認移除" else "Remove") }
+                ) { Text(if (zh) "確認移除" else "Remove") }
             },
             dismissButton = {
-                TextButton(onClick = { confirmRemove = false }) { Text(if (zh) "取消" else "Cancel") }
+                TextButton(onClick = { confirmRemove = false }) {
+                    Text(if (zh) "取消" else "Cancel")
+                }
             }
         )
     }
