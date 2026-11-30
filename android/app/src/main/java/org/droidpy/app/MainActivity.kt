@@ -145,6 +145,7 @@ class MainActivity : AppCompatActivity() {
         nativeSettingsOpen.value = false
         val overlay = when (route) {
             "workspace" -> WorkspaceOverlay.WORKSPACE_FILES
+            "files" -> WorkspaceOverlay.FILE_BROWSER
             "native-editor-prototype" -> WorkspaceOverlay.NATIVE_EDITOR
             "terminal" -> WorkspaceOverlay.NATIVE_TERMINAL
             "packages" -> WorkspaceOverlay.PACKAGE_MANAGER
@@ -159,6 +160,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun nativeWorkspaceRoute(overlay: WorkspaceOverlay): String? = when (overlay) {
         WorkspaceOverlay.WORKSPACE_FILES -> "workspace"
+        WorkspaceOverlay.FILE_BROWSER -> "files"
         WorkspaceOverlay.NATIVE_EDITOR -> "native-editor-prototype"
         WorkspaceOverlay.NATIVE_TERMINAL -> "terminal"
         WorkspaceOverlay.PACKAGE_MANAGER -> "packages"
@@ -1716,7 +1718,8 @@ class MainActivity : AppCompatActivity() {
                                     onOpenManager = { section ->
                                         showNativeWorkspaceRoute(when (section) {
                                             "termux", "python" -> "python"
-                                            "files", "android", "storage" -> "storage"
+                                            "files" -> "files"
+                                            "android", "storage" -> "storage"
                                             "settings", "about" -> "about"
                                             "workspace" -> "workspace"
                                             "terminal" -> "terminal"
@@ -1750,11 +1753,29 @@ class MainActivity : AppCompatActivity() {
                         }
                         val nativeManagerRoute = nativeWorkspaceRoute(nativeWorkspaceNavigation.overlay)
                         when (nativeManagerRoute) {
-                            "workspace", "native-editor-prototype", "terminal" -> DroidPyAdaptiveWorkspace(
-                                activePane = when (nativeManagerRoute) {
-                                    "workspace" -> DroidPyWorkspacePane.FILES
-                                    "terminal" -> DroidPyWorkspacePane.TERMINAL
-                                    else -> DroidPyWorkspacePane.EDITOR
+                            "workspace" -> NativeWorkspaceFilesScreen(
+                                snapshotFile = File(filesDir, LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE),
+                                liveSnapshotJson = nativeWorkspaceSnapshotJson.value,
+                                liveSnapshotRevision = nativeWorkspaceSnapshotRevision.value,
+                                selectionStatus = nativeWorkspaceSelectionStatus.value,
+                                onSelectFile = ::requestNativeWorkspaceFileSelection,
+                                onOpenNativeEditor = { file ->
+                                    nativeEditorReturnSection.value = "workspace"
+                                    nativeEditorPrototypeFile.value = file
+                                    nativeEditorCurrentDraft.value = NativeEditorDraft.from(file)
+                                    nativeEditorRestoredDraft.value = null
+                                    nativeEditorSaveStatus.value = null
+                                    showNativeWorkspaceRoute("native-editor-prototype")
+                                },
+                                locale = nativeSettingsPreferences.value.locale,
+                                onClose = { showNativeWorkspaceRoute(null) },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            "native-editor-prototype", "terminal" -> DroidPyAdaptiveWorkspace(
+                                activePane = if (nativeManagerRoute == "terminal") {
+                                    DroidPyWorkspacePane.TERMINAL
+                                } else {
+                                    DroidPyWorkspacePane.EDITOR
                                 },
                                 editorContent = {
                                     NativeEditorWorkspaceContent(Modifier.fillMaxSize())
@@ -1762,30 +1783,21 @@ class MainActivity : AppCompatActivity() {
                                 terminalContent = {
                                     NativeTerminalWorkspaceContent(Modifier.fillMaxSize())
                                 },
-                                filesContent = {
-                                    NativeWorkspaceFilesScreen(
-                                        snapshotFile = File(filesDir, LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE),
-                                        liveSnapshotJson = nativeWorkspaceSnapshotJson.value,
-                                        liveSnapshotRevision = nativeWorkspaceSnapshotRevision.value,
-                                        selectionStatus = nativeWorkspaceSelectionStatus.value,
-                                        onSelectFile = ::requestNativeWorkspaceFileSelection,
-                                        onOpenNativeEditor = { file ->
-                                            nativeEditorReturnSection.value = "workspace"
-                                            nativeEditorPrototypeFile.value = file
-                                            nativeEditorCurrentDraft.value = NativeEditorDraft.from(file)
-                                            nativeEditorRestoredDraft.value = null
-                                            nativeEditorSaveStatus.value = null
-                                            showNativeWorkspaceRoute("native-editor-prototype")
-                                        },
-                                        locale = nativeSettingsPreferences.value.locale,
-                                        onClose = { showNativeWorkspaceRoute(null) },
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                },
-                                splitEnabled = nativeManagerRoute != "workspace" &&
-                                    nativeWorkspaceNavigation.splitEnabled,
+                                splitEnabled = nativeWorkspaceNavigation.splitEnabled,
                                 splitRatio = nativeWorkspaceNavigation.splitRatio,
                                 onSplitRatioChange = { workspaceNavigationState.setSplitRatio(it) },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            "files" -> NativeStorageManagerScreen(
+                                endpoint = "http://127.0.0.1:${bridgePort}",
+                                token = bridgeToken,
+                                locale = nativeSettingsPreferences.value.locale,
+                                onClose = { showNativeWorkspaceRoute(null) },
+                                onRequestPermission = { requestExternalStoragePermissionIfNeeded(force = true) },
+                                refreshKey = storagePermissionRefreshKey.value,
+                                initialPath = "",
+                                screenTitle = if (nativeSettingsPreferences.value.locale.startsWith("zh")) "檔案" else "Files",
+                                showStorageTools = false,
                                 modifier = Modifier.fillMaxSize()
                             )
                             "packages" -> NativePackageManagerScreen(
