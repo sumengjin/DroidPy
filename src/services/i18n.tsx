@@ -1953,7 +1953,7 @@ const ja: Record<TranslationKey, string> = {
   tmx_env_external: '外部 Termux',
   tmx_py_ready: 'Python 準備完了',
   tmx_py_missing: 'Python は未導入です。初回実行またはパッケージ導入時に自動インストールされます。',
-  tmx_py_unknown: 'Python の状態は未確認です。初回実行前に環境を確認します。'
+  tmx_py_unknown: 'Python の状態は未確認です。初回実行前に環境を確認します。',
 
   set_lang_title: '表示言語',
   set_lang_desc: 'DroidPy の表示言語を切り替えます',
