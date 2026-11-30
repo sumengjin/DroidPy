@@ -197,6 +197,10 @@ export interface DroidPyNativeBridge {
   readPersistedState?: () => string;
   readScriptBackups?: () => string;
   writeScriptBackups?: (json: string) => boolean;
+  createScriptBackup?: (filesJson: string, label: string, reason: 'manual' | 'pre-restore' | 'import', createdAtMillis: number) => string;
+  deleteScriptBackup?: (id: string) => string;
+  importScriptBackup?: (rawJson: string, importedAtMillis: number) => string;
+  exportScriptBackup?: (id: string, exportedAtMillis: number) => string;
   writePersistedState?: (json: string) => void;
   syncNativeWorkspaceSnapshot?: (json: string) => boolean;
   persistNativeWorkspaceSnapshot?: (json: string) => boolean;
