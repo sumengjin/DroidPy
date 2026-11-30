@@ -21,11 +21,11 @@ import com.termux.view.TerminalView
  */
 class DroidPyTerminalView(context: Context) : TerminalView(context, null) {
     private fun writeToPty(text: String, source: String): Boolean {
-        val session: TerminalSession = currentSession ?: run {
+        val session: TerminalSession = getCurrentSession() ?: run {
             Log.w(TAG, "input dropped: no attached terminal session source=$source")
             return false
         }
-        val pid = session.pid
+        val pid = session.getPid()
         if (pid <= 0) {
             Log.w(TAG, "input dropped: PTY not ready pid=$pid source=$source")
             return false
@@ -41,12 +41,12 @@ class DroidPyTerminalView(context: Context) : TerminalView(context, null) {
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
         outAttrs.inputType = InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN
-        Log.i(TAG, "creating direct PTY input connection sessionReady=${currentSession?.pid?.let { it > 0 } == true}")
+        Log.i(TAG, "creating direct PTY input connection sessionReady=${getCurrentSession()?.getPid()?.let { it > 0 } == true}")
         return object : BaseInputConnection(this, true) {
             override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
                 super.commitText(text, newCursorPosition)
                 val accepted = writeToPty(text?.toString().orEmpty(), "commitText")
-                editable.clear()
+                getEditable().clear()
                 return accepted
             }
 
