@@ -104,6 +104,26 @@ class WorkspaceNavigationState(initial: WorkspaceNavigationSnapshot = WorkspaceN
     @Synchronized
     fun handleBack(): BackDisposition {
         val old = snapshot
+        if (old.overlay == WorkspaceOverlay.FILE_BROWSER && old.phoneDestination == WorkspaceDestination.FILES) {
+            if (old.profile != WorkspaceProfile.TABLET_LANDSCAPE && old.phoneHistory.isNotEmpty()) {
+                mutableSnapshot.value = old.copy(
+                    overlay = WorkspaceOverlay.NONE,
+                    phoneDestination = old.phoneHistory.last(),
+                    phoneHistory = old.phoneHistory.dropLast(1)
+                )
+                return BackDisposition.POP_PHONE_HISTORY
+            }
+            if (old.profile != WorkspaceProfile.TABLET_LANDSCAPE) {
+                mutableSnapshot.value = old.copy(
+                    overlay = WorkspaceOverlay.NONE,
+                    phoneDestination = WorkspaceDestination.EDITOR,
+                    phoneHistory = emptyList()
+                )
+                return BackDisposition.RETURN_TO_EDITOR
+            }
+            mutableSnapshot.value = old.copy(overlay = WorkspaceOverlay.NONE)
+            return BackDisposition.CLOSE_OVERLAY
+        }
         if (old.overlay != WorkspaceOverlay.NONE) {
             mutableSnapshot.value = old.copy(overlay = WorkspaceOverlay.NONE)
             return BackDisposition.CLOSE_OVERLAY
