@@ -192,6 +192,7 @@ class MainActivity : AppCompatActivity() {
                 },
                 modifier = modifier,
                 fontSizeSp = nativeSettingsPreferences.value.fontSize,
+                workspaceTransparency = nativeSettingsPreferences.value.workspaceTransparency,
                 tabSize = nativeSettingsPreferences.value.tabSize,
                 showSymbolBar = nativeSettingsPreferences.value.showSymbolBar,
                 wordWrap = nativeSettingsPreferences.value.wordWrap
@@ -213,7 +214,8 @@ class MainActivity : AppCompatActivity() {
                 token = bridgeToken,
                 locale = nativeSettingsPreferences.value.locale,
                 onClose = { showNativeWorkspaceRoute(null) },
-                modifier = modifier
+                modifier = modifier,
+                workspaceTransparency = nativeSettingsPreferences.value.workspaceTransparency
             )
         }
     }
