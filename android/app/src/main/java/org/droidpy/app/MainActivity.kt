@@ -119,7 +119,6 @@ class MainActivity : AppCompatActivity() {
     private var lastBackPressedAt: Long = 0L
     private val workspaceNavigationState by lazy { WorkspaceNavigationState() }
     private val nativeSettingsOpen = mutableStateOf(false)
-    private val nativeManagerSection = mutableStateOf<String?>(null)
     private val nativeSettingsPreferences = mutableStateOf(NativeEditorPreferences())
     private val storagePermissionRefreshKey = mutableStateOf(0)
     private val nativeUpdaterDownloadState = mutableStateOf(NativeUpdaterDownloadState())
@@ -138,6 +137,33 @@ class MainActivity : AppCompatActivity() {
     private var nativeEditorSaveRequestId = 0L
     private val nativeWorkspaceSelectionStatus = mutableStateOf<String?>(null)
     private var nativeWorkspaceSelectionRequestId = 0L
+
+    private fun showNativeWorkspaceRoute(route: String?) {
+        val overlay = when (route) {
+            "workspace" -> WorkspaceOverlay.WORKSPACE_FILES
+            "native-editor-prototype" -> WorkspaceOverlay.NATIVE_EDITOR
+            "terminal" -> WorkspaceOverlay.NATIVE_TERMINAL
+            "packages" -> WorkspaceOverlay.PACKAGE_MANAGER
+            "python" -> WorkspaceOverlay.PYTHON_ENVIRONMENT
+            "storage" -> WorkspaceOverlay.STORAGE_MANAGER
+            "about" -> WorkspaceOverlay.ABOUT
+            "updater" -> WorkspaceOverlay.UPDATER
+            else -> WorkspaceOverlay.NONE
+        }
+        workspaceNavigationState.showOverlay(overlay)
+    }
+
+    private fun nativeWorkspaceRoute(overlay: WorkspaceOverlay): String? = when (overlay) {
+        WorkspaceOverlay.WORKSPACE_FILES -> "workspace"
+        WorkspaceOverlay.NATIVE_EDITOR -> "native-editor-prototype"
+        WorkspaceOverlay.NATIVE_TERMINAL -> "terminal"
+        WorkspaceOverlay.PACKAGE_MANAGER -> "packages"
+        WorkspaceOverlay.PYTHON_ENVIRONMENT -> "python"
+        WorkspaceOverlay.STORAGE_MANAGER -> "storage"
+        WorkspaceOverlay.ABOUT -> "about"
+        WorkspaceOverlay.UPDATER -> "updater"
+        else -> null
+    }
 
     private fun persistNativeEditorDraft(draft: NativeEditorDraft) {
         stateIoExecutor.execute {
@@ -216,7 +242,7 @@ class MainActivity : AppCompatActivity() {
                         appendActivityLog("NativeEditor", "Restored draft; workspace snapshot could not be verified")
                     }
                 }
-                nativeManagerSection.value = "native-editor-prototype"
+                showNativeWorkspaceRoute("native-editor-prototype")
             }
         }
     }
@@ -791,7 +817,7 @@ class MainActivity : AppCompatActivity() {
                     nativeEditorCurrentDraft.value = NativeEditorDraft.from(activeFile)
                     nativeEditorRestoredDraft.value = null
                     nativeEditorSaveStatus.value = null
-                    nativeManagerSection.value = "native-editor-prototype"
+                    showNativeWorkspaceRoute("native-editor-prototype")
                     appendActivityLog("NativeEditor", "Opened active workspace file from the main editor")
                 }
             }
@@ -860,7 +886,7 @@ class MainActivity : AppCompatActivity() {
                 if (requestId != nativeWorkspaceSelectionRequestId.toString()) return@runOnUiThread
                 nativeWorkspaceSelectionStatus.value = if (success) "success" else "failed"
                 if (success && selectedFileId.isNotBlank()) {
-                    nativeManagerSection.value = null
+                    showNativeWorkspaceRoute(null)
                     nativeSettingsOpen.value = false
                 }
             }
@@ -1637,7 +1663,7 @@ class MainActivity : AppCompatActivity() {
                                     preferences = nativeSettingsPreferences.value,
                                     locale = nativeSettingsPreferences.value.locale,
                                     onOpenManager = { section ->
-                                        nativeManagerSection.value = when (section) {
+                                        showNativeWorkspaceRoute(when (section) {
                                             "termux", "python" -> "python"
                                             "files", "android", "storage" -> "storage"
                                             "settings", "about" -> "about"
@@ -1645,7 +1671,7 @@ class MainActivity : AppCompatActivity() {
                                             "terminal" -> "terminal"
                                             "packages" -> "packages"
                                             else -> null
-                                        }
+                                        })
                                     },
                                     onPreferencesChange = { next ->
                                         nativeSettingsPreferences.value = next
@@ -1671,7 +1697,8 @@ class MainActivity : AppCompatActivity() {
                                 )
                             }
                         }
-                        when (nativeManagerSection.value) {
+                        val nativeManagerRoute = nativeWorkspaceRoute(nativeWorkspaceNavigation.overlay)
+                        when (nativeManagerRoute) {
                             "workspace" -> NativeWorkspaceFilesScreen(
                                 snapshotFile = File(filesDir, LegacyWorkspaceStorageKeys.IDE_SNAPSHOT_FILE),
                                 liveSnapshotJson = nativeWorkspaceSnapshotJson.value,
@@ -1684,10 +1711,10 @@ class MainActivity : AppCompatActivity() {
                                     nativeEditorCurrentDraft.value = NativeEditorDraft.from(file)
                                     nativeEditorRestoredDraft.value = null
                                     nativeEditorSaveStatus.value = null
-                                    nativeManagerSection.value = "native-editor-prototype"
+                                    showNativeWorkspaceRoute("native-editor-prototype")
                                 },
                                 locale = nativeSettingsPreferences.value.locale,
-                                onClose = { nativeManagerSection.value = null },
+                                onClose = { showNativeWorkspaceRoute(null) },
                                 modifier = Modifier.fillMaxSize()
                             )
                             "native-editor-prototype" -> nativeEditorPrototypeFile.value?.let { file ->
@@ -1704,7 +1731,7 @@ class MainActivity : AppCompatActivity() {
                                         clearNativeEditorDraftJournal()
                                         nativeEditorRestoredDraft.value = null
                                         nativeEditorSaveStatus.value = null
-                                        nativeManagerSection.value = nativeEditorReturnSection.value
+                                        showNativeWorkspaceRoute(nativeEditorReturnSection.value)
                                         nativeEditorReturnSection.value = null
                                     },
                                     modifier = Modifier.fillMaxSize(),
@@ -1720,7 +1747,7 @@ class MainActivity : AppCompatActivity() {
                                     endpoint = "http://127.0.0.1:${bridgePort}",
                                     token = bridgeToken,
                                     locale = nativeSettingsPreferences.value.locale,
-                                    onClose = { nativeManagerSection.value = null },
+                                    onClose = { showNativeWorkspaceRoute(null) },
                                     modifier = Modifier.fillMaxSize()
                                 )
                             } ?: Text("Termux bridge is not ready")
@@ -1729,21 +1756,21 @@ class MainActivity : AppCompatActivity() {
                                 token = bridgeToken,
                                 locale = nativeSettingsPreferences.value.locale,
                                 trustedHost = nativeSettingsPreferences.value.pipTrustedHostEmergency,
-                                onClose = { nativeManagerSection.value = null },
+                                onClose = { showNativeWorkspaceRoute(null) },
                                 modifier = Modifier.fillMaxSize()
                             )
                             "python" -> NativePythonEnvironmentScreen(
                                 endpoint = "http://127.0.0.1:${bridgePort}",
                                 token = bridgeToken,
                                 locale = nativeSettingsPreferences.value.locale,
-                                onClose = { nativeManagerSection.value = null },
+                                onClose = { showNativeWorkspaceRoute(null) },
                                 modifier = Modifier.fillMaxSize()
                             )
                             "storage" -> NativeStorageManagerScreen(
                                 endpoint = "http://127.0.0.1:${bridgePort}",
                                 token = bridgeToken,
                                 locale = nativeSettingsPreferences.value.locale,
-                                onClose = { nativeManagerSection.value = null },
+                                onClose = { showNativeWorkspaceRoute(null) },
                                 onRequestPermission = { requestExternalStoragePermissionIfNeeded(force = true) },
                                 refreshKey = storagePermissionRefreshKey.value,
                                 modifier = Modifier.fillMaxSize()
@@ -1751,8 +1778,8 @@ class MainActivity : AppCompatActivity() {
                             "about" -> NativeAboutScreen(
                                 versionName = getAppVersionName(),
                                 locale = nativeSettingsPreferences.value.locale,
-                                onClose = { nativeManagerSection.value = null },
-                                onOpenUpdater = { nativeManagerSection.value = "updater" },
+                                onClose = { showNativeWorkspaceRoute(null) },
+                                onOpenUpdater = { showNativeWorkspaceRoute("updater") },
                                 modifier = Modifier.fillMaxSize()
                             )
                             "updater" -> NativeUpdaterScreen(
@@ -1762,7 +1789,7 @@ class MainActivity : AppCompatActivity() {
                                 onDownloadApk = { url, name, sha256, sizeBytes ->
                                     NativeDownloadBridge().downloadAndInstallApkVerified(url, name, sha256, sizeBytes)
                                 },
-                                onClose = { nativeManagerSection.value = "about" },
+                                onClose = { showNativeWorkspaceRoute("about") },
                                 locale = nativeSettingsPreferences.value.locale,
                                 modifier = Modifier.fillMaxSize()
                             )
