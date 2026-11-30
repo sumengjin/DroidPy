@@ -3594,8 +3594,8 @@ export default function App() {
                   </button>
                 </div>
               </div>
-              <div className="flex items-center gap-2 px-2 h-8 bg-transparent shrink-0">
-                <span className="tabular-nums text-xs text-[var(--ide-text-muted)] font-mono truncate">
+              <div className="flex items-center justify-end px-2 h-6 bg-transparent shrink-0">
+                <span className="tabular-nums text-[11px] text-[var(--ide-text-muted)] font-mono truncate">
                   {t('status_cursor', { line: cursorPos.line, col: cursorPos.col })}
                 </span>
               </div>
