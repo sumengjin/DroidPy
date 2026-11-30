@@ -48,6 +48,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import org.droidpy.app.EmbeddedTermuxBridge
 import org.droidpy.app.ui.theme.DroidPySpace
+import org.droidpy.app.ui.theme.workspaceSurfaceColor
 
 private suspend fun terminalControl(endpoint: String, token: String, path: String) = withContext(Dispatchers.IO) {
     val connection = (URL(endpoint.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
@@ -219,9 +220,7 @@ fun NativeTerminalScreen(
 
     Surface(
         modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.surface.copy(
-            alpha = if (enable3dBg) 1f - workspaceTransparency.coerceIn(0, 100) / 100f else 1f
-        ),
+        color = workspaceSurfaceColor(MaterialTheme.colorScheme.surface, workspaceTransparency, enable3dBg),
         contentColor = MaterialTheme.colorScheme.onSurface
     ) {
         Column(Modifier.fillMaxSize().padding(DroidPySpace.medium), verticalArrangement = Arrangement.spacedBy(DroidPySpace.small)) {
