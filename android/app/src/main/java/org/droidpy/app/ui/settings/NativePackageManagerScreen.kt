@@ -103,7 +103,7 @@ fun NativePackageManagerScreen(
     var aptPackages by remember { mutableStateOf(emptyList<String>()) }
     var pipPackages by remember { mutableStateOf(emptyList<String>()) }
     var confirmRemove by remember { mutableStateOf(false) }
-    var showOutput by remember { mutableStateOf(true) }
+    var showOperationDialog by remember { mutableStateOf(false) }
 
     suspend fun refreshInventory() {
         loading = true
@@ -117,14 +117,13 @@ fun NativePackageManagerScreen(
         } catch (e: Exception) {
             output = (if (zh) "環境讀取失敗：" else "Environment read failed: ") +
                 (e.message ?: "Unknown error")
-            showOutput = true
         } finally { loading = false }
     }
 
     suspend fun runOperation(path: String, body: JSONObject, label: String) {
         if (busy) return
         busy = true
-        showOutput = true
+        showOperationDialog = true
         try {
             output = label + "\n" + packagePost(endpoint, token, path, body)
             refreshInventory()
@@ -295,7 +294,6 @@ fun NativePackageManagerScreen(
                                 val name = packageName.trim()
                                 scope.launch {
                                     busy = true
-                                    showOutput = true
                                     output = if (zh) "正在搜尋套件…" else "Searching packages…"
                                     try {
                                         val command = if (source == "apt") "pkg search " + quotePackage(name)
@@ -414,7 +412,6 @@ fun NativePackageManagerScreen(
                                                 packageName = item.target
                                                 source = if (item.mode == "pkg") "apt" else "pip"
                                                 output = item.runtimeHint
-                                                showOutput = true
                                             }
                                             .padding(horizontal = 14.dp, vertical = 12.dp),
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -581,43 +578,57 @@ fun NativePackageManagerScreen(
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            if (zh) "操作結果" else "Operation details",
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = { showOutput = !showOutput }) {
-                            Text(if (showOutput) (if (zh) "收合" else "Hide") else (if (zh) "展開" else "Show"))
-                        }
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+    }
+
+    if (showOperationDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) showOperationDialog = false },
+            title = {
+                Text(
+                    if (busy) {
+                        if (zh) "套件操作進行中" else "Package operation"
+                    } else {
+                        if (zh) "操作結果" else "Operation result"
                     }
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (busy) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
-                        Row(verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Text(if (zh) "套件操作進行中，請稍候…" else "Package operation in progress…",
-                                style = MaterialTheme.typography.bodySmall)
+                            Text(if (zh) "正在處理套件，請稍候…" else "Processing package, please wait…")
                         }
                     }
-                    if (showOutput) {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp)) {
                             Text(
                                 output.ifBlank { if (zh) "尚無操作記錄。" else "No operation output yet." },
-                                Modifier.fillMaxWidth().padding(14.dp),
                                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    onClick = { showOperationDialog = false }
+                ) { Text(if (zh) "關閉" else "Close") }
             }
-        }
+        )
     }
 
     if (confirmRemove) {
