@@ -3398,6 +3398,7 @@ export default function App() {
 
       {/* Tablet workspace header: workspace navigation, split layout and shared execution controls. */}
       {deviceClass === 'tablet' && isLandscape && (
+        <div data-legacy-workspace-chrome="true">
         <WorkspaceHeader
           variant="tablet"
           activeTab={tabletPaneTab === 'terminal' ? 'console' : tabletPaneTab}
@@ -3443,10 +3444,12 @@ export default function App() {
             onRun: () => void handleRunCode(),
           }}
         />
+        </div>
       )}
 
       {/* Phone workspace header: contextual destination and shared execution controls. */}
       {isPhoneLayout && (
+        <div data-legacy-workspace-chrome="true">
         <WorkspaceHeader
           variant="phone"
           activeTab={mobileTab}
@@ -3486,6 +3489,7 @@ export default function App() {
             onRun: () => void handleRunCode(),
           }}
         />
+        </div>
       )}
 
       {/* Missing Backed-up Packages Quick Restore Bar */}
@@ -3527,7 +3531,7 @@ export default function App() {
         )}
 
       {/* Main Content Area (Mobile & Tablet Only) */}
-      <main data-active-workspace={isPhoneLayout ? mobileTab : tabletPaneTab} className="relative z-10 flex-1 min-h-0 min-w-0 w-full flex flex-col overflow-hidden bg-transparent">
+      <main data-legacy-workspace-content="true" data-active-workspace={isPhoneLayout ? mobileTab : tabletPaneTab} className="relative z-10 flex-1 min-h-0 min-w-0 w-full flex flex-col overflow-hidden bg-transparent">
         {deviceClass === 'tablet' && isLandscape ? (
           <TabletSplitLayout split={tabletSplit} orientation="horizontal">
             {/* Tablet Primary Editor Pane */}
