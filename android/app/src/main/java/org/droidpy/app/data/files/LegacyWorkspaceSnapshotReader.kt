@@ -53,6 +53,18 @@ object LegacyWorkspaceSnapshotReader {
     }
 
     private fun decodeWorkspace(root: JSONObject): LegacyWorkspaceReadResult {
+        val schemaVersion = when (val rawVersion = root.opt("schemaVersion")) {
+            is Number -> rawVersion.toInt()
+            JSONObject.NULL, null -> NativeWorkspaceSnapshot.CURRENT_SCHEMA_VERSION
+            else -> return LegacyWorkspaceReadResult.Invalid(
+                LegacyWorkspaceReadResult.Reason.UNSUPPORTED_SCHEMA
+            )
+        }
+        if (schemaVersion != NativeWorkspaceSnapshot.CURRENT_SCHEMA_VERSION) {
+            return LegacyWorkspaceReadResult.Invalid(
+                LegacyWorkspaceReadResult.Reason.UNSUPPORTED_SCHEMA
+            )
+        }
         val rawFiles = root.opt("files")
         if (rawFiles == null || rawFiles === JSONObject.NULL) {
             return LegacyWorkspaceReadResult.MissingWorkspace
