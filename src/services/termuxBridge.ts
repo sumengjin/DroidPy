@@ -1664,7 +1664,11 @@ async function termuxStreamRequest(
       }
     }
 
-    // Some older embedded bridge builds omit durationMs or report zero.\n    // Use the measured request elapsed time as a safe fallback rather than\n    // telling the user every completed script took exactly 00:00:00.\n    const measuredElapsedMs = Math.max(1, Date.now() - requestStartedAtMs);\n    return { exitCode: sawDone ? exitCode : 1, durationMs: durationMs > 0 ? durationMs : (sawDone ? measuredElapsedMs : 0) };
+    // Some older embedded bridge builds omit durationMs or report zero.
+    // Use the measured request elapsed time as a safe fallback rather than
+    // telling the user every completed script took exactly 00:00:00.
+    const measuredElapsedMs = Math.max(1, Date.now() - requestStartedAtMs);
+    return { exitCode: sawDone ? exitCode : 1, durationMs: durationMs > 0 ? durationMs : (sawDone ? measuredElapsedMs : 0) };
   } catch (err) {
     settleReady();
     if (err instanceof Error && err.name === 'AbortError') {
