@@ -10,9 +10,8 @@ import java.util.UUID
 /**
  * Atomic native storage for script backups.
  *
- * This repository is deliberately not wired into the UI yet. The legacy
- * localStorage key remains authoritative until the bridge can migrate and
- * verify its contents without risking a second source of truth.
+ * Android private storage is authoritative after the bridge validates and
+ * migrates the legacy localStorage payload without discarding its recovery copy.
  */
 class NativeScriptBackupRepository(
     private val backupFile: File
@@ -120,14 +119,17 @@ class NativeScriptBackupRepository(
             val invalid = next.firstOrNull { !NativeWorkspaceDataContract.validate(it).isValid }
             if (invalid != null) return@synchronized MutationResult.Rejected(Rejection.EMPTY_FILES)
             try {
-                writeAtomically(encodeStore(next))
+                writeAtomically(encodeBackups(next))
             } catch (error: IOException) {
                 return@synchronized MutationResult.Unavailable(error)
             }
             MutationResult.Updated(next.sortedByDescending { it.createdAt })
         }
 
-    private fun encodeStore(backups: List<NativeScriptBackup>): String {
+    /** Serialize validated snapshots in the legacy-compatible store shape. */
+    fun encodeBackups(backups: List<NativeScriptBackup>): String {
+        require(backups.all { NativeWorkspaceDataContract.validate(it).isValid })
+
         val array = JSONArray()
         backups.forEach { backup ->
             val files = JSONArray()
