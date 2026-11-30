@@ -381,7 +381,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-0.5 shrink-0">
+        <div className="flex items-center gap-0.5 shrink-0">
           {selectedText.length > 0 ? (
             <button
               type="button"
