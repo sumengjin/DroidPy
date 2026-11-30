@@ -1851,7 +1851,7 @@ class MainActivity : AppCompatActivity() {
                                   if (!document.getElementById(id)) {
                                     const style = document.createElement('style');
                                     style.id = id;
-                                    style.textContent = 'html.droidpy-native-toolbar-active [data-legacy-workspace-chrome="true"]{display:none!important;} html.droidpy-native-toolbar-active [data-legacy-workspace-content="true"]{padding-top:calc(48px + max(env(safe-area-inset-top, 0px), var(--droidpy-statusbar-inset, 0px)));box-sizing:border-box;} html.droidpy-native-toolbar-active:has([data-native-toolbar-banner="true"]) [data-native-toolbar-banner="true"]{margin-top:calc(48px + max(env(safe-area-inset-top, 0px), var(--droidpy-statusbar-inset, 0px)));} html.droidpy-native-toolbar-active:has([data-native-toolbar-banner="true"]) [data-legacy-workspace-content="true"]{padding-top:0;}';
+                                    style.textContent = 'html.droidpy-native-toolbar-active [data-legacy-workspace-chrome="true"]{display:none!important;} html.droidpy-native-toolbar-active [data-native-toolbar-banner="true"]{margin-top:calc(48px + max(env(safe-area-inset-top, 0px), var(--droidpy-statusbar-inset, 0px)));} html.droidpy-native-toolbar-active [data-legacy-workspace-content="true"]{padding-top:0!important;box-sizing:border-box;}'
                                     document.head.appendChild(style);
                                   }
                                   document.documentElement.classList.toggle('droidpy-native-toolbar-active', $toolbarEnabled);
