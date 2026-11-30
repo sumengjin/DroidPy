@@ -71,7 +71,6 @@ fun DroidPyAdaptiveWorkspace(
         val latestOnSplitRatioChange by rememberUpdatedState(onSplitRatioChange)
         LaunchedEffect(splitRatio) {
             localSplitRatio = splitRatio.coerceIn(0.32f, 0.72f)
-            committedRatio = localSplitRatio
         }
 
         if (useSplit) {
@@ -90,7 +89,9 @@ fun DroidPyAdaptiveWorkspace(
                         .pointerInput(availablePaneWidthPx, gestures) {
                             detectDragGestures(
                                 onDragStart = {
-                                    gestures.tryAcquire(GestureOwner.DIVIDER)
+                                    if (gestures.tryAcquire(GestureOwner.DIVIDER)) {
+                                        committedRatio = localSplitRatio
+                                    }
                                 },
                                 onDragEnd = {
                                     if (gestures.activeOwner == GestureOwner.DIVIDER) {
