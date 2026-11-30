@@ -61,7 +61,8 @@ fun NativeCodeEditorPrototypeScreen(
     fontSizeSp: Int = 14,
     tabSize: Int = 4,
     showSymbolBar: Boolean = true,
-    wordWrap: Boolean = true
+    wordWrap: Boolean = true,
+    workspaceTransparency: Int = 35
 ) {
     val strings = NativeSettingsStrings(locale)
     var draft by remember(file.id, file.updatedAt, file.content, initialDraft) {
@@ -188,7 +189,9 @@ fun NativeCodeEditorPrototypeScreen(
         Surface(
             modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 2.dp),
             shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.surface.copy(
+                alpha = 1f - workspaceTransparency.coerceIn(0, 100) / 100f
+            ),
         ) {
             val editorFontSize = fontSizeSp.coerceIn(11, 22).sp
             val editorLineHeight = (fontSizeSp.coerceIn(11, 22) * 1.45f).sp
