@@ -172,6 +172,8 @@ assert.ok(activity.includes('import org.droidpy.app.ui.settings.NativeTerminalSc
 assert.ok(activity.includes('"files" -> NativeStorageManagerScreen') && activity.includes('initialPath = ""') && activity.includes('screenTitle = if (nativeSettingsPreferences.value.locale.startsWith("zh")) "檔案"'), 'The main Files entry must open a general shared-storage browser at the storage root');
 assert.ok(activity.includes('"workspace" -> NativeWorkspaceFilesScreen'), 'Project files must remain a separate workspace-only destination');
 assert.ok(activity.includes('WorkspaceOverlay.FILE_BROWSER') && activity.includes('WorkspaceOverlay.FILE_BROWSER -> "files"'), 'General file browsing must have its own native navigation destination');
+assert.ok(activity.includes('snapshot.overlay == WorkspaceOverlay.FILE_BROWSER') && activity.includes('window.__droidpyHandleBack'), 'System Back from the native general file browser must synchronize the React workspace mirror');
+assert.ok(app.includes("nativeBack.profile === 'TABLET_LANDSCAPE'") && app.includes('setTabletPaneTab(nextPane)'), 'Native Back transitions must update the active tablet pane as well as the phone tab');
 const adaptiveWorkspace = read('android/app/src/main/java/org/droidpy/app/ui/layout/AdaptiveWorkspaceLayout.kt');
 assert.ok(adaptiveWorkspace.includes('enum class DroidPyWorkspacePane { EDITOR, TERMINAL }'), 'Adaptive split workspace should contain only editor and terminal panes');
 const nativeStorage = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeStorageManagerScreen.kt');
