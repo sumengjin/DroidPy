@@ -1666,7 +1666,10 @@ class MainActivity : AppCompatActivity() {
                                         nativeEditorSaveStatus.value = null
                                         nativeManagerSection.value = "workspace"
                                     },
-                                    modifier = Modifier.fillMaxSize()
+                                    modifier = Modifier.fillMaxSize(),
+                                    fontSizeSp = nativeSettingsPreferences.value.fontSize,
+                                    tabSize = nativeSettingsPreferences.value.tabSize,
+                                    showSymbolBar = nativeSettingsPreferences.value.showSymbolBar
                                 )
                             }
                             "terminal" -> localBridge?.let { bridge ->
