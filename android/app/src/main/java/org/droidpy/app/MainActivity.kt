@@ -889,36 +889,38 @@ class MainActivity : AppCompatActivity() {
             catch (_: Exception) { false }
         }
 
+        private val nativeBackupOperationError = "__DROIDPY_NATIVE_BACKUP_OPERATION_ERROR__"
+
         private fun awaitNativeBackupOperation(operation: () -> String): String {
             val future = stateIoExecutor.submit<String> {
-                try { operation() } catch (_: Exception) { "$sentinel" }
+                try { operation() } catch (_: Exception) { "$nativeBackupOperationError" }
             }
             return try { future.get(30, java.util.concurrent.TimeUnit.SECONDS) }
-            catch (_: Exception) { "$sentinel" }
+            catch (_: Exception) { "$nativeBackupOperationError" }
         }
 
         private fun encodeNativeBackupMutation(result: NativeScriptBackupRepository.MutationResult): String =
             when (result) {
                 is NativeScriptBackupRepository.MutationResult.Updated -> nativeScriptBackupRepository.encodeBackups(result.backups)
-                else -> "$sentinel"
+                else -> "$nativeBackupOperationError"
             }
 
         /** Creates a backup from the current editor/workspace file payload using native validation and storage. */
         @JavascriptInterface
         fun createScriptBackup(filesJson: String, label: String, reason: String, createdAtMillis: Long): String {
-            if (filesJson.isBlank() || filesJson.length > 16 * 1024 * 1024) return "$sentinel"
+            if (filesJson.isBlank() || filesJson.length > 16 * 1024 * 1024) return "$nativeBackupOperationError"
             return awaitNativeBackupOperation {
                 val rows = org.json.JSONArray(filesJson)
-                if (rows.length() == 0) return@awaitNativeBackupOperation "$sentinel"
+                if (rows.length() == 0) return@awaitNativeBackupOperation "$nativeBackupOperationError"
                 val files = ArrayList<NativePythonFile>(rows.length())
                 for (index in 0 until rows.length()) {
-                    val item = rows.optJSONObject(index) ?: return@awaitNativeBackupOperation "$sentinel"
+                    val item = rows.optJSONObject(index) ?: return@awaitNativeBackupOperation "$nativeBackupOperationError"
                     val id = item.optString("id", "")
                     val name = item.optString("name", "")
                     if (id.isBlank() || name.isBlank() || !item.has("content") || item.isNull("content")) {
-                        return@awaitNativeBackupOperation "$sentinel"
+                        return@awaitNativeBackupOperation "$nativeBackupOperationError"
                     }
-                    val content = item.opt("content") as? String ?: return@awaitNativeBackupOperation "$sentinel"
+                    val content = item.opt("content") as? String ?: return@awaitNativeBackupOperation "$nativeBackupOperationError"
                     val updatedAt = item.opt("updatedAt") as? Number
                     files += NativePythonFile(id, name, content, updatedAt?.toLong() ?: createdAtMillis)
                 }
@@ -934,7 +936,7 @@ class MainActivity : AppCompatActivity() {
         /** Deletes exactly one selected snapshot; invalid/corrupt stores are never rewritten. */
         @JavascriptInterface
         fun deleteScriptBackup(id: String): String {
-            if (id.isBlank() || id.length > 256) return "$sentinel"
+            if (id.isBlank() || id.length > 256) return "$nativeBackupOperationError"
             return awaitNativeBackupOperation {
                 encodeNativeBackupMutation(nativeScriptBackupRepository.delete(id))
             }
@@ -943,11 +945,11 @@ class MainActivity : AppCompatActivity() {
         /** Imports only the legacy-supported envelope/flat JSON formats after native parsing. */
         @JavascriptInterface
         fun importScriptBackup(rawJson: String, importedAtMillis: Long): String {
-            if (rawJson.isBlank() || rawJson.length > 16 * 1024 * 1024) return "$sentinel"
+            if (rawJson.isBlank() || rawJson.length > 16 * 1024 * 1024) return "$nativeBackupOperationError"
             return awaitNativeBackupOperation {
                 val candidate = when (val parsed = org.droidpy.app.data.files.LegacyScriptBackupReader.readImportCandidate(rawJson)) {
                     is org.droidpy.app.data.files.LegacyBackupImportReadResult.Valid -> parsed.candidate
-                    org.droidpy.app.data.files.LegacyBackupImportReadResult.Invalid -> return@awaitNativeBackupOperation "$sentinel"
+                    org.droidpy.app.data.files.LegacyBackupImportReadResult.Invalid -> return@awaitNativeBackupOperation "$nativeBackupOperationError"
                 }
                 encodeNativeBackupMutation(nativeScriptBackupRepository.import(candidate, importedAtMillis))
             }
@@ -956,14 +958,14 @@ class MainActivity : AppCompatActivity() {
         /** Exports the selected native snapshot using the established v1 JSON envelope. */
         @JavascriptInterface
         fun exportScriptBackup(id: String, exportedAtMillis: Long): String {
-            if (id.isBlank() || id.length > 256) return "$sentinel"
+            if (id.isBlank() || id.length > 256) return "$nativeBackupOperationError"
             return awaitNativeBackupOperation {
                 val backups = when (val loaded = nativeScriptBackupRepository.load()) {
                     is NativeScriptBackupRepository.LoadResult.Ready -> loaded.backups
-                    else -> return@awaitNativeBackupOperation "$sentinel"
+                    else -> return@awaitNativeBackupOperation "$nativeBackupOperationError"
                 }
                 val backup = backups.firstOrNull { it.id == id }
-                    ?: return@awaitNativeBackupOperation "$sentinel"
+                    ?: return@awaitNativeBackupOperation "$nativeBackupOperationError"
                 org.droidpy.app.data.files.NativeScriptBackupExporter.encode(backup, exportedAtMillis)
             }
         }
