@@ -2247,6 +2247,40 @@ export default function App() {
     t,
   ]);
 
+  useEffect(() => {
+    const handleNativeToolbarAction = (event: Event) => {
+      const action = (event as CustomEvent<{ action?: string }>).detail?.action;
+      switch (action) {
+        case 'editor':
+          if (deviceClass === 'tablet' && isLandscape) tabletWorkspace.navigate('editor');
+          else navigatePhoneWorkspace('editor');
+          break;
+        case 'browser':
+          if (deviceClass === 'tablet' && isLandscape) tabletWorkspace.navigate('browser');
+          else navigatePhoneWorkspace('browser');
+          break;
+        case 'split':
+          tabletWorkspace.toggleSplit();
+          break;
+        case 'run':
+          void handleRunCode();
+          break;
+        case 'stop':
+          void handleStopTermux('unknown');
+          break;
+      }
+    };
+    window.addEventListener('droidpy-native-toolbar-action', handleNativeToolbarAction);
+    return () => window.removeEventListener('droidpy-native-toolbar-action', handleNativeToolbarAction);
+  }, [
+    deviceClass,
+    isLandscape,
+    tabletWorkspace,
+    navigatePhoneWorkspace,
+    handleRunCode,
+    handleStopTermux,
+  ]);
+
   const handleCancelInput = useCallback(() => {
     if (inputResolverRef.current) {
       inputResolverRef.current.reject(new Error('KeyboardInterrupt'));
