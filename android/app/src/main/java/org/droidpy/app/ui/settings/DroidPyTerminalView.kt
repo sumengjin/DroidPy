@@ -3,25 +3,44 @@ package org.droidpy.app.ui.settings
 import android.content.Context
 import android.util.Log
 import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
-import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
 import android.text.InputType
 import com.termux.terminal.TerminalSession
 import com.termux.view.TerminalView
 
 /**
- * IME adapter for DroidPy's embedded Termux PTY.
+ * Focusable IME host around Termux's final TerminalView.
  *
- * Termux 0.118's BaseInputConnection drops committed IME text when its emulator
- * has not been initialized yet. This adapter writes committed UTF-8 text directly
- * to the attached PTY session, while leaving composing text inside the IME until
- * commit. Hardware keys continue through TerminalView's normal key handling.
+ * The Termux view remains responsible for rendering, touch selection and emulator
+ * callbacks. This separate Android container owns the IME connection and sends
+ * committed UTF-8 input directly to the attached PTY session.
  */
-class DroidPyTerminalView(context: Context) : TerminalView(context, null) {
+class DroidPyTerminalInputHost(
+    context: Context,
+    val terminalView: TerminalView,
+    private val sessionProvider: () -> TerminalSession?
+) : FrameLayout(context) {
+
+    init {
+        isFocusable = true
+        isFocusableInTouchMode = true
+        isClickable = true
+        terminalView.isFocusable = false
+        terminalView.isFocusableInTouchMode = false
+        addView(
+            terminalView,
+            LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        )
+    }
+
     private fun writeToPty(text: String, source: String): Boolean {
-        val session: TerminalSession = getCurrentSession() ?: run {
+        val session = sessionProvider()
+        if (session == null) {
             Log.w(TAG, "input dropped: no attached terminal session source=$source")
             return false
         }
@@ -39,27 +58,29 @@ class DroidPyTerminalView(context: Context) : TerminalView(context, null) {
     }
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
-        outAttrs.inputType = InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        outAttrs.inputType =
+            InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
+                InputType.TYPE_TEXT_FLAG_MULTI_LINE
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN
-        Log.i(TAG, "creating direct PTY input connection sessionReady=${getCurrentSession()?.getPid()?.let { it > 0 } == true}")
+        Log.i(TAG, "creating PTY input host connection sessionReady=${sessionProvider()?.getPid()?.let { it > 0 } == true}")
         return object : BaseInputConnection(this, true) {
             override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
                 super.commitText(text, newCursorPosition)
                 val accepted = writeToPty(text?.toString().orEmpty(), "commitText")
-                getEditable().clear()
+                getEditable()?.clear()
                 return accepted
-            }
-
-            override fun finishComposingText(): Boolean {
-                super.finishComposingText()
-                return true
             }
 
             override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
                 super.deleteSurroundingText(beforeLength, afterLength)
-                val count = beforeLength.coerceIn(0, 64)
-                if (count > 0) writeToPty("\u007f".repeat(count), "deleteSurroundingText")
-                return true
+                val backspaces = beforeLength.coerceIn(0, 64)
+                val forwardDeletes = afterLength.coerceIn(0, 64)
+                var accepted = true
+                if (backspaces > 0) accepted = writeToPty("\u007f".repeat(backspaces), "deleteSurroundingText") && accepted
+                if (forwardDeletes > 0) accepted = writeToPty("\u001b[3~".repeat(forwardDeletes), "deleteSurroundingText") && accepted
+                return accepted
             }
 
             override fun sendKeyEvent(event: KeyEvent): Boolean {
@@ -67,15 +88,19 @@ class DroidPyTerminalView(context: Context) : TerminalView(context, null) {
                 val text = when (event.keyCode) {
                     KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> "\r"
                     KeyEvent.KEYCODE_DEL -> "\u007f"
-                    KeyEvent.KEYCODE_FORWARD_DEL -> "\u0004"
+                    KeyEvent.KEYCODE_FORWARD_DEL -> "\u001b[3~"
                     KeyEvent.KEYCODE_TAB -> "\t"
                     KeyEvent.KEYCODE_ESCAPE -> "\u001b"
                     else -> null
                 }
                 if (text != null) return writeToPty(text, "sendKeyEvent:${event.keyCode}")
-                return this@DroidPyTerminalView.dispatchKeyEvent(event)
+                return terminalView.dispatchKeyEvent(event)
             }
         }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        return terminalView.dispatchKeyEvent(event) || super.dispatchKeyEvent(event)
     }
 
     companion object {
