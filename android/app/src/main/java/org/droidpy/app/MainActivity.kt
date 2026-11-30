@@ -1723,6 +1723,14 @@ class MainActivity : AppCompatActivity() {
                                 liveSnapshotRevision = nativeWorkspaceSnapshotRevision.value,
                                 selectionStatus = nativeWorkspaceSelectionStatus.value,
                                 onSelectFile = ::requestNativeWorkspaceFileSelection,
+                                onSnapshotChanged = { json ->
+                                    nativeWorkspaceSnapshotJson.value = json
+                                    nativeWorkspaceSnapshotRevision.value += 1L
+                                    if (::webView.isInitialized) {
+                                        val script = "window.dispatchEvent(new CustomEvent('droidpy-native-workspace-mutated', { detail: { snapshotJson: ${JSONObject.quote(json)} } }));"
+                                        webView.post { webView.evaluateJavascript(script, null) }
+                                    }
+                                },
                                 onOpenNativeEditor = { file ->
                                     nativeEditorReturnSection.value = "workspace"
                                     nativeEditorPrototypeFile.value = file
