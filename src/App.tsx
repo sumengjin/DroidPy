@@ -1470,7 +1470,7 @@ export default function App() {
     if (!health?.embedded || health.hasPython !== false) return true;
 
     if (termuxStopRequestedRef.current) return false;
-    const command = 'pkg update -y && pkg install -y python python-pip';
+    const command = 'pkg update -y && pkg install -y python python-pip && mkdir -p "$PREFIX/var/lib/droidpy" && touch "$PREFIX/var/lib/droidpy/python-initialized"';
     const streamId = makeId();
     let bootstrapOutputTail = '';
     const bootstrapAnsiBuffer = createAnsiStreamBuffer();
