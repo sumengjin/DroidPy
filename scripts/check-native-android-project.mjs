@@ -171,10 +171,14 @@ const nativeTerminalBridge = read('android/app/src/main/java/org/droidpy/app/Emb
 const nativeSettingsPreferences = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeSettingsPreferences.kt');
 const terminalAppGradle = read('android/app/build.gradle.kts');
 const androidSettings = read('android/settings.gradle.kts');
-assert.ok(activity.includes('import org.droidpy.app.ui.settings.NativeTerminalScreen') && activity.includes('private fun NativeTerminalWorkspaceContent') && activity.includes('"workspace", "native-editor-prototype", "terminal" -> DroidPyAdaptiveWorkspace'), 'Native files, editor and terminal must share the adaptive Compose workspace host');
+assert.ok(activity.includes('import org.droidpy.app.ui.settings.NativeTerminalScreen') && activity.includes('private fun NativeTerminalWorkspaceContent') && activity.includes('"native-editor-prototype", "terminal" -> DroidPyAdaptiveWorkspace'), 'Native editor and terminal must share the adaptive Compose workspace host');
+assert.ok(activity.includes('"files" -> NativeStorageManagerScreen') && activity.includes('initialPath = ""') && activity.includes('screenTitle = if (nativeSettingsPreferences.value.locale.startsWith("zh")) "檔案"'), 'The main Files entry must open a general shared-storage browser at the storage root');
+assert.ok(activity.includes('"workspace" -> NativeWorkspaceFilesScreen'), 'Project files must remain a separate workspace-only destination');
+assert.ok(activity.includes('WorkspaceOverlay.FILE_BROWSER') && activity.includes('WorkspaceOverlay.FILE_BROWSER -> "files"'), 'General file browsing must have its own native navigation destination');
 const adaptiveWorkspace = read('android/app/src/main/java/org/droidpy/app/ui/layout/AdaptiveWorkspaceLayout.kt');
-assert.ok(adaptiveWorkspace.includes('DroidPyWorkspacePane.FILES') && adaptiveWorkspace.includes('filesContent: @Composable () -> Unit'), 'Adaptive workspace must expose a native files pane');
-assert.ok(adaptiveWorkspace.includes('activePane != DroidPyWorkspacePane.FILES'), 'File browsing must remain single-pane instead of squeezing into the editor/terminal split');
+assert.ok(adaptiveWorkspace.includes('enum class DroidPyWorkspacePane { EDITOR, TERMINAL }'), 'Adaptive split workspace should contain only editor and terminal panes');
+const nativeStorage = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeStorageManagerScreen.kt');
+assert.ok(nativeStorage.includes('initialPath: String = "DroidPy"') && nativeStorage.includes('showStorageTools: Boolean = true') && nativeStorage.includes('currentPathIsInsideDroidPy'), 'General file browsing must support root navigation while preserving existing scoped mutation safeguards');
 assert.ok(nativeSettingsPreferences.includes('onOpenManager("terminal")'), 'Native terminal must have a reachable workspace settings entry');
 assert.ok(nativeTerminal.includes('AndroidView') && nativeTerminal.includes('TerminalView') && nativeTerminal.includes('TerminalSession'), 'Native terminal must render the Termux PTY emulator through Android View interop');
 assert.ok(nativeTerminal.includes('setTerminalViewClient') && nativeTerminal.includes('attachSession'), 'Native terminal must attach a real Termux terminal session to the native view');
