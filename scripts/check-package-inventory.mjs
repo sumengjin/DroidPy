@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [source, bridgeSource, catalogSource, exportSource, panelSource, terminalSource, appSource, fileExplorerSource, settingsWorkspaceSource, i18nSource, crawlerSessionSource, frostworkSource, frostworkMetadata] = await Promise.all([
+const [source, bridgeSource, catalogSource, exportSource, panelSource, terminalSource, appSource, fileExplorerSource, settingsWorkspaceSource, i18nSource, crawlerSessionSource, frostworkSource, frostworkEncodingSource, frostworkMetadata] = await Promise.all([
   Promise.all([
     readFile(new URL('../android/app/src/main/java/org/droidpy/app/MainActivity.kt', import.meta.url), 'utf8'),
     readFile(new URL('../android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt', import.meta.url), 'utf8'),
@@ -17,6 +17,7 @@ const [source, bridgeSource, catalogSource, exportSource, panelSource, terminalS
   readFile(new URL('../src/services/i18n.tsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/utils/crawlerSession.ts', import.meta.url), 'utf8'),
   readFile(new URL('../android/app/src/main/assets/python/frostwork/__init__.py', import.meta.url), 'utf8'),
+  readFile(new URL('../android/app/src/main/assets/python/frostwork/encoding.py', import.meta.url), 'utf8'),
   readFile(new URL('../android/app/src/main/assets/python/frostwork-0.2.2.dist-info/METADATA', import.meta.url), 'utf8'),
  ]);
 const themeCssSource = await readFile(new URL('../src/index.css', import.meta.url), 'utf8');
@@ -85,6 +86,9 @@ assert.match(frostworkSource, /def navigation\(/, 'pure-Python Frostwork navigat
 assert.match(frostworkSource, /class Page:/, 'pure-Python multi-field extraction API must be bundled');
 assert.match(frostworkSource, /def _css_nodes\(/, 'CSS selector fallback must be bundled');
 assert.match(frostworkSource, /def _xpath_nodes\(/, 'XPath selector fallback must be bundled');
+for (const api of ['bom_encoding', 'codec_name', 'declared_encoding', 'decode', 'detect_encoding']) {
+  assert.ok(frostworkEncodingSource.includes('def ' + api + '('), 'w3lib 2.6 requires frostwork.encoding.' + api);
+}
 assert.ok(frostworkMetadata.includes('Name: frostwork') && frostworkMetadata.includes('Version: 0.2.2'));
 // The crawler browser implementation is deliberately frozen during the workspace redesign.
 assert.match(source, /Pure-Python Frostwork fallback seed warning/);
@@ -93,6 +97,7 @@ assert.match(source, /isOurFallbackMetadata/, 'fallback cleanup must not delete 
 assert.match(source, /if \(!fallbackInit\.exists\(\) \|\| isOurFallback\)/, 'custom user modules must never be overwritten');
 
 assert.ok(source.includes('python/frostwork/__init__.py'));
+assert.ok(source.includes('python/frostwork/encoding.py'), 'Android fallback must seed the w3lib 2.6 encoding API');
 
 for (const item of catalogItems) {
   const packageId = item.match(/^([^']+)/)?.[1] || 'unknown';
