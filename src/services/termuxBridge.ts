@@ -1747,10 +1747,10 @@ export async function fetchTermuxWorkspaceFiles(config: TermuxConfig): Promise<P
 }
 
 function normalizeProjectRelativePath(value: string): string {
-  const normalized = value.replace(/\\\\/g, '/').trim();
+  const normalized = value.replace(/\\/g, '/').trim();
   const parts = normalized.split('/');
   if (!normalized || normalized.startsWith('/') || /^[A-Za-z]:/.test(normalized) ||
-      normalized.includes('\\0') || parts.some((part) => !part || part === '.' || part === '..')) {
+      normalized.includes('\0') || parts.some((part) => !part || part === '.' || part === '..')) {
     throw new Error('Python 專案檔案路徑無效，已阻止不安全的路徑');
   }
   return parts.join('/');
