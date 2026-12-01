@@ -7,6 +7,8 @@ export interface PythonFile {
   content: string;
   updatedAt: number;
   externalPath?: string;
+  /** Relative path inside an imported project; name remains the visible file name. */
+  relativePath?: string;
 }
 
 export type TerminalEntryType =

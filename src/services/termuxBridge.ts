@@ -1746,22 +1746,28 @@ export async function fetchTermuxWorkspaceFiles(config: TermuxConfig): Promise<P
   }));
 }
 
+function normalizeProjectRelativePath(value: string): string {
+  const normalized = value.replace(/\\\\/g, '/').trim();
+  const parts = normalized.split('/');
+  if (!normalized || normalized.startsWith('/') || /^[A-Za-z]:/.test(normalized) ||
+      normalized.includes('\\0') || parts.some((part) => !part || part === '.' || part === '..')) {
+    throw new Error('Python 專案檔案路徑無效，已阻止不安全的路徑');
+  }
+  return parts.join('/');
+}
+
 export function buildTermuxRunFiles(
   activeFile: PythonFile,
   allFiles: PythonFile[]
 ): Array<{ name: string; content: string }> {
-  const activeName = activeFile.name.replace(/\\\\/g, '/').split('/').pop()?.trim() ?? '';
-  if (!activeName || activeName === '.' || activeName === '..') {
+  const activeName = normalizeProjectRelativePath(activeFile.relativePath || activeFile.name);
+  if (!activeName.toLowerCase().endsWith('.py')) {
     throw new Error('Python 檔案名稱無效，無法安全執行');
   }
-
-  // The Termux workspace is flat. Resolve basename collisions deterministically
-  // and always stage the selected editor buffer last so a stale duplicate cannot
-  // overwrite the file that the user actually asked to run.
+  // Preserve the complete project tree; the selected editor buffer wins on duplicate paths.
   const staged = new Map<string, { name: string; content: string }>();
   for (const file of allFiles) {
-    const name = file.name.replace(/\\\\/g, '/').split('/').pop()?.trim() ?? '';
-    if (!name || name === '.' || name === '..' || name === activeName) continue;
+    const name = normalizeProjectRelativePath(file.relativePath || file.name);
     staged.set(name, { name, content: file.content });
   }
   staged.set(activeName, { name: activeName, content: activeFile.content });
@@ -1779,7 +1785,7 @@ export async function syncAndRunInTermux(
     {
       method: 'POST',
       body: JSON.stringify({
-        entry: activeFile.name,
+        entry: activeFile.relativePath || activeFile.name,
         files: buildTermuxRunFiles(activeFile, allFiles),
       }),
     },

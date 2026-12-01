@@ -29,14 +29,24 @@ object NativeWorkspaceSnapshotWriter {
                 output.flush()
                 output.fd.sync()
             }
-            Files.move(
-                temporary.toPath(),
-                target.toPath(),
-                StandardCopyOption.ATOMIC_MOVE,
-                StandardCopyOption.REPLACE_EXISTING
-            )
+            try {
+                Files.move(
+                    temporary.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING
+                )
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                // Some Android 11 filesystems do not expose atomic rename through NIO.
+                try {
+                    Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                } catch (_: Exception) {
+                    if (!temporary.renameTo(target)) throw IOException("Unable to replace workspace snapshot")
+                }
+            }
             true
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            android.util.Log.e("DroidPyStorage", "Workspace snapshot write failed: ${target.absolutePath}", error)
             false
         } finally {
             if (temporary.exists()) temporary.delete()

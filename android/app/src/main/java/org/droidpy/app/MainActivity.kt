@@ -1457,7 +1457,10 @@ class MainActivity : AppCompatActivity() {
                 // editor distinguish a completed autosave from a merely queued write.
                 val future = stateIoExecutor.submit<Boolean> {
                     val target = File(filesDir, "droidpy_ide_state.json")
-                    if (!NativeWorkspaceSnapshotWriter.write(target, json)) return@submit false
+                    if (!NativeWorkspaceSnapshotWriter.write(target, json)) {
+                        appendActivityLog("Storage", "Private workspace snapshot write failed: ${target.absolutePath}")
+                        return@submit false
+                    }
 
                     if (hasStoragePermission()) {
                         try {
@@ -1474,7 +1477,8 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
                 future.get(30, java.util.concurrent.TimeUnit.SECONDS)
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                appendActivityLog("Storage", "Workspace snapshot save failed: ${error.javaClass.simpleName}: ${error.message}")
                 false
             }
         }

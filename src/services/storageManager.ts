@@ -166,9 +166,11 @@ export async function pickDirectoryFilesViaInput(): Promise<{
           if (file.size > 512 * 1024) continue;
           try {
             const text = await file.text();
+            const relativePath = rel.includes('/') ? rel.split('/').slice(1).join('/') : basename;
             imported.push({
-              id: `dir-${basename}-${file.lastModified}-${Math.random().toString(36).slice(2, 6)}`,
+              id: `dir-${relativePath}-${file.lastModified}-${Math.random().toString(36).slice(2, 6)}`,
               name: basename,
+              relativePath,
               content: text,
               updatedAt: file.lastModified || Date.now(),
             });
@@ -189,20 +191,34 @@ export async function pickDirectoryFilesViaInput(): Promise<{
 
 export async function readPythonFilesFromDirectory(handle: DirectoryHandleLike): Promise<PythonFile[]> {
   const imported: PythonFile[] = [];
-  for await (const entry of handle.values()) {
-    if (entry.kind === 'file' && !entry.name.startsWith('.') && isSupportedWorkspaceFilename(entry.name)) {
+  const walk = async (directory: DirectoryHandleLike, parentPath: string): Promise<void> => {
+    for await (const entry of directory.values()) {
+      if (!entry.name || entry.name.startsWith('.') || entry.name === '..' ||
+          entry.name.includes('/') || entry.name.includes('\\\\')) continue;
+      const relativePath = parentPath ? `${parentPath}/${entry.name}` : entry.name;
+      if (entry.kind === 'directory') {
+        await walk(entry as DirectoryHandleLike, relativePath);
+        continue;
+      }
+      if (!isSupportedWorkspaceFilename(entry.name)) continue;
       const fileHandle = entry as FileSystemFileHandleLike;
       const file = await fileHandle.getFile();
       if (file.size > 512 * 1024) continue;
-      const text = await file.text();
-      imported.push({
-        id: `fs-${entry.name}-${file.lastModified}`,
-        name: entry.name,
-        content: text,
-        updatedAt: file.lastModified || Date.now(),
-      });
+      try {
+        const content = await file.text();
+        imported.push({
+          id: `fs-${relativePath}-${file.lastModified}`,
+          name: entry.name,
+          relativePath,
+          content,
+          updatedAt: file.lastModified || Date.now(),
+        });
+      } catch {
+        // Skip unreadable entries without aborting the rest of the project import.
+      }
     }
-  }
+  };
+  await walk(handle, '');
   return imported;
 }
 

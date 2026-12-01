@@ -2646,13 +2646,14 @@ def clipboard_set(text):
                         "/run-stream" -> {
                             val arr = bodyJson.optJSONArray("files") ?: JSONArray()
                             runFiles = arr
-                            val entry = File(bodyJson.optString("entry", "main.py")).name.ifBlank { "main.py" }
-                            appendNativeLog("Exec", "Run script requested: $entry")
+                            val entry = normalizeWorkspaceRelativePath(bodyJson.optString("entry", "main.py").ifBlank { "main.py" })
+                            appendNativeLog("Exec", "Run project entry requested: $entry")
                             val safeEntrySh = entry.replace("'", "'\\''")
+                            val safeWorkspaceSh = workspaceDir.canonicalPath.replace("'", "'\\''")
                             val pyPath = File(usrDir, "bin/python").absolutePath
                             val py3Path = File(usrDir, "bin/python3").absolutePath
                             val binDirPath = File(usrDir, "bin").absolutePath
-                            "PY_BIN=\"$pyPath\"; [ -x \"${'$'}PY_BIN\" ] || PY_BIN=\"$py3Path\"; if [ ! -x \"${'$'}PY_BIN\" ]; then for c in \"$binDirPath/python3.\"*; do [ -f \"${'$'}c\" ] || continue; case \"${'$'}c\" in *-config) continue ;; esac; chmod 755 \"${'$'}c\" 2>/dev/null || true; PY_BIN=\"${'$'}c\"; break; done; fi; if [ ! -x \"${'$'}PY_BIN\" ]; then echo \"[DroidPy] 尚未安裝 Termux 原生 Python！請至「Termux 橋接」點擊「一鍵初始化 Python + 爬蟲環境」，或先將終端機切換為「沙盒」執行。\"; exit 127; fi; exec \"${'$'}PY_BIN\" -u '$safeEntrySh'"
+                            "PY_BIN=\\"$pyPath\\"; [ -x \\"${'$'}PY_BIN\\" ] || PY_BIN=\\"$py3Path\\"; if [ ! -x \\"${'$'}PY_BIN\\" ]; then for c in \\"$binDirPath/python3.\\"*; do [ -f \\"${'$'}c\\" ] || continue; case \\"${'$'}c\\" in *-config) continue ;; esac; chmod 755 \\"${'$'}c\\" 2>/dev/null || true; PY_BIN=\\"${'$'}c\\"; break; done; fi; if [ ! -x \\"${'$'}PY_BIN\\" ]; then echo \\"[DroidPy] 尚未安裝 Termux 原生 Python！請至「Termux 橋接」點擊「一鍵初始化 Python + 爬蟲環境」，或先將終端機切換為「沙盒」執行。\\"; exit 127; fi; export PYTHONPATH='$safeWorkspaceSh':\\"${'$'}{PYTHONPATH:-}\\"; cd '$safeWorkspaceSh' || exit 1; exec \\"${'$'}PY_BIN\\" -u '$safeEntrySh'"
                         }
                         "/install-stream" -> {
                             val mode = bodyJson.optString("mode", "pip")
@@ -2695,12 +2696,15 @@ def clipboard_set(text):
                             val filesToStage = runFiles ?: JSONArray()
                             for (i in 0 until filesToStage.length()) {
                                 val f = filesToStage.getJSONObject(i)
-                                val name = File(f.optString("name", "")).name
-                                if (name.isBlank()) continue
-                                val target = File(workspaceDir, name)
+                                val name = normalizeWorkspaceRelativePath(f.optString("name", ""))
+                                val target = resolveWorkspaceRelativeFile(name)
+                                val parent = target.parentFile
+                                if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                                    throw java.io.IOException("Unable to create project directory: ${parent.absolutePath}")
+                                }
                                 val bytes = f.optString("content", "").toByteArray(Charsets.UTF_8)
                                 val committedBytes = writeFileAtomically(target, bytes)
-                                appendNativeLog("Exec", "Workspace file committed name=$name ${fileWriteDiagnostic(committedBytes)}")
+                                appendNativeLog("Exec", "Workspace file committed path=$name ${fileWriteDiagnostic(committedBytes)}")
                             }
                         }
                     } else null
@@ -3261,6 +3265,30 @@ def clipboard_set(text):
             .put("stdout", stripAnsiForLog(stdoutText))
             .put("stderr", stripAnsiForLog(stderrText))
             .put("durationMs", System.currentTimeMillis() - t0)
+    }
+
+    private fun normalizeWorkspaceRelativePath(rawPath: String): String {
+        val normalized = rawPath.replace('\\\\', '/')
+        if (normalized.isBlank() || normalized.startsWith('/') ||
+            normalized.matches(Regex("^[A-Za-z]:.*")) || normalized.contains('\\u0000')) {
+            throw IllegalArgumentException("Invalid project-relative path")
+        }
+        val segments = normalized.split('/')
+        if (segments.any { it.isBlank() || it == "." || it == ".." || it.any { ch -> ch.isISOControl() } }) {
+            throw IllegalArgumentException("Unsafe project-relative path")
+        }
+        return segments.joinToString("/")
+    }
+
+    private fun resolveWorkspaceRelativeFile(relativePath: String): File {
+        val safePath = normalizeWorkspaceRelativePath(relativePath)
+        val root = workspaceDir.canonicalFile
+        val target = File(root, safePath).canonicalFile
+        val rootPrefix = root.path.trimEnd(File.separatorChar) + File.separator
+        if (!target.path.startsWith(rootPrefix)) {
+            throw SecurityException("Project file escaped workspace root")
+        }
+        return target
     }
 
     private fun streamShellCommand(out: OutputStream, command: String, beforeStart: (() -> Unit)? = null) {
