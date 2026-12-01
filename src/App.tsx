@@ -1663,9 +1663,37 @@ export default function App() {
         appendEntry('system', `已將 ${entryFile.name} 儲存回原資料夾`);
       }
       if (termuxStopRequestedRef.current) return;
+      // Read the latest synchronously-updated workspace snapshot. Native project
+      // imports can arrive immediately before a run, before React's render closure
+      // has refreshed its captured "files" array.
+      const latestWorkspaceFiles = filesRef.current;
+      const latestEntryFile =
+        latestWorkspaceFiles.find((file) => file.id === entryFile.id) ?? entryFile;
+      const runWorkspaceFiles = latestWorkspaceFiles.some((file) => file.id === latestEntryFile.id)
+        ? latestWorkspaceFiles
+        : [...latestWorkspaceFiles, latestEntryFile];
+      const normalizeRunPath = (file: PythonFile) =>
+        (file.relativePath || file.name).replace(/\\/g, '/').replace(/^\/+/, '');
+      const hasDbCrudImport =
+        /\bfrom\s+db\s+import\s+crud\b|\bimport\s+db\.crud\b/.test(latestEntryFile.content);
+      const hasProjectDbCrud = runWorkspaceFiles.some(
+        (file) => normalizeRunPath(file).toLowerCase() === 'db/crud.py'
+      );
+      appLog(
+        'termux',
+        `Project staging preflight: files=${runWorkspaceFiles.length}, entry=${normalizeRunPath(latestEntryFile)}, db/crud.py=${hasProjectDbCrud ? 'present' : 'missing'}`
+      );
+      if (hasDbCrudImport && !hasProjectDbCrud) {
+        const message =
+          '專案引用了 db.crud，但目前同步的專案檔案中找不到 db/crud.py。已停止執行，避免誤載入 py_user 裡不相容的第三方 db 套件。請重新從專案資料夾開啟主程式，確認 db 資料夾一併載入。';
+        appendEntry('stderr', message);
+        appLog('termux', message, { level: 'error' });
+        return;
+      }
+
       setTermuxScriptRunning(true);
 
-      const res = await streamRunInTermux(termuxConfig, entryFile, files, {
+      const res = await streamRunInTermux(termuxConfig, latestEntryFile, runWorkspaceFiles, {
         onChunk: (chunk) => {
           if (chunk.length > 0) {
             hasOutput = true;
