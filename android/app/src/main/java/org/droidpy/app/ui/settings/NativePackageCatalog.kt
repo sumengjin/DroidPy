@@ -27,7 +27,7 @@ internal val nativePackageCatalog = listOf(
     NativeCatalogPackage("cloudscraper", "cloudscraper", "crawler", "niche", "繞過常見前端 JS 驗證頁的 requests 相容封裝庫", "純 Python / Termux pip", listOf("cf", "cloudflare", "bypass"), "pip", "cloudscraper"),
     NativeCatalogPackage("fake-useragent", "fake-useragent", "crawler", "niche", "動態產生真實瀏覽器 User-Agent 標頭降低反爬封鎖", "純 Python / Termux & 沙盒皆可用", listOf("ua", "useragent", "headers"), "pip", "fake-useragent"),
     NativeCatalogPackage("feedparser", "feedparser", "crawler", "niche", "解析 RSS / Atom 新聞訂閱與 Podcast Feed", "純 Python / Termux & 沙盒皆可用", listOf("rss", "atom", "podcast"), "pip", "feedparser"),
-    NativeCatalogPackage("curl-cffi", "curl-cffi", "crawler", "niche", "模擬瀏覽器 TLS 指紋的進階爬蟲 HTTP 庫", "Termux pip（部分裝置需 clang / cmake）", listOf("tls", "ja3", "curl"), "pip", "curl-cffi"),
+    NativeCatalogPackage("curl-cffi", "curl-cffi", "crawler", "niche", "模擬瀏覽器 TLS 指紋的進階爬蟲 HTTP 庫", "此套件含 Rust 原生擴充，目前沒有已驗證的 Android ARM64／Python 3.14 預編譯版本；DroidPy 暫停手機端安裝，避免觸發不支援的原始碼編譯。", listOf("tls", "ja3", "curl"), "pip", "curl-cffi", installable = false),
     NativeCatalogPackage("pandas", "pandas", "data", "popular", "強大的 CSV / Excel 表格清洗、分組與時間序列分析", "沙盒 WASM 預編譯 / Termux 使用預編譯 python-pandas，避免在手機上編譯 NumPy／pandas", listOf("pd", "dataframe", "csv", "excel"), "pkg", "python-pandas"),
     NativeCatalogPackage("matplotlib", "matplotlib", "data", "popular", "折線圖、長條圖與感測器波形圖繪製工具", "沙盒 WASM 直接於終端內嵌顯示圖表 / Termux 使用預編譯 matplotlib，避免手機編譯 contourpy 等原生依賴", listOf("plt", "plot", "chart", "pyplot"), "pkg", "matplotlib"),
     NativeCatalogPackage("scipy", "scipy", "data", "popular", "進階科學計算、最佳化、傅立葉轉換與統計檢定", "Termux 使用預編譯原生套件 python-scipy，避免在手機上從原始碼編譯 NumPy／SciPy", listOf("stats", "fft", "optimize"), "pkg", "python-scipy"),

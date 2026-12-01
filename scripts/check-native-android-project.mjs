@@ -82,8 +82,10 @@ const nativePackageCatalog = read('android/app/src/main/java/org/droidpy/app/ui/
 const nativePackageManager = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativePackageManagerScreen.kt');
 assert.ok(nativePackageCatalog.includes('val installable: Boolean = true'), 'Native package catalog must expose an explicit installability state');
 assert.ok(nativePackageCatalog.includes('installable = false'), 'Packages without a verified Android build must be marked unavailable');
+assert.ok(nativePackageCatalog.includes('"curl-cffi"') && nativePackageCatalog.includes('installable = false'), 'curl-cffi must remain unavailable until its Android Rust extension is verified');
+
 assert.ok(nativePackageManager.includes('else if (!item.installable)'), 'Unavailable native packages must not expose the one-click install action');
-assert.ok(nativePackageManager.includes('val unsupportedPackage = source == "pip" && normalizePackageName(packageName) == "scikit-learn"'), 'Native manual package actions must recognize unsupported scikit-learn');
+assert.ok(nativePackageManager.includes('val unsupportedPackage = source == "pip" && normalizePackageName(packageName) in setOf("scikit-learn", "curl-cffi")'), 'Native manual package actions must reject packages without verified Android builds');
 assert.ok(nativePackageManager.includes('enabled = !busy && validPackage && !unsupportedPackage'), 'Native manual install and upgrade must be disabled for unsupported packages');
 
 assert.ok(nativePackageManager.includes('Not supported'), 'Unavailable package state must be visible to the user');

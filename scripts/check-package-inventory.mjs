@@ -527,6 +527,9 @@ assert.match(bootstrap, /Detected partial usr\/ data/);
 
 assert.match(catalogSource, /id: 'scikit-learn',[\s\S]*?目前沒有已驗證的官方 Termux ARM64／Python 3\.14 預編譯版本/);
 assert.match(catalogSource, /termux: \{ mode: 'pip', targetName: 'scikit-learn', installable: false \}/, 'scikit-learn must be disabled in the web Termux catalog');
+assert.match(catalogSource, /termux: \\{ mode: 'pip', targetName: 'curl-cffi', installable: false \\}/, 'curl-cffi must be disabled until an Android Rust-compatible build is verified');
+assert.match(catalogSource, /'curl-cffi': \\{[\\s\\S]*?installable: false/, 'the curl-cffi manual install hint must be disabled');
+
 assert.match(termuxPackagesSource, /if \(!installable \|\| busyAction/, 'quick installs must refuse catalog entries marked unavailable');
 assert.match(termuxPackagesSource, /termuxNameHint\?\.installable === false/, 'manual installs must also reject a known unsupported Termux package');
 assert.match(termuxPackagesSource, /pkg_not_supported.*tmx_install_btn|tmx_install_btn.*pkg_not_supported/, 'manual install button must explain when the selected package is unsupported');
