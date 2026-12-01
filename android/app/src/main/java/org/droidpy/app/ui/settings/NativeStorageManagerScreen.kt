@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import org.droidpy.app.data.files.NativeExternalWorkspaceFile
 import org.droidpy.app.data.files.NativePythonFile
 import java.net.HttpURLConnection
 import java.net.URL
@@ -57,6 +58,67 @@ private fun storageBytes(value: Long): String {
     var index = -1
     do { amount /= 1024.0; index++ } while (amount >= 1024 && index < units.lastIndex)
     return String.format(java.util.Locale.US, "%.1f %s", amount, units[index])
+}
+
+private suspend fun readProjectWorkspaceFiles(
+    endpoint: String,
+    token: String,
+    projectRoot: String
+): List<NativeExternalWorkspaceFile> {
+    val root = projectRoot.trim('/')
+    if (root.isBlank() || root.substringBefore('/') != "DroidPy" ||
+        root.split('/').any { it.isBlank() || it == "." || it == ".." }) return emptyList()
+
+    val supportedExtensions = setOf(
+        ".py", ".json", ".csv", ".txt", ".md", ".html", ".xml",
+        ".yaml", ".yml", ".ini", ".cfg", ".log", ".sh", ".toml"
+    )
+    val collected = mutableListOf<NativeExternalWorkspaceFile>()
+    var totalBytes = 0L
+
+    suspend fun walk(directory: String, depth: Int) {
+        if (depth > 12 || collected.size >= 300 || totalBytes >= 3L * 1024L * 1024L) return
+        val encoded = URLEncoder.encode(directory, "UTF-8")
+        val listing = storageRequest(endpoint, token, "/sdcard/list?path=$encoded")
+        val entries = listing.optJSONArray("entries") ?: return
+        for (index in 0 until entries.length()) {
+            if (collected.size >= 300 || totalBytes >= 3L * 1024L * 1024L) break
+            val item = entries.optJSONObject(index) ?: continue
+            val name = item.optString("name", "")
+            val path = item.optString("relPath", "")
+            if (name.isBlank() || name.startsWith(".") || path.isBlank() ||
+                path.split('/').any { it.isBlank() || it == "." || it == ".." } ||
+                !(path == root || path.startsWith("$root/"))) continue
+
+            if (item.optBoolean("isDir")) {
+                walk(path, depth + 1)
+                continue
+            }
+
+            val extension = name.substringAfterLast('.', "").let { if (it.isBlank()) "" else ".$it" }.lowercase()
+            val size = item.optLong("size", -1L)
+            if (extension !in supportedExtensions || size < 0L || size > 512L * 1024L ||
+                totalBytes + size > 3L * 1024L * 1024L) continue
+
+            val data = storageRequest(endpoint, token, "/sdcard/read", "POST", JSONObject().put("path", path))
+            val content = data.optString("content", "")
+            val relativePath = path.removePrefix("$root/").takeIf { it != path } ?: continue
+            if (relativePath.split('/').any { it.isBlank() || it == "." || it == ".." }) continue
+            val actualBytes = content.toByteArray(Charsets.UTF_8).size.toLong()
+            if (totalBytes + actualBytes > 3L * 1024L * 1024L) continue
+            totalBytes += actualBytes
+            collected += NativeExternalWorkspaceFile(
+                name = name,
+                content = content,
+                relativePath = relativePath,
+                externalPath = path,
+                updatedAt = item.optLong("updatedAt", System.currentTimeMillis())
+            )
+        }
+    }
+
+    walk(root, 0)
+    return collected
 }
 
 private fun currentPathIsInsideDroidPy(path: String): Boolean {
@@ -182,12 +244,29 @@ fun NativeStorageManagerScreen(
                                     val data = storageRequest(endpoint, token, "/sdcard/read", "POST", JSONObject().put("path", entry.path))
                                     val content = data.optString("content", "")
                                     if (entry.name.endsWith(".py", ignoreCase = true) && onOpenPythonFile != null) {
+                                        // The directory currently being browsed is the explicit project boundary.
+                                        // Load only text files beneath it; never scan the phone-wide storage root.
+                                        val projectFiles = readProjectWorkspaceFiles(endpoint, token, currentPath)
+                                            .toMutableList()
+                                        val activeRelativePath = entry.path.removePrefix(currentPath.trimEnd('/') + "/")
+                                        val activeIndex = projectFiles.indexOfFirst { it.relativePath == activeRelativePath }
+                                        val activeFile = NativeExternalWorkspaceFile(
+                                            name = entry.name,
+                                            content = content,
+                                            relativePath = activeRelativePath,
+                                            externalPath = entry.path,
+                                            updatedAt = System.currentTimeMillis()
+                                        )
+                                        if (activeIndex >= 0) projectFiles[activeIndex] = activeFile
+                                        else if (activeRelativePath.isNotBlank()) projectFiles.add(activeFile)
                                         onOpenPythonFile(NativePythonFile(
                                             id = "external:${entry.path}",
                                             name = entry.name,
                                             content = content,
                                             updatedAt = System.currentTimeMillis(),
-                                            externalPath = entry.path
+                                            externalPath = entry.path,
+                                            projectRoot = currentPath,
+                                            projectFiles = projectFiles
                                         ))
                                     } else {
                                         editorPath = entry.path

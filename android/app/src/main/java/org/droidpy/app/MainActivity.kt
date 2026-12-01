@@ -77,6 +77,7 @@ import org.droidpy.app.data.files.NativeWorkspaceSnapshotWriter
 import org.droidpy.app.data.files.NativeWorkspaceSnapshotReader
 import org.droidpy.app.data.files.NativeEditorSaveRecovery
 import org.droidpy.app.data.files.NativeEditorSaveRecoveryResult
+import org.droidpy.app.data.files.NativeExternalWorkspaceFile
 import org.droidpy.app.data.files.NativePythonFile
 import org.droidpy.app.data.files.NativeScriptBackupRepository
 import org.droidpy.app.data.files.LegacyWorkspaceStorageKeys
@@ -173,10 +174,32 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "無法開啟此 Python 檔案", Toast.LENGTH_SHORT).show()
             return
         }
+        val projectRoot = file.projectRoot?.trim('/')?.takeIf { root ->
+            root.isNotBlank() && root.substringBefore('/') == "DroidPy" &&
+                root.split('/').none { it.isBlank() || it == "." || it == ".." }
+        }
+        val projectFiles = org.json.JSONArray()
+        file.projectFiles.take(300).forEach { projectFile ->
+            val relative = projectFile.relativePath
+            val sourcePath = projectFile.externalPath.trim('/')
+            if (relative.isBlank() || sourcePath.isBlank() ||
+                relative.split('/').any { it.isBlank() || it == "." || it == ".." } ||
+                sourcePath.split('/').any { it.isBlank() || it == "." || it == ".." }) return@forEach
+            projectFiles.put(
+                JSONObject()
+                    .put("name", projectFile.name)
+                    .put("content", projectFile.content)
+                    .put("relativePath", relative)
+                    .put("externalPath", sourcePath)
+                    .put("updatedAt", projectFile.updatedAt)
+            )
+        }
         val detail = JSONObject()
             .put("name", file.name)
             .put("content", file.content)
             .put("externalPath", externalPath)
+            .put("projectRoot", projectRoot ?: "")
+            .put("projectFiles", projectFiles)
         val script = "window.dispatchEvent(new CustomEvent('droidpy-open-external-python', { detail: JSON.parse(${JSONObject.quote(detail.toString())}) }));"
         if (!::webView.isInitialized) {
             Toast.makeText(this, "主編輯區尚未準備好，請稍後再試", Toast.LENGTH_SHORT).show()

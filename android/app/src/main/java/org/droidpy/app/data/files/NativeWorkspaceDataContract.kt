@@ -7,12 +7,24 @@ package org.droidpy.app.data.files
  * The legacy WebView/localStorage snapshot remains authoritative until a
  * separate import/export adapter has been validated against real fixtures.
  */
+data class NativeExternalWorkspaceFile(
+    val name: String,
+    val content: String,
+    val relativePath: String,
+    val externalPath: String,
+    val updatedAt: Long
+)
+
 data class NativePythonFile(
     val id: String,
     val name: String,
     val content: String,
     val updatedAt: Long,
-    val externalPath: String? = null
+    val externalPath: String? = null,
+    /** The selected project directory inside shared storage, not the phone-wide root. */
+    val projectRoot: String? = null,
+    /** Bounded recursive snapshot of text files under projectRoot for Python imports. */
+    val projectFiles: List<NativeExternalWorkspaceFile> = emptyList()
 )
 
 enum class NativeBackupReason {

@@ -2630,14 +2630,72 @@ export default function App() {
       window.DroidPyNative?.completeNativeWorkspaceFileSelection?.(requestId, true, fileId);
     };
     const onExternalPythonFileOpen = (ev: Event) => {
-      const detail = (ev as CustomEvent<{ name?: string; content?: string; externalPath?: string }>).detail;
+      const detail = (ev as CustomEvent<{
+        name?: string;
+        content?: string;
+        externalPath?: string;
+        projectRoot?: string;
+        projectFiles?: Array<{
+          name?: string;
+          content?: string;
+          relativePath?: string;
+          externalPath?: string;
+          updatedAt?: number;
+        }>;
+      }>).detail;
       const name = typeof detail?.name === 'string' ? detail.name.trim() : '';
       const content = typeof detail?.content === 'string' ? detail.content : '';
       const externalPath = typeof detail?.externalPath === 'string' ? detail.externalPath.split('/').filter(Boolean).join('/') : '';
+      const projectRoot = typeof detail?.projectRoot === 'string' ? detail.projectRoot.split('/').filter(Boolean).join('/') : '';
       if (!name.toLowerCase().endsWith('.py') || !externalPath || content.length > 2 * 1024 * 1024) return;
       const pathParts = externalPath.split('/');
       if (pathParts.some((part) => !part || part === '.' || part === '..') || externalPath.includes(String.fromCharCode(92))) return;
-      handleSaveWorkspaceFile(name, content, true, externalPath);
+      const validRoot = projectRoot.startsWith('DroidPy/') || projectRoot === 'DroidPy';
+      const incoming = new Map<string, PythonFile>();
+      let totalChars = 0;
+      for (const item of Array.isArray(detail.projectFiles) ? detail.projectFiles.slice(0, 300) : []) {
+        const relativePath = typeof item.relativePath === 'string' ? item.relativePath : '';
+        const sourcePath = typeof item.externalPath === 'string' ? item.externalPath.split('/').filter(Boolean).join('/') : '';
+        const fileName = typeof item.name === 'string' ? item.name : '';
+        const fileContent = typeof item.content === 'string' ? item.content : '';
+        if (!relativePath || !sourcePath || !fileName || relativePath.startsWith('/') ||
+            relativePath.includes(String.fromCharCode(92)) || sourcePath.includes(String.fromCharCode(92)) ||
+            relativePath.split('/').some((part) => !part || part === '.' || part === '..') ||
+            sourcePath.split('/').some((part) => !part || part === '.' || part === '..') ||
+            fileContent.length > 512 * 1024) continue;
+        totalChars += fileContent.length;
+        if (totalChars > 4 * 1024 * 1024) break;
+        incoming.set(sourcePath, {
+          id: `external:${sourcePath}`,
+          name: fileName,
+          content: fileContent,
+          updatedAt: Number.isFinite(item.updatedAt) ? Number(item.updatedAt) : Date.now(),
+          externalPath: sourcePath,
+          relativePath,
+        });
+      }
+      if (!incoming.has(externalPath)) {
+        incoming.set(externalPath, {
+          id: `external:${externalPath}`,
+          name,
+          content,
+          updatedAt: Date.now(),
+          externalPath,
+          relativePath: name,
+        });
+      } else {
+        const active = incoming.get(externalPath)!;
+        incoming.set(externalPath, { ...active, name, content, updatedAt: Date.now() });
+      }
+      const projectPrefix = validRoot ? `${projectRoot}/` : '';
+      const existing = filesRef.current.filter((file) =>
+        !file.externalPath || !projectPrefix || !file.externalPath.startsWith(projectPrefix)
+      );
+      const next = [...existing, ...incoming.values()];
+      filesRef.current = next;
+      setFiles(next);
+      const active = incoming.get(externalPath);
+      if (active) setActiveFileId(active.id);
       setMobileTab('editor');
       setTabletPaneTab('editor');
       // Keep the editor/terminal workbench split when returning from the
