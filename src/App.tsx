@@ -313,27 +313,51 @@ export default function App() {
     return () => document.documentElement.classList.remove('droidpy-native-toolbar-active');
   }, [isNativeTabletChrome]);
 
-  // Android WebView versions on Android 11 do not consistently apply 100dvh
-  // when the IME opens. Mirror the actually visible viewport into the app shell
-  // so flex-based panes (especially the terminal output) resize above the keyboard.
+  // Android 11 WebView versions do not consistently report a reduced
+  // visualViewport when the IME opens. Combine the browser viewport with the
+  // native IME inset, taking the smaller measurement to avoid double-shrinking
+  // on devices where adjustResize already works.
   useEffect(() => {
     const viewport = window.visualViewport;
+    let fullViewportHeight = Math.round(viewport?.height ?? window.innerHeight);
+    let nativeImeInset = 0;
+
     const syncVisibleViewportHeight = () => {
-      const height = Math.round(viewport?.height ?? window.innerHeight);
+      const measuredHeight = Math.round(viewport?.height ?? window.innerHeight);
+      if (nativeImeInset <= 0 && measuredHeight > 0) {
+        fullViewportHeight = Math.max(fullViewportHeight, measuredHeight);
+      }
+      const imeAdjustedHeight = nativeImeInset > 0
+        ? fullViewportHeight - nativeImeInset
+        : measuredHeight;
+      // If visualViewport already shrank for adjustResize, prefer that smaller
+      // value. Otherwise subtract the native IME inset from the last full height.
+      const height = Math.round(nativeImeInset > 0
+        ? Math.min(measuredHeight, imeAdjustedHeight)
+        : measuredHeight);
       if (height > 0) {
         document.documentElement.style.setProperty('--droidpy-viewport-height', `${height}px`);
       }
+    };
+    const handleNativeImeInsets = (event: Event) => {
+      const detail = (event as CustomEvent<{ bottom?: number }>).detail;
+      nativeImeInset = Math.max(0, Number(detail?.bottom) || 0);
+      document.documentElement.style.setProperty('--droidpy-ime-inset', `${nativeImeInset}px`);
+      syncVisibleViewportHeight();
     };
 
     syncVisibleViewportHeight();
     window.addEventListener('resize', syncVisibleViewportHeight);
     viewport?.addEventListener('resize', syncVisibleViewportHeight);
     viewport?.addEventListener('scroll', syncVisibleViewportHeight);
+    window.addEventListener('droidpy-native-ime-insets', handleNativeImeInsets);
 
     return () => {
       window.removeEventListener('resize', syncVisibleViewportHeight);
       viewport?.removeEventListener('resize', syncVisibleViewportHeight);
       viewport?.removeEventListener('scroll', syncVisibleViewportHeight);
+      window.removeEventListener('droidpy-native-ime-insets', handleNativeImeInsets);
+      document.documentElement.style.removeProperty('--droidpy-ime-inset');
       document.documentElement.style.removeProperty('--droidpy-viewport-height');
     };
   }, []);

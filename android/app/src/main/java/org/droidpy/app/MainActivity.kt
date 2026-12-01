@@ -2112,17 +2112,25 @@ class MainActivity : AppCompatActivity() {
         setContentView(rootContainer)
         ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { _, insets ->
             val density = resources.displayMetrics.density.coerceAtLeast(1f)
-            val statusTopDp = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top / density
-            val navigationBottomDp = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom / density
+            val statusInsets = insets.getInsets(WindowInsetsCompat.Type.statusBars())
+            val navigationInsets = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+            val imeBottomDp = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom / density
+            val statusTopDp = statusInsets.top / density
+            val navigationBottomDp = navigationInsets.bottom / density
             crawlerOverlay.setPadding(
                 crawlerOverlay.paddingLeft,
-                insets.getInsets(WindowInsetsCompat.Type.statusBars()).top,
+                statusInsets.top,
                 crawlerOverlay.paddingRight,
-                insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+                navigationInsets.bottom
             )
+            // Android 11 WebView can keep reporting its full visual viewport while
+            // the IME is visible. Pass the native IME inset to React so the terminal
+            // workspace can shrink even when visualViewport.resize is not delivered.
             webView.evaluateJavascript(
                 "document.documentElement.style.setProperty('--droidpy-statusbar-inset', '${statusTopDp}px');" +
-                    "document.documentElement.style.setProperty('--droidpy-navigationbar-inset', '${navigationBottomDp}px');",
+                    "document.documentElement.style.setProperty('--droidpy-navigationbar-inset', '${navigationBottomDp}px');" +
+                    "document.documentElement.style.setProperty('--droidpy-ime-inset', '${imeBottomDp}px');" +
+                    "window.dispatchEvent(new CustomEvent('droidpy-native-ime-insets', { detail: { bottom: ${imeBottomDp} } }));",
                 null
             )
             insets
