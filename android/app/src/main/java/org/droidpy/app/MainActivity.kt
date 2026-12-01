@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.viewinterop.AndroidView
 import org.droidpy.app.ui.navigation.WorkspaceNavigationState
 import org.droidpy.app.ui.workspace.NativeWorkspaceToolbar
+import org.droidpy.app.ui.workspace.NativePhoneNavigationBar
 import org.droidpy.app.ui.navigation.WorkspaceNavigationSnapshot
 import org.droidpy.app.ui.navigation.WorkspaceDestination
 import org.droidpy.app.ui.navigation.WorkspaceProfile
@@ -1901,6 +1902,35 @@ class MainActivity : AppCompatActivity() {
                                     workspaceNavigationState.showOverlay(WorkspaceOverlay.SETTINGS)
                                 },
                                 modifier = Modifier.align(Alignment.TopCenter)
+                            )
+                        }
+                        val nativePhoneNavigationVisible =
+                            nativeWorkspaceNavigation.profile != WorkspaceProfile.TABLET_LANDSCAPE &&
+                                nativeWorkspaceNavigation.overlay == WorkspaceOverlay.NONE &&
+                                !nativeSettingsOpen.value
+                        if (nativePhoneNavigationVisible) {
+                            NativePhoneNavigationBar(
+                                activeDestination = nativeWorkspaceNavigation.phoneDestination,
+                                locale = nativeSettingsPreferences.value.locale,
+                                onNavigate = { destination ->
+                                    when (destination) {
+                                        WorkspaceDestination.FILES -> showNativeWorkspaceRoute("files")
+                                        WorkspaceDestination.EDITOR,
+                                        WorkspaceDestination.TERMINAL,
+                                        WorkspaceDestination.BROWSER -> webView.post {
+                                            val action = when (destination) {
+                                                WorkspaceDestination.EDITOR -> "editor"
+                                                WorkspaceDestination.TERMINAL -> "terminal"
+                                                else -> "browser"
+                                            }
+                                            webView.evaluateJavascript(
+                                                "window.dispatchEvent(new CustomEvent('droidpy-native-toolbar-action', { detail: { action: '$action' } }));",
+                                                null
+                                            )
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.align(Alignment.BottomCenter)
                             )
                         }
                         if (nativeSettingsOpen.value || nativeWorkspaceNavigation.overlay == WorkspaceOverlay.SETTINGS) {

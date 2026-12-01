@@ -2269,6 +2269,9 @@ export default function App() {
           if (deviceClass === 'tablet' && isLandscape) tabletWorkspace.navigate('browser');
           else navigatePhoneWorkspace('browser');
           break;
+        case 'terminal':
+          navigatePhoneWorkspace('console');
+          break;
         case 'split':
           tabletWorkspace.toggleSplit();
           break;
@@ -3510,7 +3513,7 @@ export default function App() {
       )}
 
       {/* Phone workspace header: contextual destination and shared execution controls. */}
-      {isPhoneLayout && (
+      {isPhoneLayout && !window.DroidPyNative?.isNativeApp?.() && (
         <div data-legacy-workspace-chrome="true">
         <WorkspaceHeader
           variant="phone"
