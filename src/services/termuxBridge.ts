@@ -895,6 +895,17 @@ def _build_probe_headers(data):
 # Keep this registry conservative: only route packages with a known native Android solution.
 def _compatibility_install_command(package_name, trusted_host=False):
     package = str(package_name).strip().lower().replace("_", "-")
+    if package in ("fastapi", "pydantic", "pydantic-core"):
+        # pydantic-core ships no upstream Android wheel on PyPI. Prefer TUR's
+        # prebuilt Termux wheel and forbid a local Rust source build on-device.
+        pip_cmd = _build_pip_cmd([], trusted_host=trusted_host)
+        pip_cmd.extend([
+            "--only-binary=pydantic-core",
+            "--extra-index-url",
+            "https://termux-user-repository.github.io/pypi/",
+            package,
+        ])
+        return shlex.join(pip_cmd)
     if package == "parsel":
         pip_cmd = shlex.join(_build_pip_cmd(["w3lib<2.6", "parsel"], trusted_host=trusted_host))
         return "pkg install -y python-lxml && " + pip_cmd
