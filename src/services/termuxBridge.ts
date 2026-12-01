@@ -543,8 +543,10 @@ def _resolve_certifi_env(base_env=None):
     ca_path = _ensure_writable_cacert()
     droid_lib, pip_conf_path = _ensure_droidpy_sitecustomize(ca_path)
     cur_pp = env.get("PYTHONPATH", "")
-    pp_parts = [p for p in cur_pp.split(os.pathsep) if p and p != droid_lib]
-    env["PYTHONPATH"] = os.pathsep.join([droid_lib] + pp_parts)
+    pp_parts = [p for p in cur_pp.split(os.pathsep) if p and p not in (droid_lib, WORKSPACE)]
+    # Keep both the app's compatibility layer and the project root importable,
+    # including when the selected entry script lives in a nested package folder.
+    env["PYTHONPATH"] = os.pathsep.join([droid_lib, WORKSPACE] + pp_parts)
     if pip_conf_path and os.path.isfile(pip_conf_path):
         env.setdefault("PIP_CONFIG_FILE", pip_conf_path)
     if ca_path:
