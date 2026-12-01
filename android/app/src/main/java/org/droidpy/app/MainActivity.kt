@@ -125,6 +125,9 @@ class MainActivity : AppCompatActivity() {
     private var lastBackPressedAt: Long = 0L
     private val workspaceNavigationState by lazy { WorkspaceNavigationState() }
     private val nativeWorkspaceNavigationReady = mutableStateOf(false)
+    // Wait for both a visible WebView frame and React's actual workspace profile.
+    private var nativeWorkspacePageCommitted = false
+    private var nativeWorkspaceSyncReceived = false
     private val nativeSettingsOpen = mutableStateOf(false)
     private val nativeSettingsPreferences = mutableStateOf(NativeEditorPreferences())
     private val storagePermissionRefreshKey = mutableStateOf(0)
@@ -832,9 +835,12 @@ class MainActivity : AppCompatActivity() {
                 else -> WorkspaceOverlay.NONE
             }
             workspaceNavigationState.showOverlay(effectiveOverlay)
-            // Do not expose native navigation until React has mounted its workspace
-            // and synchronized the actual device profile through this bridge.
-            runOnUiThread { nativeWorkspaceNavigationReady.value = true }
+            // Wait for both sides of the first usable frame: WebView must have
+            // committed visible page content, and React must have supplied the real profile.
+            runOnUiThread {
+                nativeWorkspaceSyncReceived = true
+                nativeWorkspaceNavigationReady.value = nativeWorkspacePageCommitted
+            }
 
             val state = workspaceNavigationState.snapshot
             return JSONObject()
@@ -2155,7 +2161,19 @@ class MainActivity : AppCompatActivity() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                 super.onPageStarted(view, url, favicon)
                 appendActivityLog("WebView", "Main document load started: ${url ?: "(unknown)"}")
-                runOnUiThread { nativeWorkspaceNavigationReady.value = false }
+                runOnUiThread {
+                    nativeWorkspacePageCommitted = false
+                    nativeWorkspaceSyncReceived = false
+                    nativeWorkspaceNavigationReady.value = false
+                }
+            }
+
+            override fun onPageCommitVisible(view: WebView?, url: String?) {
+                super.onPageCommitVisible(view, url)
+                runOnUiThread {
+                    nativeWorkspacePageCommitted = true
+                    nativeWorkspaceNavigationReady.value = nativeWorkspaceSyncReceived
+                }
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
