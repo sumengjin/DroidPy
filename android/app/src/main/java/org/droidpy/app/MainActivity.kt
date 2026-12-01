@@ -731,7 +731,12 @@ class MainActivity : AppCompatActivity() {
                     inputType = android.text.InputType.TYPE_CLASS_TEXT
                     imeOptions = EditorInfo.IME_ACTION_DONE
                     setSelectAllOnFocus(true)
-                    setPadding(48, 24, 48, 12)
+                    gravity = Gravity.CENTER_VERTICAL
+                    minHeight = (56 * resources.displayMetrics.density).toInt()
+                    val horizontalPadding = (16 * resources.displayMetrics.density).toInt()
+                    val verticalTopPadding = (10 * resources.displayMetrics.density).toInt()
+                    val verticalBottomPadding = (22 * resources.displayMetrics.density).toInt()
+                    setPadding(horizontalPadding, verticalTopPadding, horizontalPadding, verticalBottomPadding)
                 }
                 val chinese = nativeSettingsPreferences.value.locale.startsWith("zh")
                 val dialog = android.app.AlertDialog.Builder(this@MainActivity)
