@@ -2520,12 +2520,21 @@ export default function App() {
         operation, fileId, name, content, createWorkspaceSnapshotJson()
       )) as { ok?: boolean; reason?: string; snapshotJson?: string };
       if (!response.ok || !response.snapshotJson) {
-        showToast(t('files_clipboard_err'));
+        const reason = response.reason || 'UNKNOWN';
+        appLog('storage', `Native workspace file mutation rejected: ${operation}`, {
+          level: 'error',
+          detail: reason,
+        });
+        showToast(`檔案操作失敗（${reason}），請查看日誌`);
         return false;
       }
       const snapshot = JSON.parse(response.snapshotJson) as PersistedIdeSnapshot;
       if (!Array.isArray(snapshot.files) || snapshot.files.length === 0) {
-        showToast(t('files_clipboard_err'));
+        appLog('storage', 'Native workspace mutation returned an empty file list', {
+          level: 'error',
+          detail: operation,
+        });
+        showToast('檔案操作失敗：工作區沒有有效檔案，請查看日誌');
         return false;
       }
       const nextFiles = upgradeLegacyDefaultFiles(snapshot.files);
@@ -2543,11 +2552,16 @@ export default function App() {
       setActiveFileId(nextActiveId);
       setEditorHistoryIds(editorHistoryIdsRef.current);
       return true;
-    } catch {
-      showToast(t('files_clipboard_err'));
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      appLog('storage', `Native workspace file mutation exception: ${operation}`, {
+        level: 'error',
+        detail,
+      });
+      showToast('檔案操作失敗，請查看日誌');
       return false;
     }
-  }, [createWorkspaceSnapshotJson, showToast, t]);
+  }, [createWorkspaceSnapshotJson, showToast]);
 
   const handleOpenExampleFile = useCallback((name: string, content: string, preferredId?: string | null) => {
     const existing = filesRef.current.find((file) =>

@@ -106,7 +106,7 @@ export const ScriptExamplesPanel: React.FC<ScriptExamplesPanelProps> = ({
                 }
                 const opened = onOpenExample(name, template.code, existing?.id ?? template.existingFileId);
                 if (!opened) {
-                  onNotify(t('files_clipboard_err'));
+                  // The shared open handler owns persistence errors and their diagnostics.
                   return;
                 }
                 if (!existing) onNotify(t('files_template_added', { name }));
