@@ -101,3 +101,18 @@ def test_actual_w3lib_26_integration():
         0.0, "https://example.com/shop/deal"
     )
     assert w3lib.encoding.html_to_unicode(None, b"<meta charset=utf-8>caf\xc3\xa9")[0] == "utf-8"
+
+
+def test_frostwork_page_uses_browser_encoding_precedence():
+    from frostwork import Page
+    bom_html = b"\xef\xbb\xbf<p>caf\xc3\xa9</p>"
+    item = Page().field("text", "p::text").extract(
+        bom_html, encoding="windows-1252", url="https://example.com/"
+    )
+    assert item.get("text") == "café"
+
+    declared = Page().field("text", "p::text").extract(
+        b'<meta charset="windows-1252"><p>caf\xe9</p>',
+        content_type="text/html; charset=utf-8",
+    )
+    assert declared.get("text") == "café"
