@@ -21,7 +21,7 @@ _LABELS = {\n    "x-user-defined": "x-user-defined",
     "shift_jis": "Shift_JIS", "shift-jis": "Shift_JIS", "sjis": "Shift_JIS",
     "windows-31j": "Shift_JIS", "x-sjis": "Shift_JIS",
     "euc-jp": "EUC-JP", "euc_jp": "EUC-JP",
-    "gbk": "GBK", "gb2312": "GBK", "gb_2312-80": "GBK",
+    "gbk": "GBK", "gb2312": "GBK", "gb_2312-80": "GBK", "gb-2312-80": "GBK",\n    "x-user-defined": "x-user-defined", "replacement": "replacement",
     "big5": "Big5", "big5-hkscs": "Big5",
     "euc-kr": "EUC-KR", "euc_kr": "EUC-KR",
     "iso-8859-2": "ISO-8859-2", "iso8859-2": "ISO-8859-2",
@@ -96,6 +96,7 @@ def declared_encoding(body) -> Optional[str]:
     raw = bytes(body)
     if raw.startswith(codecs.BOM_UTF8):
         raw = raw[3:]
+        text = raw[:1024].decode("ascii", "ignore")
     elif raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
         marker = codecs.BOM_UTF16_LE if raw.startswith(codecs.BOM_UTF16_LE) else codecs.BOM_UTF16_BE
         raw = raw[2:]
@@ -103,6 +104,8 @@ def declared_encoding(body) -> Optional[str]:
             text = raw[:2048].decode("utf-16-le" if marker == codecs.BOM_UTF16_LE else "utf-16-be", "ignore")
         except Exception:
             text = ""
+    elif raw.startswith(b"\\x3c\\x00?\\x00x\\x00m\\x00l\\x00") or raw.startswith(b"\\x00<\\x00?\\x00x\\x00m\\x00l"):
+        text = raw[:2048].decode("utf-16-le" if raw.startswith(b"\\x3c") else "utf-16-be", "ignore")
     else:
         text = raw[:1024].decode("ascii", "ignore")
     if not text:
