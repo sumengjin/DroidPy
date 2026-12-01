@@ -139,7 +139,7 @@ def navigation(html, url, encoding=None, *, content_type=None,
             delay = float(int(float(match.group(1))))
             target = match.group(2)
             if target is not None:
-                target = target.strip().strip("\\"'")
+                target = target.strip().strip(chr(34) + chr(39))
             if refresh_candidate is None or delay <= refresh_candidate[0]:
                 refresh_candidate = (delay, target)
 
