@@ -131,15 +131,23 @@ def _stage_workspace_files(files):
     for item in files:
         if not isinstance(item, dict):
             continue
-        raw_name = str(item.get("name", ""))
-        name = os.path.basename(raw_name.replace("\\\\", "/"))
-        if not name or name in (".", "..") or "\\x00" in name:
+        raw_name = str(item.get("name", "")).replace("\\\\", "/")
+        parts = raw_name.split("/")
+        if (not raw_name or raw_name.startswith("/") or re.match(r"^[A-Za-z]:", raw_name)
+                or "\\x00" in raw_name or any(part in ("", ".", "..") for part in parts)):
+            raise ValueError("Unsafe project-relative path")
+        name = "/".join(parts)
             continue
         content = item.get("content", "")
         if not isinstance(content, str):
             content = str(content)
-        target = os.path.join(WORKSPACE, name)
-        fd, temp_path = tempfile.mkstemp(prefix="." + name + ".", suffix=".tmp", dir=WORKSPACE)
+        target = os.path.realpath(os.path.join(WORKSPACE, name))
+        workspace_root = os.path.realpath(WORKSPACE)
+        if not target.startswith(workspace_root + os.sep):
+            raise ValueError("Project file escaped workspace root")
+        parent = os.path.dirname(target)
+        os.makedirs(parent, exist_ok=True)
+        fd, temp_path = tempfile.mkstemp(prefix="." + os.path.basename(name) + ".", suffix=".tmp", dir=parent)
         try:
             with os.fdopen(fd, "w", encoding="utf-8", newline="") as fp:
                 fp.write(content)

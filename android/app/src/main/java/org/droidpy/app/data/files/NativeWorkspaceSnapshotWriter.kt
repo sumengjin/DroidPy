@@ -36,7 +36,7 @@ object NativeWorkspaceSnapshotWriter {
                     StandardCopyOption.ATOMIC_MOVE,
                     StandardCopyOption.REPLACE_EXISTING
                 )
-            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+            } catch (_: Exception) {
                 // Some Android 11 filesystems do not expose atomic rename through NIO.
                 try {
                     Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
