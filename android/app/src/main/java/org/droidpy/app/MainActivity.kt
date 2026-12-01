@@ -1905,7 +1905,7 @@ class MainActivity : AppCompatActivity() {
                             )
                         }
                         val nativePhoneNavigationVisible =
-                            nativeWorkspaceNavigation.profile != WorkspaceProfile.TABLET_LANDSCAPE &&
+                            nativeWorkspaceNavigation.profile == WorkspaceProfile.PHONE_SINGLE &&
                                 nativeWorkspaceNavigation.overlay == WorkspaceOverlay.NONE &&
                                 !nativeSettingsOpen.value
                         if (nativePhoneNavigationVisible) {
