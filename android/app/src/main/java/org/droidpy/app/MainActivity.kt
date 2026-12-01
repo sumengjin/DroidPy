@@ -174,7 +174,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val projectRoot = file.projectRoot?.trim('/')?.takeIf { root ->
-            root.isNotBlank() && root.substringBefore('/') == "DroidPy" &&
+            root.isNotBlank() &&
                 root.split('/').none { it.isBlank() || it == "." || it == ".." }
         }
         val projectFiles = org.json.JSONArray()

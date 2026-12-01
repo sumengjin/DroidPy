@@ -2650,7 +2650,10 @@ export default function App() {
       if (!name.toLowerCase().endsWith('.py') || !externalPath || content.length > 2 * 1024 * 1024) return;
       const pathParts = externalPath.split('/');
       if (pathParts.some((part) => !part || part === '.' || part === '..') || externalPath.includes(String.fromCharCode(92))) return;
-      const validRoot = projectRoot.startsWith('DroidPy/') || projectRoot === 'DroidPy';
+      const validRoot = Boolean(projectRoot) && !projectRoot.startsWith('/') &&
+        !projectRoot.includes(String.fromCharCode(92)) &&
+        projectRoot.split('/').every((part) => part && part !== '.' && part !== '..') &&
+        externalPath.startsWith(`${projectRoot}/`);
       const incoming = new Map<string, PythonFile>();
       let totalChars = 0;
       for (const item of Array.isArray(detail.projectFiles) ? detail.projectFiles.slice(0, 300) : []) {

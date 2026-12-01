@@ -66,7 +66,9 @@ private suspend fun readProjectWorkspaceFiles(
     projectRoot: String
 ): List<NativeExternalWorkspaceFile> {
     val root = projectRoot.trim('/')
-    if (root.isBlank() || root.substringBefore('/') != "DroidPy" ||
+    // The current folder is the explicit project boundary. An empty path is the
+    // shared-storage root itself, so refuse to recursively scan the whole device.
+    if (root.isBlank() ||
         root.split('/').any { it.isBlank() || it == "." || it == ".." }) return emptyList()
 
     val supportedExtensions = setOf(
