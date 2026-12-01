@@ -25,6 +25,10 @@ interface TerminalPanelProps {
   executionBusy?: boolean;
   termuxRunning?: boolean;
   termuxStopping?: boolean;
+  termuxScriptRunning?: boolean;
+  termuxPauseBusy?: boolean;
+  termuxPaused?: boolean;
+  onTogglePause?: () => void;
   onRunCode?: () => void;
   onStopExecution?: () => void;
   onOpenLogs?: () => void;
@@ -183,6 +187,10 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
   executionBusy = false,
   termuxRunning = false,
   termuxStopping = false,
+  termuxScriptRunning = false,
+  termuxPauseBusy = false,
+  termuxPaused = false,
+  onTogglePause,
   onRunCode,
   onStopExecution,
   onOpenLogs,
@@ -448,6 +456,26 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
                 <Play className="w-3.5 h-3.5 fill-current" />
               )}
               <span>{termuxStopping ? '停止中' : termuxRunning ? '停止' : '執行'}</span>
+            </button>
+          )}
+          {termuxScriptRunning && onTogglePause && (
+            <button
+              type="button"
+              onClick={onTogglePause}
+              disabled={termuxPauseBusy}
+              aria-label={termuxPaused ? '繼續' : '暫停'}
+              aria-pressed={termuxPaused}
+              title={termuxPaused ? '繼續' : '暫停'}
+              className="h-9 px-2 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold text-[var(--ide-accent-text)] transition-colors hover:bg-[var(--ide-accent-soft)] disabled:opacity-50"
+            >
+              {termuxPauseBusy ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : termuxPaused ? (
+                <Play className="w-3.5 h-3.5" />
+              ) : (
+                <Pause className="w-3.5 h-3.5" />
+              )}
+              <span>{termuxPaused ? '繼續' : '暫停'}</span>
             </button>
           )}
           <button

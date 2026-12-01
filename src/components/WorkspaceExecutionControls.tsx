@@ -23,6 +23,7 @@ interface WorkspaceExecutionControlsProps {
   variant: WorkspaceExecutionVariant;
   showRun: boolean;
   hideRunStop?: boolean;
+  hidePause?: boolean;
   pendingInput: boolean;
   termuxStopping: boolean;
   termuxRunning: boolean;
@@ -52,6 +53,7 @@ export function WorkspaceExecutionControls({
   variant,
   showRun,
   hideRunStop = false,
+  hidePause = false,
   pendingInput,
   termuxStopping,
   termuxRunning,
@@ -88,7 +90,7 @@ export function WorkspaceExecutionControls({
         )
       ) : termuxRunning ? (
         <>
-          {termuxScriptRunning && (
+          {termuxScriptRunning && !hidePause && (
             <button style={borderlessButtonStyle}
               type="button"
               onClick={onTogglePause}

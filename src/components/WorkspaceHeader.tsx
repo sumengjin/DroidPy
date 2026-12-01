@@ -154,6 +154,7 @@ export function WorkspaceHeader({
             variant={variant}
             showRun={!isPhone || activeTab === 'editor' || activeTab === 'console'}
             hideRunStop={nativeTabletChrome}
+            hidePause={nativeTabletChrome}
             {...execution}
           />
       </div>

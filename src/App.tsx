@@ -3727,9 +3727,11 @@ export default function App() {
                       executionBusy={termuxRunning || termuxStopping}
 
                       termuxRunning={termuxRunning}
-
+                      termuxScriptRunning={termuxScriptRunning}
+                      termuxPauseBusy={termuxPauseBusy}
+                      termuxPaused={termuxPaused}
+                      onTogglePause={() => void handleToggleTermuxPause()}
                       termuxStopping={termuxStopping}
-
                       onRunCode={() => void handleRunCode()}
 
                       onStopExecution={() => void handleStopTermux('tablet-header')}
