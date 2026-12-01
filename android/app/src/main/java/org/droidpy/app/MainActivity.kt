@@ -77,7 +77,6 @@ import org.droidpy.app.data.files.NativeWorkspaceSnapshotWriter
 import org.droidpy.app.data.files.NativeWorkspaceSnapshotReader
 import org.droidpy.app.data.files.NativeEditorSaveRecovery
 import org.droidpy.app.data.files.NativeEditorSaveRecoveryResult
-import org.droidpy.app.data.files.NativeExternalWorkspaceFile
 import org.droidpy.app.data.files.NativePythonFile
 import org.droidpy.app.data.files.NativeScriptBackupRepository
 import org.droidpy.app.data.files.LegacyWorkspaceStorageKeys

@@ -206,7 +206,14 @@ assert.ok(adaptiveWorkspace.includes('enum class DroidPyWorkspacePane { EDITOR, 
 const nativeStorage = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeStorageManagerScreen.kt');
 assert.ok(nativeStorage.includes('initialPath: String = "DroidPy"') && nativeStorage.includes('showStorageTools: Boolean = true') && nativeStorage.includes('currentPathIsInsideDroidPy'), 'General file browsing must support root navigation while preserving existing scoped mutation safeguards');
 assert.ok(nativeStorage.includes('onOpenPythonFile: ((NativePythonFile) -> Unit)? = null') && nativeStorage.includes('entry.name.endsWith(".py", ignoreCase = true)') && nativeStorage.includes('onOpenPythonFile('), 'Python files selected in the general file browser must be routed to the main editor');
-assert.ok(activity.includes('openPythonFileInMainEditor') && activity.includes("droidpy-open-external-python") && app.includes("droidpy-open-external-python") && app.includes('handleSaveWorkspaceFile(name, content, true, externalPath)') && app.includes("setTabletPaneTab('editor')"), 'Shared-storage Python files must load into the main editor pane on phones and tablets');
+assert.ok(activity.includes('openPythonFileInMainEditor') && activity.includes("droidpy-open-external-python") &&
+  nativeStorage.includes('readProjectWorkspaceFiles(endpoint, token, currentPath)') &&
+  nativeStorage.includes('projectFiles = projectFiles') &&
+  activity.includes('.put("projectFiles", projectFiles)') &&
+  app.includes("droidpy-open-external-python") && app.includes('incoming.set(sourcePath') &&
+  app.includes('relativePath,') && app.includes('setActiveFileId(active.id)') &&
+  app.includes("setTabletPaneTab('editor')"),
+  'Shared-storage Python files must load their bounded project tree into the main editor pane on phones and tablets');
 assert.ok(nativeStorage.includes('Text(if (zh) "上一層資料夾" else "Parent folder")'), 'The main file browser must allow navigating from DroidPy to shared-storage root');
 
 console.log('Canonical Kotlin Android project, protected native bridge and direct Gradle build checks passed.');
