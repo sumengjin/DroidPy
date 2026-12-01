@@ -2513,10 +2513,13 @@ export default function App() {
     name: string,
     content = ''
   ): boolean | null => {
-    const mutate = window.DroidPyNative?.mutateNativeWorkspaceFile;
-    if (!mutate) return null;
+    const nativeBridge = window.DroidPyNative;
+    if (typeof nativeBridge?.mutateNativeWorkspaceFile !== 'function') return null;
     try {
-      const response = JSON.parse(mutate(
+      // Android's @JavascriptInterface methods must be invoked on the injected
+      // bridge object. Detaching the method into a local function loses its
+      // receiver and WebView rejects the call as a non-injected object.
+      const response = JSON.parse(nativeBridge.mutateNativeWorkspaceFile(
         operation, fileId, name, content, createWorkspaceSnapshotJson()
       )) as { ok?: boolean; reason?: string; snapshotJson?: string };
       if (!response.ok || !response.snapshotJson) {

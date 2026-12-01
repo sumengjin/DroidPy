@@ -186,6 +186,8 @@ assert.match(themeCssSource, /\.cm-panels-top,[\s\S]*?\.cm-panels-bottom/, 'sear
 assert.match(themeCssSource, /\.dp-code-editor-container \.cm-editor > \.cm-panels-top,[\s\S]*?\.dp-code-editor-container \.cm-editor > \.cm-panels-bottom/, 'search dialog must center in the full editor pane whether CodeMirror mounts at top or bottom');
 assert.match(appSource, /<BookOpen className="w-4 h-4" \/>/, 'phone editor must expose a direct script examples entry');
 assert.equal((appSource.match(/scriptExamplesVisible \? \(/g) || []).length, 2, 'phone and tablet editor panes must host examples without replacing their file tabs');
+assert.match(appSource, /nativeBridge\.mutateNativeWorkspaceFile\(/, 'native workspace mutations must invoke the JavaScript bridge method on its injected receiver');
+assert.doesNotMatch(appSource, /const mutate = window\.DroidPyNative\?\.mutateNativeWorkspaceFile[\s\S]{0,240}?JSON\.parse\(mutate\(/, 'native bridge methods must not be detached before invocation');
 assert.match(appSource, /setScriptExamplesVisible\(true\)/, 'the book shortcut must open examples without navigating to Files');
 assert.doesNotMatch(appSource, /setScriptExamplesVisible\(true\);\s*set(?:MobileTab|TabletPaneTab)\('files'\)/, 'opening examples must not mutate the Files navigation destination');
 assert.match(appSource, /if \(ov\.scriptExamplesVisible\)[\s\S]*?setScriptExamplesVisible\(false\)/, 'Android Back must close the editor-owned examples workspace first');
