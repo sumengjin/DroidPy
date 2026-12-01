@@ -528,6 +528,8 @@ assert.match(bootstrap, /Detected partial usr\/ data/);
 assert.match(catalogSource, /id: 'scikit-learn',[\s\S]*?目前沒有已驗證的官方 Termux ARM64／Python 3\.14 預編譯版本/);
 assert.match(catalogSource, /termux: \{ mode: 'pip', targetName: 'scikit-learn', installable: false \}/, 'scikit-learn must be disabled in the web Termux catalog');
 assert.match(termuxPackagesSource, /if \(!installable \|\| busyAction/, 'quick installs must refuse catalog entries marked unavailable');
+assert.match(termuxPackagesSource, /termuxNameHint\?\.installable === false/, 'manual installs must also reject a known unsupported Termux package');
+assert.match(termuxPackagesSource, /pkg_not_supported.*tmx_install_btn|tmx_install_btn.*pkg_not_supported/, 'manual install button must explain when the selected package is unsupported');
 assert.match(termuxPackagesSource, /tmx\.installable === false/, 'catalog and autocomplete install buttons must be disabled for unsupported packages');
 assert.match(i18nSource, /pkg_not_supported: 'Not supported'/, 'unsupported package status must be translated for English');
 assert.match(termuxPackagesSource, /t\('pkg_not_supported'\)/, 'unsupported package status must use the locale dictionary');

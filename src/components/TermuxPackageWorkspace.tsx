@@ -83,7 +83,7 @@ export const TermuxPackageWorkspace: React.FC<TermuxPackageWorkspaceProps> = ({
   const handleInstallSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     const clean = pkgTarget.trim();
-    if (!clean || busyAction || termuxRunning || upgradingTermux) return;
+    if (!clean || termuxNameHint?.installable === false || busyAction || termuxRunning || upgradingTermux) return;
     setBusyAction(`install:${clean}`);
     try {
       await onInstallInTermux(installMode, clean);
@@ -219,7 +219,7 @@ export const TermuxPackageWorkspace: React.FC<TermuxPackageWorkspaceProps> = ({
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="submit"
-                disabled={!pkgTarget.trim() || !!busyAction || termuxRunning || upgradingTermux}
+                disabled={!pkgTarget.trim() || termuxNameHint?.installable === false || !!busyAction || termuxRunning || upgradingTermux}
                 className="min-h-[44px] px-4 rounded-xl bg-[var(--ide-accent)] hover:bg-[var(--ide-accent-hover)] text-white text-sm font-medium disabled:opacity-40 flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
               >
                 {(busyAction?.startsWith('install:') || activeTermuxTask?.startsWith('install:')) ? (
@@ -227,7 +227,7 @@ export const TermuxPackageWorkspace: React.FC<TermuxPackageWorkspaceProps> = ({
                 ) : (
                   <Download className="w-4 h-4" />
                 )}
-                <span>{t('tmx_install_btn')}</span>
+                <span>{termuxNameHint?.installable === false ? t('pkg_not_supported') : t('tmx_install_btn')}</span>
               </button>
               {onUninstallInTermux && (
                 <button
