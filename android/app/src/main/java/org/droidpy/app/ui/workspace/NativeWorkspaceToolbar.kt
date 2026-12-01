@@ -17,7 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.droidpy.app.ui.navigation.WorkspaceDestination
 
-/** Native Compose navigation and execution chrome for tablet landscape. */
+/** Native Compose navigation chrome for tablet landscape; execution stays in the terminal toolbar. */
 @Composable
 fun NativeWorkspaceToolbar(
     activeDestination: WorkspaceDestination,
@@ -26,8 +26,6 @@ fun NativeWorkspaceToolbar(
     onNavigate: (WorkspaceDestination) -> Unit,
     onToggleSplit: () -> Unit,
     onOpenSettings: () -> Unit,
-    onRun: () -> Unit,
-    onStop: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val chinese = locale.startsWith("zh")
@@ -63,12 +61,6 @@ fun NativeWorkspaceToolbar(
         }
         TextButton(modifier = Modifier.height(40.dp), onClick = onOpenSettings) {
             Text(if (chinese) "設定" else "Settings")
-        }
-        TextButton(modifier = Modifier.height(40.dp), onClick = onRun) {
-            Text(if (chinese) "執行" else "Run")
-        }
-        TextButton(modifier = Modifier.height(40.dp), onClick = onStop) {
-            Text(if (chinese) "停止" else "Stop")
         }
     }
 }
