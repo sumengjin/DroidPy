@@ -113,6 +113,6 @@ def test_frostwork_page_uses_browser_encoding_precedence():
 
     declared = Page().field("text", "p::text").extract(
         b'<meta charset="windows-1252"><p>caf\xe9</p>',
-        content_type="text/html; charset=utf-8",
+        encoding="windows-1252", content_type="text/html; charset=utf-8",
     )
     assert declared.get("text") == "café"

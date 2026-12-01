@@ -9,7 +9,6 @@ from __future__ import annotations
 from html.parser import HTMLParser
 from typing import NamedTuple
 from urllib.parse import urljoin
-import codecs
 import re
 
 __version__ = "0.2.2+droidpy"
@@ -371,7 +370,7 @@ class Page:
         return self
 
     def extract(self, html, encoding=None, *, content_type=None, url=None):
-        source = _decode(html, encoding, content_type)
+        source = _decode(html, encoding, content_type, url)
         parser = _TreeParser()
         parser.feed(source)
         parser.close()
