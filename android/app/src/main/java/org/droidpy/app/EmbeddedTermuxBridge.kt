@@ -2653,7 +2653,7 @@ def clipboard_set(text):
                             val pyPath = File(usrDir, "bin/python").absolutePath
                             val py3Path = File(usrDir, "bin/python3").absolutePath
                             val binDirPath = File(usrDir, "bin").absolutePath
-                            "PY_BIN=\"$pyPath\"; [ -x \"$PY_BIN\" ] || PY_BIN=\"$py3Path\"; if [ ! -x \"$PY_BIN\" ]; then for c in \"$binDirPath/python3.\"*; do [ -f \"$c\" ] || continue; case \"$c\" in *-config) continue ;; esac; chmod 755 \"$c\" 2>/dev/null || true; PY_BIN=\"$c\"; break; done; fi; if [ ! -x \"$PY_BIN\" ]; then echo \"[DroidPy] 尚未安裝 Termux 原生 Python！請至「Termux 橋接」點擊「一鍵初始化 Python + 爬蟲環境」，或先將終端機切換為「沙盒」執行。\"; exit 127; fi; export PYTHONPATH='$safeWorkspaceSh':\"${PYTHONPATH:-}\"; cd '$safeWorkspaceSh' || exit 1; exec \"$PY_BIN\" -u '$safeEntrySh'"
+                            "PY_BIN=\"$pyPath\"; [ -x \"\${d}PY_BIN\" ] || PY_BIN=\"$py3Path\"; if [ ! -x \"\${d}PY_BIN\" ]; then for c in \"$binDirPath/python3.\"*; do [ -f \"\${d}c\" ] || continue; case \"\${d}c\" in *-config) continue ;; esac; chmod 755 \"\${d}c\" 2>/dev/null || true; PY_BIN=\"\${d}c\"; break; done; fi; if [ ! -x \"\${d}PY_BIN\" ]; then echo \"[DroidPy] 尚未安裝 Termux 原生 Python！請至「Termux 橋接」點擊「一鍵初始化 Python + 爬蟲環境」，或先將終端機切換為「沙盒」執行。\"; exit 127; fi; export PYTHONPATH='$safeWorkspaceSh':\"\${d}{PYTHONPATH:-}\"; cd '$safeWorkspaceSh' || exit 1; exec \"\${d}PY_BIN\" -u '$safeEntrySh'"
                         }
                         "/install-stream" -> {
                             val mode = bodyJson.optString("mode", "pip")
