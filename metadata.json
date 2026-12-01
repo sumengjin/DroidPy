@@ -1,6 +1,0 @@
-{
-  "name": "DroidPy",
-  "description": "Android 優先 Python IDE，結合離線 Pyodide 3.12、原生 Termux Python、互動式終端機、專案檔案管理、爬蟲瀏覽器與 Cookie 工作台，並支援自動建置及發布 ARM64 APK。",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
