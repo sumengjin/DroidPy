@@ -95,9 +95,9 @@ def test_actual_w3lib_26_integration():
     import w3lib.encoding
     from w3lib.html import get_base_url, get_meta_refresh
 
-    html = b'<base href="https://example.com/shop/"><meta http-equiv="refresh" content="0.8 url=deal"><p>caf\xc3\\xa9</p>'
+    html = b'<base href="https://example.com/shop/"><meta http-equiv="refresh" content="0.8 url=deal"><p>caf\xc3\xa9</p>'
     assert get_base_url(html, "https://example.com/start") == "https://example.com/shop/"
     assert get_meta_refresh(html, "https://example.com/start") == (
         0.0, "https://example.com/shop/deal"
     )
-    assert w3lib.encoding.html_to_unicode(None, b"<meta charset=utf-8>caf\xc3\\xa9")[0] == "utf-8"
+    assert w3lib.encoding.html_to_unicode(None, b"<meta charset=utf-8>caf\xc3\xa9")[0] == "utf-8"
