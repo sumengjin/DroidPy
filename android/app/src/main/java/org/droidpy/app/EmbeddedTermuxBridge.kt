@@ -1005,6 +1005,7 @@ if not any(isinstance(f, _DroidPySslImportHook) for f in sys.meta_path):
             "if [ -d \"$prefix/etc/tls/certs\" ]; then export SSL_CERT_DIR=\"$prefix/etc/tls/certs\"; else export SSL_CERT_DIR=\"${d}HOME/tmp\"; fi",
             "export PYTHONUSERBASE=\"${pyUserDir.absolutePath}\"",
             "export PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_BREAK_SYSTEM_PACKAGES=1 PIP_NO_CACHE_DIR=1",
+            "export PIP_EXTRA_INDEX_URL=\\"https://termux-user-repository.github.io/pypi/\\" PIP_ONLY_BINARY=\\\"pydantic-core\\\"",
             "exec \"${d}PY_BIN\" -m pip \"${d}@\""
         ).joinToString("\n") + "\n"
         File(wrapperDir, "pip").apply {
@@ -3073,6 +3074,13 @@ def clipboard_set(text):
         val packageName = target.trim().lowercase().replace('_', '-')
         val pythonCmd = File(usrDir, "bin/python3").absolutePath
         return when (packageName) {
+            "fastapi", "pydantic", "pydantic-core" -> {
+                // pydantic-core is a Rust extension. Use the Android ARM64 wheel
+                // from TUR and never fall back to a local Maturin/Rust build.
+                val upgradeArg = if (upgrade) "--upgrade " else ""
+                val trustedArgs = if (trustedHost) "--trusted-host pypi.org --trusted-host files.pythonhosted.org " else ""
+                "$pythonCmd -m pip install --no-cache-dir $upgradeArg--only-binary=pydantic-core --index-url https://pypi.org/simple/ --extra-index-url https://termux-user-repository.github.io/pypi/ $trustedArgs'$packageName'"
+            }
             "parsel" -> {
                 val upgradeArg = if (upgrade) "--upgrade " else ""
                 val pipArgs = if (trustedHost) {
