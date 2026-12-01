@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Trash2, Copy, Check, AlertCircle, Download, Maximize2, X, FileText, Send, Play, Square, Loader2 } from 'lucide-react';
+import { Trash2, Copy, Check, AlertCircle, Download, Maximize2, X, FileText, Send } from 'lucide-react';
 import { ExecutionEngine, PyodideStatus, TerminalEntry } from '../types/ide';
 import { renderAnsiText, stripAnsi } from '../utils/ansiParser';
 import { useI18n } from '../services/i18n';
@@ -23,14 +23,6 @@ interface TerminalPanelProps {
   onRunRepl: (statement: string) => Promise<void>;
   onSendTermuxStdin?: (text: string) => Promise<void>;
   executionBusy?: boolean;
-  termuxRunning?: boolean;
-  termuxStopping?: boolean;
-  termuxScriptRunning?: boolean;
-  termuxPauseBusy?: boolean;
-  termuxPaused?: boolean;
-  onTogglePause?: () => void;
-  onRunCode?: () => void;
-  onStopExecution?: () => void;
   onOpenLogs?: () => void;
   enableSandboxAddon?: boolean;
   isDark?: boolean;
@@ -185,14 +177,6 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
   onRunRepl,
   onSendTermuxStdin,
   executionBusy = false,
-  termuxRunning = false,
-  termuxStopping = false,
-  termuxScriptRunning = false,
-  termuxPauseBusy = false,
-  termuxPaused = false,
-  onTogglePause,
-  onRunCode,
-  onStopExecution,
   onOpenLogs,
   enableSandboxAddon = false,
   isDark,
@@ -433,49 +417,6 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
               className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
             >
               <FileText className="w-4 h-4" />
-            </button>
-          )}
-          {onRunCode && (
-            <button
-              type="button"
-              onClick={termuxRunning ? onStopExecution : onRunCode}
-              disabled={termuxStopping || (!termuxRunning && executionBusy)}
-              aria-label={termuxStopping ? '停止中' : termuxRunning ? '停止' : '執行'}
-              title={termuxStopping ? '停止中' : termuxRunning ? '停止' : '執行'}
-              className={`h-9 px-2 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 ${
-                termuxRunning || termuxStopping
-                  ? 'text-red-600 dark:text-red-400'
-                  : 'text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]'
-              }`}
-            >
-              {termuxStopping ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : termuxRunning ? (
-                <Square className="w-3.5 h-3.5 fill-current" />
-              ) : (
-                <Play className="w-3.5 h-3.5 fill-current" />
-              )}
-              <span>{termuxStopping ? '停止中' : termuxRunning ? '停止' : '執行'}</span>
-            </button>
-          )}
-          {termuxScriptRunning && onTogglePause && (
-            <button
-              type="button"
-              onClick={onTogglePause}
-              disabled={termuxPauseBusy}
-              aria-label={termuxPaused ? '繼續' : '暫停'}
-              aria-pressed={termuxPaused}
-              title={termuxPaused ? '繼續' : '暫停'}
-              className="h-9 px-2 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold text-[var(--ide-accent-text)] transition-colors hover:bg-[var(--ide-accent-soft)] disabled:opacity-50"
-            >
-              {termuxPauseBusy ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : termuxPaused ? (
-                <Play className="w-3.5 h-3.5" />
-              ) : (
-                <Pause className="w-3.5 h-3.5" />
-              )}
-              <span>{termuxPaused ? '繼續' : '暫停'}</span>
             </button>
           )}
           <button

@@ -90,6 +90,12 @@ export function WorkspaceExecutionControls({
         )
       ) : termuxRunning ? (
         <>
+          {!hideRunStop && (
+            <button style={borderlessButtonStyle} type="button" onClick={onStop} className={`dp-execution-control ${buttonSize} text-red-600 dark:text-red-400 ${compactText}`}>
+              <Square className="w-3.5 h-3.5 fill-current" />
+              <span>{labels.stop}</span>
+            </button>
+          )}
           {termuxScriptRunning && !hidePause && (
             <button style={borderlessButtonStyle}
               type="button"
@@ -107,12 +113,6 @@ export function WorkspaceExecutionControls({
                 <Pause className="w-3.5 h-3.5" />
               )}
               <span>{termuxPaused ? labels.resume : labels.pause}</span>
-            </button>
-          )}
-          {!hideRunStop && (
-            <button style={borderlessButtonStyle} type="button" onClick={onStop} className={`dp-execution-control ${buttonSize} text-red-600 dark:text-red-400 ${compactText}`}>
-              <Square className="w-3.5 h-3.5 fill-current" />
-              <span>{labels.stop}</span>
             </button>
           )}
         </>

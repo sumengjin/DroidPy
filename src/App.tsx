@@ -3726,15 +3726,6 @@ export default function App() {
                       onSendTermuxStdin={handleSendTermuxStdin}
                       executionBusy={termuxRunning || termuxStopping}
 
-                      termuxRunning={termuxRunning}
-                      termuxScriptRunning={termuxScriptRunning}
-                      termuxPauseBusy={termuxPauseBusy}
-                      termuxPaused={termuxPaused}
-                      onTogglePause={() => void handleToggleTermuxPause()}
-                      termuxStopping={termuxStopping}
-                      onRunCode={() => void handleRunCode()}
-
-                      onStopExecution={() => void handleStopTermux('tablet-header')}
                       onOpenLogs={() => setShowLogsModal(true)}
                       enableSandboxAddon={Boolean(settings.enableSandboxAddon)}
                       isDark={getThemeMeta(settings.theme).isDark}
