@@ -4090,8 +4090,7 @@ export default function App() {
                 {scriptExamplesVisible ? (
                 <ScriptExamplesPanel
                   files={files}
-                  onCreateFile={handleCreateFile}
-                  onSelectFile={setActiveFileId}
+                  onOpenExample={handleOpenExampleFile}
                   onClose={() => setScriptExamplesVisible(false)}
                   onNotify={showToast}
                 />
