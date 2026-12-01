@@ -281,7 +281,11 @@ assert.ok(androidBuilder.includes('activeProcessStopRequested'));
 assert.ok(androidBuilder.includes('Stop endpoint invoked source=$stopSource operation=$stopOperation'));
 assert.ok(androidBuilder.includes('Stop request: force stopping process tree pid='));
 assert.ok(androidBuilder.includes('Process output read ended after explicit Stop'));
-assert.ok(androidBuilder.includes('Run script requested: $entry'));
+assert.ok(androidBuilder.includes('Run project entry requested: $entry'));
+assert.ok(androidBuilder.includes('normalizeWorkspaceRelativePath'));
+assert.ok(androidBuilder.includes('resolveWorkspaceRelativeFile'));
+assert.ok(androidBuilder.includes('export PYTHONPATH='));
+
 assert.ok(androidBuilder.includes('SD-card write request received'));
 const sdcardReadStart = androidBuilder.indexOf('method == "POST" && path == "/sdcard/read"');
 const sdcardReadEnd = androidBuilder.indexOf('method == "POST" && path == "/sdcard/write"', sdcardReadStart);
