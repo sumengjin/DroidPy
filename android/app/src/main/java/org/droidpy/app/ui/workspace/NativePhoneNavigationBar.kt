@@ -3,7 +3,9 @@ package org.droidpy.app.ui.workspace
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -40,18 +42,21 @@ fun NativePhoneNavigationBar(
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
         items.forEach { (destination, label) ->
-            Text(
-                text = label,
+            Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(58.dp)
-                    .clickable { onNavigate(destination) }
-                    .then(Modifier),
-                color = if (activeDestination == destination) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.labelLarge,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
+                    .fillMaxHeight()
+                    .clickable { onNavigate(destination) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    color = if (activeDestination == destination) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.labelLarge,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
         }
     }
 }
