@@ -220,6 +220,7 @@ fun NativePackageManagerScreen(
         else installed.filter { it.contains(packageName.trim(), ignoreCase = true) }
     }
     val validPackage = packageName.trim().matches(packageNamePattern)
+    val unsupportedPackage = source == "pip" && normalizePackageName(packageName) == "scikit-learn"
     val catalogMatches = remember(packageName, category, tierFilter) {
         searchNativePackageCatalog(packageName, category).filter { tierFilter == "all" || it.tier == tierFilter }
     }
@@ -452,7 +453,7 @@ fun NativePackageManagerScreen(
                                         if (zh) "安裝結果" else "Install result")
                                 }
                             }
-                        ) { Text(if (zh) "安裝" else "Install") }
+                        ) { Text(if (unsupportedPackage) { if (zh) "尚未支援" else "Not supported" } else { if (zh) "安裝" else "Install" }) }
                         OutlinedButton(
                             enabled = !busy && validPackage,
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
