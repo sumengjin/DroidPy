@@ -542,7 +542,7 @@ fun NativePackageManagerScreen(
                                     val protectedTarget = if (actionMode == "apt") actionTarget.lowercase() in protectedAptPackages else actionTarget.lowercase() in protectedPipPackages
                                     Column(
                                         Modifier.fillMaxWidth()
-                                            .clickable(enabled = !busy) {
+                                            .clickable(enabled = !busy && (item.installable || targetInstalled)) {
                                                 packageName = item.target
                                                 source = if (item.mode == "pkg") "apt" else "pip"
                                                 output = item.runtimeHint
@@ -594,6 +594,12 @@ fun NativePackageManagerScreen(
                                                     },
                                                     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)
                                                 ) { Text(if (zh) "移除" else "Remove") }
+                                            } else if (!item.installable) {
+                                                OutlinedButton(
+                                                    enabled = false,
+                                                    onClick = {},
+                                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)
+                                                ) { Text(if (zh) "尚未支援" else "Not supported") }
                                             } else {
                                                 Button(
                                                     enabled = !busy && !loading,

@@ -25,6 +25,8 @@ const requiredFiles = [
   'android/app/src/test/java/org/droidpy/app/data/files/NativeEditorSaveRecoveryTest.kt',
   'android/app/src/test/java/org/droidpy/app/data/files/NativeEditorDraftStoreTest.kt',
   'android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt',
+  'android/app/src/main/java/org/droidpy/app/ui/settings/NativePackageCatalog.kt',
+  'android/app/src/main/java/org/droidpy/app/ui/settings/NativePackageManagerScreen.kt',
   'android/app/src/main/java/org/droidpy/app/ui/theme/DroidPyTheme.kt',
   'android/app/src/main/java/org/droidpy/app/ui/layout/AdaptiveWorkspaceLayout.kt',
   'android/app/src/main/java/org/droidpy/app/ui/interaction/GestureCoordinator.kt',
@@ -76,6 +78,13 @@ assert.ok(!/\$\{safePkg\}|\$\{pkgPath\}/.test(activity + bridge));
 assert.ok(bridge.includes('File(droidLibDir, "droid.py").writeText(droidPy)'), 'Embedded Termux must seed the native droid compatibility module');
 assert.ok(bridge.includes('"PYTHONPATH" to "$droidLib:${workspaceDir.absolutePath}"'), 'Native Python must include the droid compatibility directory in PYTHONPATH');
 assert.ok(bridge.includes('export PYTHONPATH='), 'Project execution must preserve the native compatibility import path');
+const nativePackageCatalog = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativePackageCatalog.kt');
+const nativePackageManager = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativePackageManagerScreen.kt');
+assert.ok(nativePackageCatalog.includes('val installable: Boolean = true'), 'Native package catalog must expose an explicit installability state');
+assert.ok(nativePackageCatalog.includes('installable = false'), 'Packages without a verified Android build must be marked unavailable');
+assert.ok(nativePackageManager.includes('else if (!item.installable)'), 'Unavailable native packages must not expose the one-click install action');
+assert.ok(nativePackageManager.includes('Not supported'), 'Unavailable package state must be visible to the user');
+
 
 assert.ok(bridge.includes('File(droidLibDir, "droid.py").writeText(droidPy)'), 'Embedded Termux must seed the native droid compatibility module');
 assert.ok(bridge.includes('"PYTHONPATH" to "$droidLib:${workspaceDir.absolutePath}"'), 'Native Python must include the droid compatibility directory in PYTHONPATH');

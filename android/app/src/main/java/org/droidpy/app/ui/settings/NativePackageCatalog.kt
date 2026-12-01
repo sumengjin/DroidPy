@@ -9,7 +9,8 @@ data class NativeCatalogPackage(
     val runtimeHint: String,
     val aliases: List<String>,
     val mode: String,
-    val target: String
+    val target: String,
+    val installable: Boolean = true
 )
 
 internal val nativePackageCategories = listOf("all", "crawler", "data", "media", "web", "niche", "system")
@@ -30,7 +31,7 @@ internal val nativePackageCatalog = listOf(
     NativeCatalogPackage("pandas", "pandas", "data", "popular", "強大的 CSV / Excel 表格清洗、分組與時間序列分析", "沙盒 WASM 預編譯 / Termux 使用預編譯 python-pandas，避免在手機上編譯 NumPy／pandas", listOf("pd", "dataframe", "csv", "excel"), "pkg", "python-pandas"),
     NativeCatalogPackage("matplotlib", "matplotlib", "data", "popular", "折線圖、長條圖與感測器波形圖繪製工具", "沙盒 WASM 直接於終端內嵌顯示圖表 / Termux 使用預編譯 matplotlib，避免手機編譯 contourpy 等原生依賴", listOf("plt", "plot", "chart", "pyplot"), "pkg", "matplotlib"),
     NativeCatalogPackage("scipy", "scipy", "data", "popular", "進階科學計算、最佳化、傅立葉轉換與統計檢定", "Termux 使用預編譯原生套件 python-scipy，避免在手機上從原始碼編譯 NumPy／SciPy", listOf("stats", "fft", "optimize"), "pkg", "python-scipy"),
-    NativeCatalogPackage("scikit-learn", "scikit-learn", "data", "popular", "機器學習分類、迴歸、聚類與特徵工程框架", "目前沒有已驗證的官方 Termux ARM64／Python 3.14 預編譯版本；DroidPy 已停用手機端原始碼編譯，避免安裝失敗與長時間耗電", listOf("sklearn", "ml", "ai"), "pip", "scikit-learn"),
+    NativeCatalogPackage("scikit-learn", "scikit-learn", "data", "popular", "機器學習分類、迴歸、聚類與特徵工程框架", "目前沒有已驗證的官方 Termux ARM64／Python 3.14 預編譯版本；DroidPy 已停用手機端原始碼編譯，避免安裝失敗與長時間耗電", listOf("sklearn", "ml", "ai"), "pip", "scikit-learn", installable = false),
     NativeCatalogPackage("sympy", "sympy", "data", "popular", "符號微積分、方程式求解與數學推導引擎", "純 Python / Termux & 沙盒皆可用", listOf("math", "calculus", "algebra"), "pip", "sympy"),
     NativeCatalogPackage("openpyxl", "openpyxl", "data", "popular", "純 Python 讀寫 .xlsx Excel 試算表與樣式", "純 Python / Termux & 沙盒皆可用", listOf("xlsx", "excel", "spreadsheet"), "pip", "openpyxl"),
     NativeCatalogPackage("polars", "polars", "data", "niche", "Rust 編寫的超高速多執行緒 DataFrame 分析引擎", "Termux 使用 TUR 預編譯 python-polars 與 Android Rust runtime，不再呼叫 pip/maturin/rustup；首次安裝會加入 TUR 第三方套件來源", listOf("df", "rust", "parquet"), "pip", "polars"),
