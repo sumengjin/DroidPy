@@ -124,6 +124,7 @@ class MainActivity : AppCompatActivity() {
     private var trustedLocalWebPath: String? = null
     private var lastBackPressedAt: Long = 0L
     private val workspaceNavigationState by lazy { WorkspaceNavigationState() }
+    private val nativeWorkspaceNavigationReady = mutableStateOf(false)
     private val nativeSettingsOpen = mutableStateOf(false)
     private val nativeSettingsPreferences = mutableStateOf(NativeEditorPreferences())
     private val storagePermissionRefreshKey = mutableStateOf(0)
@@ -831,6 +832,9 @@ class MainActivity : AppCompatActivity() {
                 else -> WorkspaceOverlay.NONE
             }
             workspaceNavigationState.showOverlay(effectiveOverlay)
+            // Do not expose native navigation until React has mounted its workspace
+            // and synchronized the actual device profile through this bridge.
+            runOnUiThread { nativeWorkspaceNavigationReady.value = true }
 
             val state = workspaceNavigationState.snapshot
             return JSONObject()
@@ -1907,7 +1911,8 @@ class MainActivity : AppCompatActivity() {
                         val nativePhoneNavigationVisible =
                             nativeWorkspaceNavigation.profile == WorkspaceProfile.PHONE_SINGLE &&
                                 nativeWorkspaceNavigation.overlay == WorkspaceOverlay.NONE &&
-                                !nativeSettingsOpen.value
+                                !nativeSettingsOpen.value &&
+                                nativeWorkspaceNavigationReady.value
                         if (nativePhoneNavigationVisible) {
                             NativePhoneNavigationBar(
                                 activeDestination = nativeWorkspaceNavigation.phoneDestination,
@@ -2150,6 +2155,7 @@ class MainActivity : AppCompatActivity() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                 super.onPageStarted(view, url, favicon)
                 appendActivityLog("WebView", "Main document load started: ${url ?: "(unknown)"}")
+                runOnUiThread { nativeWorkspaceNavigationReady.value = false }
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
