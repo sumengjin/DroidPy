@@ -562,12 +562,16 @@ class MainActivity : AppCompatActivity() {
     // The private filesDir copy remains the authoritative app-local diagnostic log.
     @Volatile private var sharedDiagnosticLogUri: Uri? = null
 
+    @Synchronized
     private fun getSharedDiagnosticLogUri(): Uri? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
         sharedDiagnosticLogUri?.let { return it }
         return try {
             val resolver = contentResolver
-            val relativePath = Environment.DIRECTORY_DOWNLOADS + "/DroidPy/"
+            // Stable and Beta share external storage, so they must not create the
+            // same MediaStore entry. Keep the stable path unchanged for existing users.
+            val appLogFolder = if (packageName.endsWith(".beta")) "DroidPy/Beta/" else "DroidPy/"
+            val relativePath = Environment.DIRECTORY_DOWNLOADS + "/" + appLogFolder
             val projection = arrayOf(MediaStore.MediaColumns._ID)
             val selection = "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?"
             val args = arrayOf("droidpy-startup.log", relativePath)
@@ -598,6 +602,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    @Synchronized
     private fun writeSharedDiagnosticLog(line: String, reset: Boolean = false) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -610,7 +615,8 @@ class MainActivity : AppCompatActivity() {
                 }
             } else {
                 val base = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: filesDir
-                val target = File(base, "DroidPy/droidpy-startup.log")
+                val appLogFolder = if (packageName.endsWith(".beta")) "DroidPy/Beta" else "DroidPy"
+                val target = File(base, "$appLogFolder/droidpy-startup.log")
                 target.parentFile?.mkdirs()
                 if (reset) target.writeText("", Charsets.UTF_8)
                 else if (line.isNotEmpty()) target.appendText(line + if (line.endsWith("\n")) "" else "\n", Charsets.UTF_8)
