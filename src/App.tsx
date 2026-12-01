@@ -2701,7 +2701,7 @@ export default function App() {
         projectRoot.split('/').every((part) => part && part !== '.' && part !== '..') &&
         externalPath.startsWith(`${projectRoot}/`);
       const incoming = new Map<string, PythonFile>();
-      let totalChars = 0;
+      let totalBytes = 0;
       for (const item of Array.isArray(detail.projectFiles) ? detail.projectFiles.slice(0, 1000) : []) {
         const relativePath = typeof item.relativePath === 'string' ? item.relativePath : '';
         const sourcePath = typeof item.externalPath === 'string' ? item.externalPath.split('/').filter(Boolean).join('/') : '';
@@ -2710,10 +2710,10 @@ export default function App() {
         if (!relativePath || !sourcePath || !fileName || relativePath.startsWith('/') ||
             relativePath.includes(String.fromCharCode(92)) || sourcePath.includes(String.fromCharCode(92)) ||
             relativePath.split('/').some((part) => !part || part === '.' || part === '..') ||
-            sourcePath.split('/').some((part) => !part || part === '.' || part === '..') ||
-            fileContent.length > 512 * 1024) continue;
-        totalChars += fileContent.length;
-        if (totalChars > 7 * 1024 * 1024) break;
+            sourcePath.split('/').some((part) => !part || part === '.' || part === '..')) continue;
+        const fileBytes = new TextEncoder().encode(fileContent).length;
+        if (fileBytes > 1024 * 1024 || totalBytes + fileBytes > 7 * 1024 * 1024) break;
+        totalBytes += fileBytes;
         incoming.set(sourcePath, {
           id: `external:${sourcePath}`,
           name: fileName,
