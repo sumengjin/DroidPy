@@ -3875,14 +3875,6 @@ export default function App() {
                   onRunRepl={handleRunRepl}
                   onSendTermuxStdin={handleSendTermuxStdin}
                   executionBusy={termuxRunning || termuxStopping}
-
-                  termuxRunning={termuxRunning}
-
-                  termuxStopping={termuxStopping}
-
-                  onRunCode={() => void handleRunCode()}
-
-                  onStopExecution={() => void handleStopTermux('phone-header')}
                   onOpenLogs={() => setShowLogsModal(true)}
                   enableSandboxAddon={Boolean(settings.enableSandboxAddon)}
                   isDark={getThemeMeta(settings.theme).isDark}
