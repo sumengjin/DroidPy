@@ -842,16 +842,30 @@ export default function App() {
     }
   }, [sandboxPackages]);
 
-  const createWorkspaceSnapshotJson = useCallback(() => JSON.stringify({
-    files: filesRef.current,
-    activeFileId: activeFileIdRef.current,
-    editorHistoryIds: editorHistoryIdsRef.current,
-    settings: settingsRef.current,
-    executionEngine: executionEngineRef.current,
-    termuxConfig: termuxConfigRef.current,
-    crawlerSession: crawlerSessionRef.current,
-    sandboxPackages: sandboxPackagesRef.current,
-  }), []);
+  const createWorkspaceSnapshotJson = useCallback(() => {
+    const snapshotFiles = filesRef.current;
+    const validIds = new Set(snapshotFiles.map((file) => file.id));
+    const requestedActiveId = activeFileIdRef.current;
+    const snapshotActiveId = validIds.has(requestedActiveId)
+      ? requestedActiveId
+      : snapshotFiles[0]?.id ?? '';
+    const snapshotHistory = [...new Set(
+      editorHistoryIdsRef.current.filter((id) => validIds.has(id))
+    )];
+    if (snapshotActiveId && !snapshotHistory.includes(snapshotActiveId)) {
+      snapshotHistory.push(snapshotActiveId);
+    }
+    return JSON.stringify({
+      files: snapshotFiles,
+      activeFileId: snapshotActiveId,
+      editorHistoryIds: snapshotHistory,
+      settings: settingsRef.current,
+      executionEngine: executionEngineRef.current,
+      termuxConfig: termuxConfigRef.current,
+      crawlerSession: crawlerSessionRef.current,
+      sandboxPackages: sandboxPackagesRef.current,
+    });
+  }, []);
 
   const flushNativeStateNow = useCallback(() => {
     try {
@@ -1359,8 +1373,12 @@ export default function App() {
         showToast(t('toast_dir_no_py'));
         return;
       }
+      filesRef.current = imported;
       setFiles(imported);
       setActiveFileId(imported[0].id);
+      const nextHistory = [imported[0].id];
+      editorHistoryIdsRef.current = nextHistory;
+      setEditorHistoryIds(nextHistory);
       showToast(t('toast_dir_loaded', { name: linkedDirHandle.name, count: imported.length }));
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('toast_dir_unsupported'));
