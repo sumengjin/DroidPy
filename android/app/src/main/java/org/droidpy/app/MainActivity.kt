@@ -741,7 +741,7 @@ class MainActivity : AppCompatActivity() {
                 dialog.setOnShowListener {
                     dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val rawName = input.text?.toString()?.trim().orEmpty()
-                        val safeBase = rawName.replace("/", "").replace("\\\\", "").trim()
+                        val safeBase = rawName.replace("/", "").replace("\\", "").trim()
                         if (safeBase.isBlank() || safeBase == "." || safeBase == ".." ||
                             safeBase.any { it.isISOControl() } || safeBase.length > 124) {
                             input.error = if (chinese) "請輸入有效的檔案名稱" else "Enter a valid file name"

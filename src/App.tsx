@@ -2466,7 +2466,7 @@ export default function App() {
       const name = detail?.name?.trim();
       if (!name) return;
       const fileName = name.toLowerCase().endsWith('.py') ? name : `${name}.py`;
-      const starter = `# ${fileName}\\n\\ndef main():\\n    print("Hello from ${fileName}")\\n\\nif __name__ == "__main__":\\n    main()\\n`;
+      const starter = `# ${fileName}\n\ndef main():\n    print("Hello from ${fileName}")\n\nif __name__ == "__main__":\n    main()\n`;
       handleCreateFile(fileName, starter);
     };
     window.addEventListener('droidpy-create-python-file', handleNativeCreateFile);
