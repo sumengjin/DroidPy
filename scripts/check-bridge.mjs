@@ -722,7 +722,7 @@ const routeTest = [
   '    except ValueError: pass',
   '    else: raise AssertionError("workspace traversal must be rejected")',
   '    assert not os.path.exists(os.path.join(os.path.dirname(workspace), "escape.py")), "unsafe paths must not write outside workspace"',
-  '    assert not any(name.endswith(".tmp") for name in os.listdir(os.path.join(workspace, "db"))), "atomic staging must clean temporary files"';
+  '    assert not any(name.endswith(".tmp") for name in os.listdir(os.path.join(workspace, "db"))), "atomic staging must clean temporary files"',
   'assert namespace["_reserve_process_start"]() is True',
   'with namespace["PROC_LOCK"]: namespace["ACTIVE_PROC"]["stop_requested"] = True',
   'assert namespace["_set_active"](123, 123, None) is True, "a Stop arriving during startup must be retained"',
