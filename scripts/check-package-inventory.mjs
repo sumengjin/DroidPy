@@ -209,7 +209,7 @@ assert.match(workspaceHeaderSource, /onNavigate\?\.\(id\)/, 'tablet workspace de
 assert.match(workspaceHeaderSource, /labels\.console[\s\S]*?labels\.files[\s\S]*?labels\.browser/, 'tablet header must expose terminal, files and browser destinations once');
 assert.match(starterExamplesSource, /name: '主程式\.py'[\s\S]*?name: '工具函式\.py'[\s\S]*?name: '感測器波形圖\.py'[\s\S]*?name: '互動式輸入示範\.py'/, 'the four built-in starter scripts must be moved into the examples catalog with Chinese filenames');
 assert.match(starterExamplesSource, /export const DEFAULT_FILES[\s\S]*?name: '未命名\.py'/, 'new workspaces must start with a blank script instead of preloading the four examples');
-assert.match(examplesPanelSource, /STARTER_EXAMPLES[\s\S]*?onSelectFile\(existing\.id\)/, 'existing starter scripts must be selectable from the examples catalog without losing edits');
+assert.match(examplesPanelSource, /STARTER_EXAMPLES[\s\S]*?onOpenExample\(name, template\.code, existing\?\.id \?\? template\.existingFileId\)/, 'existing starter scripts must open in the editor through the shared handler without overwriting their edits');
 assert.match(appSource, /STORAGE_EDITOR_HISTORY_KEY = 'droidpy_editor_history_v1'/, 'editor file history must use its own persisted index');
 assert.match(appSource, /editorHistoryIds\?: string\[\]/, 'native snapshots must preserve editor file history');
 assert.match(appSource, /setEditorHistoryIds\(\(previous\) => \[\.\.\.previous\.filter\(\(id\) => id !== activeFileId\), activeFileId\]\)/, 'opening a file must move it to the front of recent-file history');
