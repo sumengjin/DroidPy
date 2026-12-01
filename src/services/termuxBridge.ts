@@ -1777,6 +1777,7 @@ export function buildTermuxRunFiles(
     const name = normalizeProjectRelativePath(file.relativePath || file.name);
     staged.set(name, { name, content: file.content });
   }
+  staged.delete(activeName);
   staged.set(activeName, { name: activeName, content: activeFile.content });
   return [...staged.values()];
 }

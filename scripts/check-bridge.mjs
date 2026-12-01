@@ -26,22 +26,28 @@ const {
   filterTermuxPipPackages,
 } = await import(moduleUrl);
 
-const activeRunFile = { name: 'same.py', content: 'print("active editor buffer")' };
+const activeRunFile = {
+  name: 'same.py',
+  relativePath: 'api/same.py',
+  content: 'print("active editor buffer")',
+};
 assert.deepEqual(
   buildTermuxRunFiles(activeRunFile, [
-    { name: 'same.py', content: 'print("stale workspace copy")' },
-    { name: 'helper.py', content: 'VALUE = 1' },
-    { name: 'same.py', content: 'print("later stale duplicate")' },
+    { name: 'same.py', relativePath: 'api/same.py', content: 'print("stale workspace copy")' },
+    { name: 'helper.py', relativePath: 'common/helper.py', content: 'VALUE = 1' },
+    { name: 'same.py', relativePath: 'api/same.py', content: 'print("later stale duplicate")' },
+    { name: 'same.py', relativePath: 'models/same.py', content: 'MODEL = True' },
   ]),
   [
-    { name: 'helper.py', content: 'VALUE = 1' },
-    activeRunFile,
+    { name: 'common/helper.py', content: 'VALUE = 1' },
+    { name: 'models/same.py', content: 'MODEL = True' },
+    { name: 'api/same.py', content: 'print("active editor buffer")' },
   ],
-  'the active editor buffer must be staged last and duplicate basenames must not overwrite it'
+  'the complete project tree must be staged while the active editor buffer wins and is staged last'
 );
 assert.throws(
-  () => buildTermuxRunFiles({ name: '..', content: '' }, []),
-  /檔案名稱無效/
+  () => buildTermuxRunFiles({ name: '../outside.py', content: '' }, []),
+  /不安全的路徑/
 );
 
 const durationBundle = await build({
