@@ -529,6 +529,8 @@ assert.match(catalogSource, /id: 'scikit-learn',[\s\S]*?目前沒有已驗證的
 assert.match(catalogSource, /termux: \{ mode: 'pip', targetName: 'scikit-learn', installable: false \}/, 'scikit-learn must be disabled in the web Termux catalog');
 assert.match(termuxPackagesSource, /if \(!installable \|\| busyAction/, 'quick installs must refuse catalog entries marked unavailable');
 assert.match(termuxPackagesSource, /tmx\.installable === false/, 'catalog and autocomplete install buttons must be disabled for unsupported packages');
+assert.match(i18nSource, /pkg_not_supported: 'Not supported'/, 'unsupported package status must be translated for English');
+assert.match(termuxPackagesSource, /t\\('pkg_not_supported'\\)/, 'unsupported package status must use the locale dictionary');
 assert.match(catalogSource, /suggestedTarget: 'scikit-learn',[\s\S]*?installable: false/, 'the scikit-learn package hint must not offer a runnable install action');
 assert.match(bridgeSource, /no verified Termux ARM64 \/ Python 3\.14 prebuilt scikit-learn package is available/);
 assert.match(source, /no verified Termux ARM64 \/ Python 3\.14 prebuilt scikit-learn package is available/);

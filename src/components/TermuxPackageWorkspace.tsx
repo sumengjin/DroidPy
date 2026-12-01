@@ -260,7 +260,7 @@ export const TermuxPackageWorkspace: React.FC<TermuxPackageWorkspaceProps> = ({
                 onClick={() => void handleQuickInstall(termuxNameHint.suggestedMode, termuxNameHint.suggestedTarget, termuxNameHint.installable !== false)}
                 className="min-h-[44px] px-3 rounded-lg bg-[var(--ide-accent)] hover:bg-[var(--ide-accent-hover)] text-white text-xs font-semibold shrink-0 max-w-full text-center transition-colors"
               >
-                {termuxNameHint.installable === false ? '尚未支援' : t('pkg_termux_hint_btn', { target: termuxNameHint.suggestedTarget })}
+                {termuxNameHint.installable === false ? t('pkg_not_supported') : t('pkg_termux_hint_btn', { target: termuxNameHint.suggestedTarget })}
               </button>
             </div>
           )}
@@ -309,7 +309,7 @@ export const TermuxPackageWorkspace: React.FC<TermuxPackageWorkspaceProps> = ({
                       className="min-h-[44px] px-3 rounded-lg bg-[var(--ide-accent)] hover:bg-[var(--ide-accent-hover)] disabled:opacity-40 text-white text-xs font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
                     >
                       {isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-                      <span>{tmx.installable === false ? '尚未支援' : t('pkg_install_short')}</span>
+                      <span>{tmx.installable === false ? t('pkg_not_supported') : t('pkg_install_short')}</span>
                     </button>
                   </div>
                 );
@@ -452,7 +452,7 @@ export const TermuxPackageWorkspace: React.FC<TermuxPackageWorkspaceProps> = ({
                         ) : (
                           <Download className="w-3 h-3" />
                         )}
-                        <span>{tmx.installable === false ? '尚未支援' : t('pkg_install_short')}</span>
+                        <span>{tmx.installable === false ? t('pkg_not_supported') : t('pkg_install_short')}</span>
                       </button>
                     )}
                   </div>
