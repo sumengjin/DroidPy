@@ -3594,7 +3594,8 @@ export default function App() {
 
       {/* Backed-up package recovery is a top-layer prompt so workspace content cannot bury it. */}
       {!dismissedBackupBanner &&
-        backupStatus?.hasBackup &&
+        backupStatus &&
+        backupStatus.hasBackup &&
         ((backupStatus.missingPipPackages?.length ?? 0) > 0 ||
           (backupStatus.missingPkgPackages?.length ?? 0) > 0) && (
           <div
