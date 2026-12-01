@@ -210,10 +210,11 @@ assert.match(appSource, /editorHistoryIds\?: string\[\]/, 'native snapshots must
 assert.match(appSource, /setEditorHistoryIds\(\(previous\) => \[\.\.\.previous\.filter\(\(id\) => id !== activeFileId\), activeFileId\]\)/, 'opening a file must move it to the front of recent-file history');
 assert.match(appSource, /const projectFiles = useMemo\([\s\S]*?editorHistoryIds[\s\S]*?return \[\.\.\.editorHistoryIds\]\.reverse\(\)/, 'Project Files must show only active and previously opened editor files, newest first');
 assert.equal((appSource.match(/files=\{projectFiles\}/g) || []).length, 2, 'phone and tablet File Explorer must use the editor history projection, not every workspace artifact');
-assert.match(fileExplorerSource, /role="dialog"[\s\S]*?droidpy-create-file-title/, 'new file flow must use an accessible modal dialog');
-assert.match(fileExplorerSource, /onClick=\{\(\) => \{ setNewFileName\(''\); setIsCreating\(true\); \}\}/, 'new file action must open the dialog from the Project Files header');
-assert.ok(fileExplorerSource.includes("if (!/\\.py$/i.test(trimmed))") && fileExplorerSource.includes("trimmed += '.py';"), 'new scripts must automatically receive a .py suffix without duplicating it');
-assert.match(fileExplorerSource, /files_new_hint[\s\S]*?files_name_label[\s\S]*?files_create_confirm/, 'new file dialog must use localized Android-style form labels');
+assert.match(source, /fun requestCreatePythonFile\(\)[\s\S]*?android\.app\.AlertDialog\.Builder/, 'new file flow must open a native Android filename dialog');
+assert.match(source, /safeBase\.endsWith\("\.py", ignoreCase = true\)[\s\S]*?\$safeBase\.py/, 'native file creation must append .py exactly once');
+assert.match(appSource, /droidpy-create-python-file[\s\S]*?handleCreateFile\(fileName, starter\)/, 'native file creation must enter the existing project-file persistence path');
+assert.ok((appSource.match(/<FilePlus2 className=/g) || []).length === 2, 'the native new-file entry must be present in both phone and tablet editor toolbars');
+assert.doesNotMatch(fileExplorerSource, /setIsCreating|droidpy-create-file-title|<Plus/, 'the old Project Files create entry and web dialog must be removed');
 assert.doesNotMatch(fileExplorerSource, /InternalStoragePanel|showDeviceBrowser|瀏覽裝置檔案/, 'Android shared storage browsing must not cover or live inside Project Files');
 assert.match(settingsWorkspaceSource, /id: 'files' as const, label: t\('neg_category_files'\)/, 'the independent file manager must have its own Settings entry');
 assert.match(settingsWorkspaceSource, /initialPath=\{storagePath\}[\s\S]*?basePath="DroidPy"[\s\S]*?onPathChange=\{onStoragePathChange\}/, 'the Settings file manager must start in DroidPy and report session navigation changes');
