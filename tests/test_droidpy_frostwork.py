@@ -8,7 +8,7 @@ from frostwork import Page, navigation, UnsupportedSelector
 
 
 def test_local_distribution_metadata_satisfies_w3lib_floor():
-    assert version('frostwork') == '0.2.2'
+    assert version('frostwork') == '0.2.2+android'
 
 
 def test_navigation_base_and_refresh():

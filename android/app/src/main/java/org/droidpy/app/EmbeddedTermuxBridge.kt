@@ -600,7 +600,7 @@ class EmbeddedTermuxBridge(
             val fallbackMetadata = File(droidLibDir, "frostwork-0.2.2.dist-info")
             val metadataFile = File(fallbackMetadata, "METADATA")
             val isOurFallbackMetadata = metadataFile.isFile &&
-                metadataFile.readText(Charsets.UTF_8).contains("DroidPy pure-Python Android compatibility implementation")
+                metadataFile.readText(Charsets.UTF_8).contains("DroidPy pure-Python compatibility layer for the w3lib 2.6 Frostwork API")
             if (hasNativeFrostwork) {
                 if (isOurFallback) fallbackDir.deleteRecursively()
                 if (isOurFallbackMetadata) fallbackMetadata.deleteRecursively()

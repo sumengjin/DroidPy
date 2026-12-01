@@ -89,7 +89,7 @@ assert.match(frostworkSource, /def _xpath_nodes\(/, 'XPath selector fallback mus
 for (const api of ['bom_encoding', 'codec_name', 'declared_encoding', 'decode', 'detect_encoding']) {
   assert.ok(frostworkEncodingSource.includes('def ' + api + '('), 'w3lib 2.6 requires frostwork.encoding.' + api);
 }
-assert.ok(frostworkMetadata.includes('Name: frostwork') && frostworkMetadata.includes('Version: 0.2.2'));
+assert.ok(frostworkMetadata.includes('Name: frostwork') && frostworkMetadata.includes('Version: 0.2.2+android'));
 // The crawler browser implementation is deliberately frozen during the workspace redesign.
 assert.match(source, /Pure-Python Frostwork fallback seed warning/);
 assert.match(source, /hasNativeFrostwork/, 'a real upstream Frostwork install must take precedence');
