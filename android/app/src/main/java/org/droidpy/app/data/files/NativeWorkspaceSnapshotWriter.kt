@@ -18,13 +18,13 @@ object NativeWorkspaceSnapshotWriter {
     fun write(target: File, rawJson: String): Boolean {
         val bytes = rawJson.toByteArray(Charsets.UTF_8)
         if (bytes.isEmpty()) {
-            android.util.Log.e("DroidPyStorage", "Workspace snapshot rejected: empty payload (\${target.absolutePath})")
+            android.util.Log.e("DroidPyStorage", "Workspace snapshot rejected: empty payload (${target.absolutePath})")
             return false
         }
         if (bytes.size > MAX_SNAPSHOT_BYTES) {
             android.util.Log.e(
                 "DroidPyStorage",
-                "Workspace snapshot rejected: size=\${bytes.size} limit=$MAX_SNAPSHOT_BYTES (\${target.absolutePath})"
+                "Workspace snapshot rejected: size=${bytes.size} limit=$MAX_SNAPSHOT_BYTES (${target.absolutePath})"
             )
             return false
         }
@@ -33,14 +33,14 @@ object NativeWorkspaceSnapshotWriter {
             is LegacyWorkspaceReadResult.Invalid -> {
                 android.util.Log.e(
                     "DroidPyStorage",
-                    "Workspace snapshot rejected: validation=\${validation.reason} bytes=\${bytes.size} (\${target.absolutePath})"
+                    "Workspace snapshot rejected: validation=${validation.reason} bytes=${bytes.size} (${target.absolutePath})"
                 )
                 return false
             }
             LegacyWorkspaceReadResult.MissingWorkspace -> {
                 android.util.Log.e(
                     "DroidPyStorage",
-                    "Workspace snapshot rejected: missing workspace files bytes=\${bytes.size} (\${target.absolutePath})"
+                    "Workspace snapshot rejected: missing workspace files bytes=${bytes.size} (${target.absolutePath})"
                 )
                 return false
             }
@@ -48,14 +48,14 @@ object NativeWorkspaceSnapshotWriter {
 
         val parent = target.parentFile
         if (parent == null) {
-            android.util.Log.e("DroidPyStorage", "Workspace snapshot rejected: target has no parent (\${target.absolutePath})")
+            android.util.Log.e("DroidPyStorage", "Workspace snapshot rejected: target has no parent (${target.absolutePath})")
             return false
         }
         if (!parent.exists() && !parent.mkdirs()) {
-            android.util.Log.e("DroidPyStorage", "Workspace snapshot directory could not be created: \${parent.absolutePath}")
+            android.util.Log.e("DroidPyStorage", "Workspace snapshot directory could not be created: ${parent.absolutePath}")
             return false
         }
-        val temporary = File(parent, ".\${target.name}.\${System.nanoTime()}.tmp")
+        val temporary = File(parent, ".${target.name}.${System.nanoTime()}.tmp")
         return try {
             FileOutputStream(temporary).use { output ->
                 output.write(bytes)
