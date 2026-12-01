@@ -441,7 +441,7 @@ fun NativePackageManagerScreen(
                             }
                         ) { Text(if (zh) "搜尋庫" else "Search") }
                         Button(
-                            enabled = !busy && validPackage,
+                            enabled = !busy && validPackage && !unsupportedPackage,
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                             onClick = {
@@ -455,7 +455,7 @@ fun NativePackageManagerScreen(
                             }
                         ) { Text(if (unsupportedPackage) { if (zh) "尚未支援" else "Not supported" } else { if (zh) "安裝" else "Install" }) }
                         OutlinedButton(
-                            enabled = !busy && validPackage,
+                            enabled = !busy && validPackage && !unsupportedPackage,
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                             onClick = {
