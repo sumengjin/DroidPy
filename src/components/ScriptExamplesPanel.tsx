@@ -6,8 +6,7 @@ import { useI18n } from '../services/i18n';
 
 interface ScriptExamplesPanelProps {
   files: PythonFile[];
-  onCreateFile: (name: string, content: string) => void;
-  onSelectFile: (id: string) => void;
+  onOpenExample: (name: string, content: string, preferredId?: string | null) => boolean;
   onClose: () => void;
   onNotify: (message: string) => void;
 }
@@ -25,8 +24,7 @@ type ExampleItem = {
 /** Editor-owned examples workspace. It never changes the Files navigation destination. */
 export const ScriptExamplesPanel: React.FC<ScriptExamplesPanelProps> = ({
   files,
-  onCreateFile,
-  onSelectFile,
+  onOpenExample,
   onClose,
   onNotify,
 }) => {
@@ -97,22 +95,21 @@ export const ScriptExamplesPanel: React.FC<ScriptExamplesPanelProps> = ({
               onClick={() => {
                 const existing = template.existingFileId
                   ? files.find((file) => file.id === template.existingFileId) ?? files.find((file) => file.name.toLowerCase() === template.filename.toLowerCase())
-                  : undefined;
-                if (existing) {
-                  onSelectFile(existing.id);
-                  onClose();
-                  return;
-                }
+                  : files.find((file) => file.name.toLowerCase() === template.filename.toLowerCase());
                 let name = template.filename;
-                if (files.some((file) => file.name.toLowerCase() === name.toLowerCase())) {
-                  const stem = template.filename.replace(/\.py$/i, '');
+                if (!existing && files.some((file) => file.name.toLowerCase() === name.toLowerCase())) {
+                  const stem = template.filename.replace(/\\.py$/i, '');
                   let suffix = 1;
                   do {
                     name = `${stem}_${suffix++}.py`;
                   } while (files.some((file) => file.name.toLowerCase() === name.toLowerCase()));
                 }
-                onCreateFile(name, template.code);
-                onNotify(t('files_template_added', { name }));
+                const opened = onOpenExample(name, template.code, existing?.id ?? template.existingFileId);
+                if (!opened) {
+                  onNotify(t('files_clipboard_err'));
+                  return;
+                }
+                if (!existing) onNotify(t('files_template_added', { name }));
                 onClose();
               }}
               className="w-full text-left p-3.5 dp-panel hover:border-[var(--ide-accent)] transition-colors"

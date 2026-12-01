@@ -1659,8 +1659,15 @@ export default function App() {
       const outputTailAnsiBuf = createAnsiStreamBuffer();
 
       if (entryFile.externalPath) {
-        await writeSdcardFile(termuxConfig, entryFile.externalPath, entryFile.content);
-        appendEntry('system', `已將 ${entryFile.name} 儲存回原資料夾`);
+        const sourcePath = entryFile.externalPath.replace(/\\/g, '/').replace(/^\\/+/, '');
+        if (sourcePath.startsWith('DroidPy/')) {
+          await writeSdcardFile(termuxConfig, sourcePath, entryFile.content);
+          appendEntry('system', `已將 ${entryFile.name} 儲存回 DroidPy 資料夾`);
+        } else {
+          // Shared-storage writes are intentionally restricted to /DroidPy.
+          // Stage external projects elsewhere into Termux without attempting a forbidden write.
+          appLog('storage', `External source is outside DroidPy; skip shared-storage write-back: ${sourcePath}`);
+        }
       }
       if (termuxStopRequestedRef.current) return;
       // Read the latest synchronously-updated workspace snapshot. Native project
@@ -2541,6 +2548,44 @@ export default function App() {
       return false;
     }
   }, [createWorkspaceSnapshotJson, showToast, t]);
+
+  const handleOpenExampleFile = useCallback((name: string, content: string, preferredId?: string | null) => {
+    const existing = filesRef.current.find((file) =>
+      (preferredId && file.id === preferredId) || file.name.toLowerCase() === name.toLowerCase()
+    );
+    if (existing) {
+      activeFileIdRef.current = existing.id;
+      setActiveFileId(existing.id);
+      const nextHistory = [...editorHistoryIdsRef.current.filter((id) => id !== existing.id), existing.id];
+      editorHistoryIdsRef.current = nextHistory;
+      setEditorHistoryIds(nextHistory);
+      setMobileTab('editor');
+      setTabletPaneTab('editor');
+      return true;
+    }
+    const clean = sanitizeFileName(name);
+    if (!clean) return false;
+    const nativeResult = applyNativeWorkspaceFileMutation('create', '', clean, content);
+    if (nativeResult !== null) {
+      if (nativeResult) {
+        setMobileTab('editor');
+        setTabletPaneTab('editor');
+      }
+      return nativeResult;
+    }
+    const newFile: PythonFile = { id: makeId(), name: clean, content, updatedAt: Date.now() };
+    const nextFiles = [...filesRef.current, newFile];
+    filesRef.current = nextFiles;
+    activeFileIdRef.current = newFile.id;
+    setFiles(nextFiles);
+    setActiveFileId(newFile.id);
+    const nextHistory = [...editorHistoryIdsRef.current.filter((id) => id !== newFile.id), newFile.id];
+    editorHistoryIdsRef.current = nextHistory;
+    setEditorHistoryIds(nextHistory);
+    setMobileTab('editor');
+    setTabletPaneTab('editor');
+    return true;
+  }, [applyNativeWorkspaceFileMutation]);
 
   const handleCreateFile = useCallback((name: string, content = '') => {
     const clean = sanitizeFileName(name);
@@ -3878,8 +3923,7 @@ export default function App() {
               {scriptExamplesVisible ? (
                 <ScriptExamplesPanel
                   files={files}
-                  onCreateFile={handleCreateFile}
-                  onSelectFile={setActiveFileId}
+                  onOpenExample={handleOpenExampleFile}
                   onClose={() => setScriptExamplesVisible(false)}
                   onNotify={showToast}
                 />
