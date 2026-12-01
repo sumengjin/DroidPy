@@ -77,6 +77,10 @@ assert.ok(bridge.includes('File(droidLibDir, "droid.py").writeText(droidPy)'), '
 assert.ok(bridge.includes('"PYTHONPATH" to "$droidLib:${workspaceDir.absolutePath}"'), 'Native Python must include the droid compatibility directory in PYTHONPATH');
 assert.ok(bridge.includes('export PYTHONPATH='), 'Project execution must preserve the native compatibility import path');
 
+assert.ok(bridge.includes('File(droidLibDir, "droid.py").writeText(droidPy)'), 'Embedded Termux must seed the native droid compatibility module');
+assert.ok(bridge.includes('"PYTHONPATH" to "$droidLib:${workspaceDir.absolutePath}"'), 'Native Python must include the droid compatibility directory in PYTHONPATH');
+assert.ok(bridge.includes('export PYTHONPATH='), 'Project execution must preserve the native compatibility import path');
+
 
 // Native settings must be wired end-to-end, not merely render inert controls.
 const nativePreferences = read('android/app/src/main/java/org/droidpy/app/ui/settings/NativeSettingsPreferences.kt');
@@ -159,6 +163,9 @@ const nativeEditorDraftStoreTests = read('android/app/src/test/java/org/droidpy/
 assert.ok(activity.includes('fun requestNativeEditorSave(draft: NativeEditorDraft)'), 'Native editor save must enter through the Activity bridge');
 assert.ok(activity.includes('fun persistNativeWorkspaceSnapshot(json: String): Boolean'), 'Native snapshot persistence must report success synchronously');
 assert.ok(activity.includes('fun mutateNativeWorkspaceFile(') && activity.includes('repository.createFile(name, content') && activity.includes('repository.renameFile(fileId, name') && activity.includes('repository.deleteFile(fileId'), 'Project file mutations must be committed by the native repository');
+assert.ok(app.includes('nativeBridge.mutateNativeWorkspaceFile('), 'The injected Android bridge method must be invoked with its receiver');
+assert.ok(!app.includes('const mutate = window.DroidPyNative?.mutateNativeWorkspaceFile'), 'Do not detach @JavascriptInterface methods from their injected receiver');
+
 assert.ok(app.includes('nativeBridge.mutateNativeWorkspaceFile('), 'The injected Android bridge method must be invoked with its receiver');
 assert.ok(!app.includes('const mutate = window.DroidPyNative?.mutateNativeWorkspaceFile'), 'Do not detach @JavascriptInterface methods from their injected receiver');
 

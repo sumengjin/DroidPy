@@ -230,7 +230,10 @@ export async function writeFilesToDirectory(
 ): Promise<number> {
   if (handle.queryPermission) {
     const state = await handle.queryPermission({ mode: 'readwrite' });
-    if (state !== 'granted' && handle.requestPermission) {
+    if (state !== 'granted') {
+      if (!handle.requestPermission) {
+        throw new Error('無法重新要求資料夾讀寫授權');
+      }
       const next = await handle.requestPermission({ mode: 'readwrite' });
       if (next !== 'granted') {
         throw new Error('裝置拒絕寫入資料夾權限');
@@ -251,7 +254,7 @@ export async function writeFilesToDirectory(
         !segment ||
         segment === '.' ||
         segment === '..' ||
-        /[\\u0000-\\u001f\\u007f]/.test(segment)
+        /[\u0000-\u001f\u007f]/.test(segment)
       ) ||
       segments[segments.length - 1] !== f.name
     ) {
