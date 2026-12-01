@@ -3513,7 +3513,7 @@ export default function App() {
       )}
 
       {/* Phone workspace header: contextual destination and shared execution controls. */}
-      {isPhoneLayout && !window.DroidPyNative?.isNativeApp?.() && (
+      {isPhoneLayout && (
         <div data-legacy-workspace-chrome="true">
         <WorkspaceHeader
           variant="phone"
@@ -3969,8 +3969,8 @@ export default function App() {
         )}
       </main>
 
-      {/* Phone navigation is the compact presentation of the same workspace model used on tablets. */}
-      {isPhoneLayout && (
+      {/* Phone navigation is provided by native Compose in Android builds. */}
+      {isPhoneLayout && !window.DroidPyNative?.isNativeApp?.() && (
         <div data-legacy-workspace-chrome="true">
           <WorkspaceNavigation
             variant="phone"
