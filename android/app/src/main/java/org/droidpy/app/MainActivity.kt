@@ -1911,7 +1911,7 @@ class MainActivity : AppCompatActivity() {
                                     nativeSettingsOpen.value = true
                                     workspaceNavigationState.showOverlay(WorkspaceOverlay.SETTINGS)
                                 },
-                                modifier = Modifier.align(Alignment.TopCenter)
+                                modifier = Modifier.align(Alignment.TopStart)
                             )
                         }
                         val nativePhoneNavigationVisible =
