@@ -3566,9 +3566,10 @@ export default function App() {
 
       {/* Backed-up package recovery is a top-layer prompt so workspace content cannot bury it. */}
       {!dismissedBackupBanner &&
-        backupStatus?.hasBackup &&
-        ((backupStatus.missingPipPackages?.length ?? 0) > 0 ||
-          (backupStatus.missingPkgPackages?.length ?? 0) > 0) && (
+        (restoringBackup ||
+          (backupStatus?.hasBackup &&
+            ((backupStatus.missingPipPackages?.length ?? 0) > 0 ||
+              (backupStatus.missingPkgPackages?.length ?? 0) > 0))) && (
           <div
             className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
             role="alertdialog"
@@ -3585,11 +3586,13 @@ export default function App() {
                   <h2 id="droidpy-package-recovery-title" className="text-base font-semibold leading-snug">
                     {t('backup_banner_title')}
                   </h2>
-                  <p id="droidpy-package-recovery-description" className="mt-1.5 text-sm leading-relaxed text-[var(--ide-text-muted)]">
-                    {t('backup_banner_desc', {
-                      pipCount: backupStatus.missingPipPackages?.length ?? 0,
-                      pkgCount: backupStatus.missingPkgPackages?.length ?? 0,
-                    })}
+                  <p id="droidpy-package-recovery-description" className="mt-1.5 text-sm leading-relaxed text-[var(--ide-text-muted)]" aria-live="polite">
+                    {restoringBackup
+                      ? t('backup_restoring_btn')
+                      : t('backup_banner_desc', {
+                          pipCount: backupStatus?.missingPipPackages?.length ?? 0,
+                          pkgCount: backupStatus?.missingPkgPackages?.length ?? 0,
+                        })}
                   </p>
                 </div>
               </div>
@@ -3609,7 +3612,8 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setDismissedBackupBanner(true)}
-                  className="min-h-[44px] px-4 rounded-xl border border-[var(--ide-border)] text-sm font-medium hover:bg-[var(--ide-hover)]"
+                  disabled={restoringBackup}
+                  className="min-h-[44px] px-4 rounded-xl border border-[var(--ide-border)] text-sm font-medium hover:bg-[var(--ide-hover)] disabled:opacity-40"
                 >
                   {t('backup_prompt_later')}
                 </button>
