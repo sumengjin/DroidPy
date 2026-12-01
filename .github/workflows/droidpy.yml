@@ -41,7 +41,7 @@ jobs:
           python -m pip install --upgrade pip
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
           if [ -d tests ] || ls test_*.py *_test.py 1> /dev/null 2>&1; then
-            pip install pytest
+            pip install pytest 'w3lib>=2.6'
             pytest -v
           else
             echo "執行 Python 語法檢查"
