@@ -125,3 +125,12 @@ def test_w3lib_encoding_aliases_and_utf16_xml_prefix():
     xml = '<?xml version="1.0" encoding="utf-16"?>'.encode("utf-16-le")
     assert bom_encoding(xml) == ("UTF-16LE", 0)
     assert declared_encoding(xml) == "UTF-8"
+
+
+def test_frostwork_encoding_japanese_domain_and_replacement_alias():
+    from frostwork.encoding import codec_name, decode, detect_encoding
+    body = bytes((0x82, 0xa0))
+    assert detect_encoding(body, url="https://example.jp/") == "Shift_JIS"
+    assert decode(body, "Shift_JIS") == "あ"
+    assert codec_name("iso-2022-kr") == "replacement"
+    assert decode(b"not-empty", "iso-2022-kr") == "�"
