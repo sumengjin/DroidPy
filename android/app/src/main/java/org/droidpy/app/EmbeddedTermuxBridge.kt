@@ -584,7 +584,14 @@ class EmbeddedTermuxBridge(
             val pythonLibRoots = listOf(File(usrDir, "lib"), File(homeDir, "py_user/lib"))
             val hasNativeFrostwork = pythonLibRoots.any { root ->
                 root.listFiles()?.filter { it.isDirectory && it.name.startsWith("python3.") }
-                    ?.any { File(it, "site-packages/frostwork/__init__.py").isFile } == true
+                    ?.any { sitePackages ->
+                        val packageDir = File(sitePackages, "site-packages/frostwork")
+                        File(packageDir, "__init__.py").isFile &&
+                            File(packageDir, "encoding.py").isFile &&
+                            packageDir.listFiles()?.any {
+                                it.name.startsWith("_frostwork") && it.name.endsWith(".so")
+                            } == true
+                    } == true
             }
             val fallbackDir = File(droidLibDir, "frostwork")
             val fallbackInit = File(fallbackDir, "__init__.py")
@@ -601,6 +608,9 @@ class EmbeddedTermuxBridge(
                 fallbackDir.mkdirs()
                 appContext.assets.open("python/frostwork/__init__.py").use { input ->
                     fallbackInit.outputStream().use { output -> input.copyTo(output) }
+                }
+                appContext.assets.open("python/frostwork/encoding.py").use { input ->
+                    File(fallbackDir, "encoding.py").outputStream().use { output -> input.copyTo(output) }
                 }
                 fallbackMetadata.mkdirs()
                 appContext.assets.open("python/frostwork-0.2.2.dist-info/METADATA").use { input ->

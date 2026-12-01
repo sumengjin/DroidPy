@@ -61,3 +61,24 @@ def test_unsupported_css_is_explicit():
     except UnsupportedSelector:
         return
     raise AssertionError("unsupported pseudo-class must not silently return an empty result")
+
+
+def test_w3lib_26_encoding_import_contract():
+    from frostwork.encoding import (
+        bom_encoding, codec_name, declared_encoding, decode, detect_encoding,
+    )
+    assert bom_encoding(b"\\xef\\xbb\\xbfhello") == ("UTF-8", 3)
+    assert codec_name("latin1") == "cp1252"
+    assert declared_encoding(b'<meta charset="gbk">') == "GBK"
+    assert decode(b"caf\\xe9", "windows-1252") == "café"
+    assert detect_encoding(b"<p>hello</p>") == "UTF-8"
+
+
+def test_w3lib_26_navigation_call_shape():
+    from frostwork import navigation
+    result = navigation(
+        b'<base href="/shop/"><meta http-equiv="refresh" content="2;url=sale">',
+        "https://example.com/start",
+    )
+    assert result.base_url == "https://example.com/shop/"
+    assert result.meta_refresh == (2.0, "https://example.com/shop/sale")
