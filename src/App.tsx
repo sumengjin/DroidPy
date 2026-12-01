@@ -212,7 +212,7 @@ function upgradeLegacyDefaultFiles(list: PythonFile[]): PythonFile[] {
     "        f\"觸控支援 : {info.get('maxTouchPoints', 0)} 點觸控\",",
     "        f\"網路連線 : {'線上' if info.get('online') else '離線模式'}\",",
     "    ]",
-    '    return "\n".join(lines)',
+    '    return "\\n".join(lines)',
     '',
     '',
   ].join('\n');
@@ -2078,7 +2078,7 @@ export default function App() {
       '            stripped = line.strip()',
       '            if stripped.startswith("[") and stripped.endswith("]"):',
       '                if in_global and not cert_written:',
-      '                    out.append("cert = " + dst + "\n")',
+      '                    out.append("cert = " + dst + "\\n")',
       '                    cert_written = True',
       '                in_global = stripped[1:-1].strip().lower() == "global"',
       '                global_seen = global_seen or in_global',
@@ -2086,17 +2086,17 @@ export default function App() {
       '                continue',
       '            if in_global and "=" in stripped and stripped.split("=", 1)[0].strip().lower() == "cert":',
       '                if not cert_written:',
-      '                    out.append("cert = " + dst + "\n")',
+      '                    out.append("cert = " + dst + "\\n")',
       '                    cert_written = True',
       '                continue',
       '            out.append(line)',
       '        if in_global and not cert_written:',
-      '            out.append("cert = " + dst + "\n")',
+      '            out.append("cert = " + dst + "\\n")',
       '            cert_written = True',
       '        if not global_seen:',
-      '            if out and not out[-1].endswith("\n"): out[-1] += "\n"',
-      '            if out and out[-1].strip(): out.append("\n")',
-      '            out.extend(["[global]\n", "cert = " + dst + "\n"])',
+      '            if out and not out[-1].endswith("\\n"): out[-1] += "\\n"',
+      '            if out and out[-1].strip(): out.append("\\n")',
+      '            out.extend(["[global]\\n", "cert = " + dst + "\\n"])',
       '        try:',
       '            mode = stat.S_IMODE(os.stat(cfg_path).st_mode) if os.path.exists(cfg_path) else 0o600',
       '            tmp_path = cfg_path + ".droidpy.tmp"',
@@ -2466,7 +2466,7 @@ export default function App() {
       const name = detail?.name?.trim();
       if (!name) return;
       const fileName = name.toLowerCase().endsWith('.py') ? name : `${name}.py`;
-      const starter = `# ${fileName}\n\ndef main():\n    print("Hello from ${fileName}")\n\nif __name__ == "__main__":\n    main()\n`;
+      const starter = `# ${fileName}\\n\\ndef main():\\n    print("Hello from ${fileName}")\\n\\nif __name__ == "__main__":\\n    main()\\n`;
       handleCreateFile(fileName, starter);
     };
     window.addEventListener('droidpy-create-python-file', handleNativeCreateFile);

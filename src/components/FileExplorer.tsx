@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  FileCode2,
   Trash2,
   Edit3,
   Upload,
