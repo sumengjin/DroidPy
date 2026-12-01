@@ -412,6 +412,12 @@
 
 /* Compact translucent phone workspace dock. Keep the Android gesture area
    transparent and reserve it through the existing pb-safe utility. */
+/* The native phone dock is an overlay above the WebView. Keep the editor's
+   symbol row and the terminal's stdin row fully in the usable area above it. */
+html.droidpy-native-phone-navigation-active main[data-legacy-workspace-content="true"] {
+  padding-bottom: calc(58px + var(--droidpy-navigationbar-inset, 0px)) !important;
+}
+
 /* Native tablet execution controls share the Compose toolbar's 48dp row.
    The legacy header wrapper is intentionally not hidden: it now contains only
    the execution state-machine controls when native tablet chrome is active. */

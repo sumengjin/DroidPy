@@ -298,6 +298,13 @@ export default function App() {
   const isPhoneLayout = deviceClass === 'phone' || (deviceClass === 'tablet' && !isLandscape);
   // On Android tablet landscape, Compose owns navigation chrome; React keeps only execution controls.
   const isNativeTabletChrome = deviceClass === 'tablet' && isLandscape && window.DroidPyNative?.isNativeApp?.() === true;
+  const isNativePhoneChrome = isPhoneLayout && window.DroidPyNative?.isNativeApp?.() === true;
+  useEffect(() => {
+    // Compose owns the phone/portrait-tablet dock. Reserve its full height in
+    // the WebView workspace so editor symbols and terminal input stay above it.
+    document.documentElement.classList.toggle('droidpy-native-phone-navigation-active', isNativePhoneChrome);
+    return () => document.documentElement.classList.remove('droidpy-native-phone-navigation-active');
+  }, [isNativePhoneChrome]);
   useEffect(() => {
     // Compose's first SideEffect can run before the WebView document exists.
     // Toggle the class from React after the document is mounted so the execution
