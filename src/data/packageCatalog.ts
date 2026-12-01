@@ -24,6 +24,7 @@ export interface CatalogPackageItem {
   termux?: {
     mode: 'pip' | 'pkg';
     targetName: string;
+    installable?: boolean;
   };
 }
 
@@ -37,7 +38,7 @@ export const PACKAGE_CATEGORIES: { id: PackageCategoryId; labelKey: string }[] =
   { id: 'system', labelKey: 'pkg_cat_system' },
 ];
 
-export const TERMUX_PKG_NAME_HINTS: Record<string, { suggestedMode: 'pkg' | 'pip'; suggestedTarget: string; reason: string }> = {
+export const TERMUX_PKG_NAME_HINTS: Record<string, { suggestedMode: 'pkg' | 'pip'; suggestedTarget: string; reason: string; installable?: boolean }> = {
   matplotlib: {
     suggestedMode: 'pkg',
     suggestedTarget: 'matplotlib',
@@ -142,6 +143,7 @@ export const TERMUX_PKG_NAME_HINTS: Record<string, { suggestedMode: 'pkg' | 'pip
     suggestedMode: 'pip',
     suggestedTarget: 'scikit-learn',
     reason: '目前未找到官方 Termux ARM64／Python 3.14 預編譯套件；DroidPy 不會在手機上自動編譯，待相容預編譯版本通過測試後再開放。',
+    installable: false,
   },
 };
 
@@ -334,7 +336,7 @@ export const PACKAGE_CATALOG: CatalogPackageItem[] = [
     runtimeHint: '目前沒有已驗證的官方 Termux ARM64／Python 3.14 預編譯版本；DroidPy 已停用手機端原始碼編譯，避免安裝失敗與長時間耗電',
     aliases: ['sklearn', 'ml', 'ai'],
     pyodide: { supported: true, packageName: 'scikit-learn' },
-    termux: { mode: 'pip', targetName: 'scikit-learn' },
+    termux: { mode: 'pip', targetName: 'scikit-learn', installable: false },
   },
   {
     id: 'sympy',
