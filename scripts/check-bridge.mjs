@@ -19,6 +19,7 @@ const moduleUrl = `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[
 const {
   buildTermuxBridgeScript,
   buildTermuxRunFiles,
+  buildTermuxRunRequest,
   resolveTermuxInstallTarget,
   buildTermuxUninstallCommand,
   buildTermuxPipUpgradeCommand,
@@ -48,6 +49,14 @@ assert.deepEqual(
 assert.throws(
   () => buildTermuxRunFiles({ name: '../outside.py', content: '' }, []),
   /不安全的路徑/
+);
+assert.equal(
+  buildTermuxRunRequest(
+    { name: 'main.py', relativePath: 'api/main.py', content: 'print("entry")' },
+    [{ name: 'main.py', relativePath: 'api/main.py', content: 'print("stale")' }]
+  ).entry,
+  'api/main.py',
+  'streamed execution must launch the project-relative entry path'
 );
 
 const durationBundle = await build({

@@ -1288,21 +1288,38 @@ export default function App() {
         showToast(t('toast_dir_no_py'));
         return;
       }
-      setFiles((prev) => {
-        const next = [...prev];
-        for (const incoming of picked.files) {
-          const idx = next.findIndex((f) => f.name.toLowerCase() === incoming.name.toLowerCase());
-          if (idx === -1) {
-            next.push(incoming);
-          } else {
-            next[idx] = { ...next[idx], content: incoming.content, updatedAt: incoming.updatedAt };
-          }
+      // Merge directory imports by their full project-relative path, not basename.
+      // A project may legitimately contain db/models files with repeated names.
+      const next = [...filesRef.current];
+      const importedIds = new Map<string, string>();
+      for (const incoming of picked.files) {
+        const relativePath = incoming.relativePath || incoming.name;
+        const pathKey = relativePath.toLowerCase();
+        const idx = next.findIndex(
+          (file) => (file.relativePath || file.name).toLowerCase() === pathKey
+        );
+        if (idx === -1) {
+          next.push(incoming);
+          importedIds.set(pathKey, incoming.id);
+        } else {
+          const retained = {
+            ...next[idx],
+            name: incoming.name,
+            relativePath,
+            content: incoming.content,
+            updatedAt: incoming.updatedAt,
+          };
+          next[idx] = retained;
+          importedIds.set(pathKey, retained.id);
         }
-        return next;
-      });
-      const firstPy = picked.files.find((f) => f.name.toLowerCase().endsWith('.py')) ?? picked.files[0];
+      }
+      filesRef.current = next;
+      setFiles(next);
+      const firstPy = picked.files.find((file) => file.name.toLowerCase().endsWith('.py')) ?? picked.files[0];
       if (firstPy) {
-        setActiveFileId(firstPy.id);
+        const firstPath = (firstPy.relativePath || firstPy.name).toLowerCase();
+        const firstId = importedIds.get(firstPath);
+        if (firstId) setActiveFileId(firstId);
       }
       showToast(t('toast_dir_loaded', { name: picked.folderName, count: picked.files.length }));
     };

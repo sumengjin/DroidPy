@@ -1784,6 +1784,16 @@ export function buildTermuxRunFiles(
   return [...staged.values()];
 }
 
+export function buildTermuxRunRequest(
+  activeFile: PythonFile,
+  allFiles: PythonFile[]
+): { entry: string; files: Array<{ name: string; content: string }> } {
+  return {
+    entry: normalizeProjectRelativePath(activeFile.relativePath || activeFile.name),
+    files: buildTermuxRunFiles(activeFile, allFiles),
+  };
+}
+
 export async function syncAndRunInTermux(
   config: TermuxConfig,
   activeFile: PythonFile,
@@ -1813,8 +1823,7 @@ export async function streamRunInTermux(
     config,
     '/run-stream',
     {
-      entry: activeFile.name,
-      files: buildTermuxRunFiles(activeFile, allFiles),
+      ...buildTermuxRunRequest(activeFile, allFiles),
     },
     callbacks
   );
