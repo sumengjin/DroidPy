@@ -212,7 +212,7 @@ assert.match(appSource, /const projectFiles = useMemo\([\s\S]*?editorHistoryIds[
 assert.equal((appSource.match(/files=\{projectFiles\}/g) || []).length, 2, 'phone and tablet File Explorer must use the editor history projection, not every workspace artifact');
 assert.match(source, /fun requestCreatePythonFile\(\)[\s\S]*?android\.app\.AlertDialog\.Builder/, 'new file flow must open a native Android filename dialog');
 assert.match(source, /safeBase\.endsWith\("\.py", ignoreCase = true\)[\s\S]*?\$safeBase\.py/, 'native file creation must append .py exactly once');
-assert.match(appSource, /droidpy-create-python-file[\s\S]*?handleCreateFile\(fileName, starter\)/, 'native file creation must enter the existing project-file persistence path');
+assert.match(appSource, /handleCreateFile\(fileName, starter\)[\s\S]*?droidpy-create-python-file/, 'native file creation must enter the existing project-file persistence path');
 assert.ok((appSource.match(/<FilePlus2 className=/g) || []).length === 2, 'the native new-file entry must be present in both phone and tablet editor toolbars');
 assert.doesNotMatch(fileExplorerSource, /setIsCreating|droidpy-create-file-title|<Plus/, 'the old Project Files create entry and web dialog must be removed');
 assert.doesNotMatch(fileExplorerSource, /InternalStoragePanel|showDeviceBrowser|瀏覽裝置檔案/, 'Android shared storage browsing must not cover or live inside Project Files');
