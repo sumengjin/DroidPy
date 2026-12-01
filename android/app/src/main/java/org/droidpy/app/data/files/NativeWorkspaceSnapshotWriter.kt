@@ -17,12 +17,12 @@ object NativeWorkspaceSnapshotWriter {
 
     // Android's android.jar logger throws in plain JVM unit tests. Keep diagnostics
     // available on-device while allowing the same rejection paths to be tested locally.
-    private fun logError(message: String, error: Throwable? = null) {
+    private fun logError(tag: String, message: String, error: Throwable? = null) {
         try {
-            if (error == null) logError("DroidPyStorage", message)
-            else logError("DroidPyStorage", message, error)
+            if (error == null) android.util.Log.e(tag, message)
+            else android.util.Log.e(tag, message, error)
         } catch (_: RuntimeException) {
-            System.err.println("DroidPyStorage: $message")
+            System.err.println("$tag: $message")
             error?.printStackTrace(System.err)
         }
     }
