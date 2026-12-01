@@ -2270,7 +2270,7 @@ export default function App() {
           else navigatePhoneWorkspace('browser');
           break;
         case 'terminal':
-          navigatePhoneWorkspace('console');
+          navigatePhoneWorkspace('terminal');
           break;
         case 'split':
           tabletWorkspace.toggleSplit();
