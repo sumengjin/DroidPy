@@ -137,7 +137,6 @@ def _stage_workspace_files(files):
                 or "\\x00" in raw_name or any(part in ("", ".", "..") for part in parts)):
             raise ValueError("Unsafe project-relative path")
         name = "/".join(parts)
-            continue
         content = item.get("content", "")
         if not isinstance(content, str):
             content = str(content)
