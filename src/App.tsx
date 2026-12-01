@@ -343,6 +343,9 @@ export default function App() {
       const detail = (event as CustomEvent<{ bottom?: number }>).detail;
       nativeImeInset = Math.max(0, Number(detail?.bottom) || 0);
       document.documentElement.style.setProperty('--droidpy-ime-inset', `${nativeImeInset}px`);
+      // The native phone dock is covered by the Android keyboard. Do not keep
+      // reserving its 58dp overlay height while the IME is visible.
+      document.documentElement.classList.toggle('droidpy-ime-visible', nativeImeInset > 0);
       syncVisibleViewportHeight();
     };
 
@@ -357,6 +360,7 @@ export default function App() {
       viewport?.removeEventListener('resize', syncVisibleViewportHeight);
       viewport?.removeEventListener('scroll', syncVisibleViewportHeight);
       window.removeEventListener('droidpy-native-ime-insets', handleNativeImeInsets);
+      document.documentElement.classList.remove('droidpy-ime-visible');
       document.documentElement.style.removeProperty('--droidpy-ime-inset');
       document.documentElement.style.removeProperty('--droidpy-viewport-height');
     };

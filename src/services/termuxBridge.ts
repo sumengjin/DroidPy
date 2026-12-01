@@ -527,6 +527,11 @@ def _resolve_certifi_env(base_env=None):
     env.setdefault("TERM", "xterm-256color")
     env.setdefault("PIP_DISABLE_PIP_VERSION_CHECK", "1")
     env.setdefault("PIP_BREAK_SYSTEM_PACKAGES", "1")
+    # Make Android-compatible native wheels available to every pip entry point,
+    # including requirements files and the package manager. Restrict binary-only
+    # enforcement to pydantic-core so unrelated packages keep normal pip behavior.
+    env.setdefault("PIP_EXTRA_INDEX_URL", "https://termux-user-repository.github.io/pypi/")
+    env.setdefault("PIP_ONLY_BINARY", "pydantic-core")
     env["DROIDPY_DISABLE_TRUSTSTORE"] = "1"
     ca_path = _ensure_writable_cacert()
     droid_lib, pip_conf_path = _ensure_droidpy_sitecustomize(ca_path)
@@ -901,6 +906,8 @@ def _compatibility_install_command(package_name, trusted_host=False):
         pip_cmd = _build_pip_cmd([], trusted_host=trusted_host)
         pip_cmd.extend([
             "--only-binary=pydantic-core",
+            "--index-url",
+            "https://pypi.org/simple/",
             "--extra-index-url",
             "https://termux-user-repository.github.io/pypi/",
             package,

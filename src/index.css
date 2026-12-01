@@ -418,6 +418,12 @@ html.droidpy-native-phone-navigation-active main[data-legacy-workspace-content="
   padding-bottom: calc(58px + var(--droidpy-navigationbar-inset, 0px)) !important;
 }
 
+/* The IME covers the native dock on Android 11; release its 58dp reserved
+   space so the terminal reaches the actual keyboard edge without a dead gap. */
+html.droidpy-native-phone-navigation-active.droidpy-ime-visible main[data-legacy-workspace-content="true"] {
+  padding-bottom: var(--droidpy-navigationbar-inset, 0px) !important;
+}
+
 /* Native tablet execution controls share the Compose toolbar's 48dp row.
    The legacy header wrapper is intentionally not hidden: it now contains only
    the execution state-machine controls when native tablet chrome is active. */
