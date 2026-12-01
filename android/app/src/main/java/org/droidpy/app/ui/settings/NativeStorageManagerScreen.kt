@@ -77,14 +77,22 @@ private suspend fun readProjectWorkspaceFiles(
     )
     val collected = mutableListOf<NativeExternalWorkspaceFile>()
     var totalBytes = 0L
+    var visitedDirectories = 0
+    var skippedOversizedFiles = 0
+    var skippedReadFiles = 0
+    val maxFiles = 1000
+    val maxFileBytes = 1024L * 1024L
+    // Keep the serialized WebView event below the native bridge's 8 MiB request ceiling.
+    val maxTotalBytes = 7L * 1024L * 1024L
 
     suspend fun walk(directory: String, depth: Int) {
-        if (depth > 12 || collected.size >= 300 || totalBytes >= 3L * 1024L * 1024L) return
+        if (depth > 24 || collected.size >= maxFiles || totalBytes >= maxTotalBytes) return
+        visitedDirectories++
         val encoded = URLEncoder.encode(directory, "UTF-8")
         val listing = storageRequest(endpoint, token, "/sdcard/list?path=$encoded")
         val entries = listing.optJSONArray("entries") ?: return
         for (index in 0 until entries.length()) {
-            if (collected.size >= 300 || totalBytes >= 3L * 1024L * 1024L) break
+            if (collected.size >= maxFiles || totalBytes >= maxTotalBytes) break
             val item = entries.optJSONObject(index) ?: continue
             val name = item.optString("name", "")
             val path = item.optString("relPath", "")
@@ -99,15 +107,26 @@ private suspend fun readProjectWorkspaceFiles(
 
             val extension = name.substringAfterLast('.', "").let { if (it.isBlank()) "" else ".$it" }.lowercase()
             val size = item.optLong("size", -1L)
-            if (extension !in supportedExtensions || size < 0L || size > 512L * 1024L ||
-                totalBytes + size > 3L * 1024L * 1024L) continue
+            if (extension !in supportedExtensions || size < 0L) continue
+            if (size > maxFileBytes || totalBytes + size > maxTotalBytes) {
+                skippedOversizedFiles++
+                continue
+            }
 
-            val data = storageRequest(endpoint, token, "/sdcard/read", "POST", JSONObject().put("path", path))
+            val data = try {
+                storageRequest(endpoint, token, "/sdcard/read", "POST", JSONObject().put("path", path))
+            } catch (_: Exception) {
+                skippedReadFiles++
+                continue
+            }
             val content = data.optString("content", "")
             val relativePath = path.removePrefix("$root/").takeIf { it != path } ?: continue
             if (relativePath.split('/').any { it.isBlank() || it == "." || it == ".." }) continue
             val actualBytes = content.toByteArray(Charsets.UTF_8).size.toLong()
-            if (totalBytes + actualBytes > 3L * 1024L * 1024L) continue
+            if (actualBytes > maxFileBytes || totalBytes + actualBytes > maxTotalBytes) {
+                skippedOversizedFiles++
+                continue
+            }
             totalBytes += actualBytes
             collected += NativeExternalWorkspaceFile(
                 name = name,
@@ -120,6 +139,10 @@ private suspend fun readProjectWorkspaceFiles(
     }
 
     walk(root, 0)
+    android.util.Log.i(
+        "DroidPyStorage",
+        "Project scan root=$root dirs=$visitedDirectories files=${collected.size} bytes=$totalBytes skippedLarge=$skippedOversizedFiles skippedRead=$skippedReadFiles dbCrud=${collected.any { it.relativePath.equals("db/crud.py", ignoreCase = true) }}"
+    )
     return collected
 }
 

@@ -2702,7 +2702,7 @@ export default function App() {
         externalPath.startsWith(`${projectRoot}/`);
       const incoming = new Map<string, PythonFile>();
       let totalChars = 0;
-      for (const item of Array.isArray(detail.projectFiles) ? detail.projectFiles.slice(0, 300) : []) {
+      for (const item of Array.isArray(detail.projectFiles) ? detail.projectFiles.slice(0, 1000) : []) {
         const relativePath = typeof item.relativePath === 'string' ? item.relativePath : '';
         const sourcePath = typeof item.externalPath === 'string' ? item.externalPath.split('/').filter(Boolean).join('/') : '';
         const fileName = typeof item.name === 'string' ? item.name : '';
@@ -2713,7 +2713,7 @@ export default function App() {
             sourcePath.split('/').some((part) => !part || part === '.' || part === '..') ||
             fileContent.length > 512 * 1024) continue;
         totalChars += fileContent.length;
-        if (totalChars > 4 * 1024 * 1024) break;
+        if (totalChars > 7 * 1024 * 1024) break;
         incoming.set(sourcePath, {
           id: `external:${sourcePath}`,
           name: fileName,
@@ -2736,6 +2736,12 @@ export default function App() {
         const active = incoming.get(externalPath)!;
         incoming.set(externalPath, { ...active, name, content, updatedAt: Date.now() });
       }
+      appLog(
+        'storage',
+        'External project loaded: root=' + (projectRoot || '(unknown)') +
+          ', files=' + incoming.size +
+          ', db/crud.py=' + ([...incoming.values()].some((file) => (file.relativePath || '').toLowerCase() === 'db/crud.py') ? 'present' : 'missing')
+      );
       const projectPrefix = validRoot ? `${projectRoot}/` : '';
       const existing = filesRef.current.filter((file) =>
         !file.externalPath || !projectPrefix || !file.externalPath.startsWith(projectPrefix)
