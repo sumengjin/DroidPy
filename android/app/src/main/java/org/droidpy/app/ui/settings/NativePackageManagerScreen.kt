@@ -220,7 +220,7 @@ fun NativePackageManagerScreen(
         else installed.filter { it.contains(packageName.trim(), ignoreCase = true) }
     }
     val validPackage = packageName.trim().matches(packageNamePattern)
-    val unsupportedPackage = source == "pip" && normalizePackageName(packageName) in setOf("scikit-learn", "curl-cffi")
+    val unsupportedPackage = source == "pip" && normalizePackageName(packageName) in setOf("scikit-learn", "sklearn", "curl-cffi")
     val catalogMatches = remember(packageName, category, tierFilter) {
         searchNativePackageCatalog(packageName, category).filter { tierFilter == "all" || it.tier == tierFilter }
     }

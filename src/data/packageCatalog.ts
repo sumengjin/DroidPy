@@ -145,6 +145,12 @@ export const TERMUX_PKG_NAME_HINTS: Record<string, { suggestedMode: 'pkg' | 'pip
     reason: '此套件含 Rust 原生擴充，目前沒有已驗證的 Android ARM64／Python 3.14 預編譯版本；DroidPy 不會在手機上自動編譯。',
     installable: false,
   },
+  'sklearn': {
+    suggestedMode: 'pip',
+    suggestedTarget: 'scikit-learn',
+    reason: 'scikit-learn 目前沒有已驗證的 Android ARM64／Python 3.14 預編譯版本，暫停手機端安裝。',
+    installable: false,
+  },
   'scikit-learn': {
     suggestedMode: 'pip',
     suggestedTarget: 'scikit-learn',

@@ -76,7 +76,7 @@ export const TermuxPackageWorkspace: React.FC<TermuxPackageWorkspaceProps> = ({
     return fuzzyMatchPackages(query, termuxCatalogItems, { runtime: 'all', limit: 6 });
   }, [pkgTarget, termuxCatalogItems]);
   const termuxNameHint = useMemo(() => {
-    const key = pkgTarget.trim().toLowerCase();
+    const key = pkgTarget.trim().toLowerCase().replace(/[-_.]+/g, '-');
     return key ? TERMUX_PKG_NAME_HINTS[key] ?? null : null;
   }, [pkgTarget]);
 
