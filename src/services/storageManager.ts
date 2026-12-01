@@ -12,6 +12,7 @@ export interface DirectoryHandleLike {
   kind: 'directory';
   values: () => AsyncIterable<FileSystemHandleLike>;
   getFileHandle: (name: string, options?: { create?: boolean }) => Promise<FileSystemFileHandleLike>;
+  getDirectoryHandle: (name: string, options?: { create?: boolean }) => Promise<DirectoryHandleLike>;
   queryPermission?: (descriptor: { mode: 'read' | 'readwrite' }) => Promise<PermissionState>;
   requestPermission?: (descriptor: { mode: 'read' | 'readwrite' }) => Promise<PermissionState>;
 }
@@ -27,6 +28,7 @@ interface FileSystemFileHandleLike extends FileSystemHandleLike {
   createWritable: () => Promise<{
     write: (data: string) => Promise<void>;
     close: () => Promise<void>;
+    abort?: () => Promise<void>;
   }>;
 }
 
@@ -237,10 +239,43 @@ export async function writeFilesToDirectory(
   }
   let written = 0;
   for (const f of files) {
-    const fh = await handle.getFileHandle(f.name, { create: true });
+    // Preserve imported project structure instead of flattening every file into
+    // the root folder (which could overwrite different files with the same name).
+    const relativePath = (f.relativePath || f.name).replace(/\\/g, '/');
+    const segments = relativePath.split('/');
+    if (
+      !relativePath ||
+      relativePath.startsWith('/') ||
+      /^[A-Za-z]:/.test(relativePath) ||
+      segments.some((segment) =>
+        !segment ||
+        segment === '.' ||
+        segment === '..' ||
+        /[\\u0000-\\u001f\\u007f]/.test(segment)
+      ) ||
+      segments[segments.length - 1] !== f.name
+    ) {
+      throw new Error(`無效的專案相對路徑：${relativePath}`);
+    }
+
+    let targetDirectory = handle;
+    for (const directoryName of segments.slice(0, -1)) {
+      targetDirectory = await targetDirectory.getDirectoryHandle(directoryName, { create: true });
+    }
+    const fileName = segments[segments.length - 1];
+    const fh = await targetDirectory.getFileHandle(fileName, { create: true });
     const writable = await fh.createWritable();
-    await writable.write(f.content);
-    await writable.close();
+    try {
+      await writable.write(f.content);
+      await writable.close();
+    } catch (error) {
+      try {
+        await writable.abort?.();
+      } catch {
+        // Preserve the original write error.
+      }
+      throw error;
+    }
     written += 1;
   }
   return written;

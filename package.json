@@ -18,7 +18,8 @@
     "check:package-inventory": "node scripts/check-package-inventory.mjs",
     "check:apt-security": "node scripts/check-apt-security.mjs",
     "check:interaction-system": "node scripts/check-interaction-system.mjs",
-    "check:native-android": "node scripts/check-native-android-project.mjs"
+    "check:native-android": "node scripts/check-native-android-project.mjs",
+    "check:storage-manager": "node scripts/check-storage-manager.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
