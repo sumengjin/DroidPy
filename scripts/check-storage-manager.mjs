@@ -27,5 +27,9 @@ assert.ok(
   source.includes('await writable.abort?.()'),
   'Failed writes must abort the pending file write when supported'
 );
+assert.ok(
+  source.includes("if (!handle.requestPermission)"),
+  'Writes must fail closed when permission is denied and cannot be re-requested'
+);
 
 console.log('Storage manager path-preservation checks passed.');
