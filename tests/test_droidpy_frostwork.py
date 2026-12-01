@@ -116,3 +116,12 @@ def test_frostwork_page_uses_browser_encoding_precedence():
         encoding="windows-1252", content_type="text/html; charset=utf-8",
     )
     assert declared.get("text") == "café"
+
+
+def test_w3lib_encoding_aliases_and_utf16_xml_prefix():
+    from frostwork.encoding import bom_encoding, codec_name, declared_encoding, decode
+    assert codec_name("gb_2312-80") == "gbk"
+    assert decode(bytes((99, 97, 102, 233)), "x-user-defined") == "caf"
+    xml = '<?xml version="1.0" encoding="utf-16"?>'.encode("utf-16-le")
+    assert bom_encoding(xml) == ("UTF-16LE", 0)
+    assert declared_encoding(xml) == "UTF-8"
