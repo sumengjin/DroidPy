@@ -61,7 +61,9 @@ _LABELS = {
     "macintosh": "macintosh",
     "x-mac-cyrillic": "x-mac-cyrillic",
     "x-user-defined": "x-user-defined",
-    "replacement": "replacement",\n    "iso-2022-kr": "replacement",\n    "hz-gb-2312": "replacement",
+    "replacement": "replacement",
+    "iso-2022-kr": "replacement",
+    "hz-gb-2312": "replacement",
 }
 for _number in range(0, 9):
     _LABELS[f"windows-125{_number}"] = f"windows-125{_number}"
