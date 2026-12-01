@@ -219,6 +219,7 @@ export interface DroidPyNativeBridge {
   handleWorkspaceBack?: () => string;
   openNativeSettings?: (settingsJson: string) => void;
   openNativeWorkspaceEditor?: () => void;
+  requestCreatePythonFile?: () => void;
 }
 
 declare global {

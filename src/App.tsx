@@ -19,6 +19,7 @@ import {
   Sparkles,
   Download,
   BookOpen,
+  FilePlus2,
 } from 'lucide-react';
 import { registerSW } from 'virtual:pwa-register';
 import { DEFAULT_FILES, STARTER_EXAMPLES } from './data/defaultFiles';
@@ -2459,6 +2460,27 @@ export default function App() {
     setMobileTab('editor');
   }, [applyNativeWorkspaceFileMutation]);
 
+  useEffect(() => {
+    const handleNativeCreateFile = (event: Event) => {
+      const detail = (event as CustomEvent<{ name?: string }>).detail;
+      const name = detail?.name?.trim();
+      if (!name) return;
+      const fileName = name.toLowerCase().endsWith('.py') ? name : `${name}.py`;
+      const starter = `# ${fileName}\\n\\ndef main():\\n    print("Hello from ${fileName}")\\n\\nif __name__ == "__main__":\\n    main()\\n`;
+      handleCreateFile(fileName, starter);
+    };
+    window.addEventListener('droidpy-create-python-file', handleNativeCreateFile);
+    return () => window.removeEventListener('droidpy-create-python-file', handleNativeCreateFile);
+  }, [handleCreateFile]);
+
+  const requestNativeCreateFile = () => {
+    if (window.DroidPyNative?.requestCreatePythonFile) {
+      window.DroidPyNative.requestCreatePythonFile();
+    } else {
+      showToast('原生新增檔案功能尚未就緒');
+    }
+  };
+
   const handleRenameFile = useCallback((id: string, nextName: string) => {
     const clean = sanitizeFileName(nextName);
     if (!clean) return;
@@ -3618,6 +3640,17 @@ export default function App() {
                   </span>
                 </div>
                 <div className="flex items-center gap-0.5 shrink-0" aria-label="Editor tools">
+                  {window.DroidPyNative?.isNativeApp?.() && (
+                    <button
+                      type="button"
+                      onClick={requestNativeCreateFile}
+                      aria-label="新增 Python 檔案"
+                      title="新增 Python 檔案"
+                      className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
+                    >
+                      <FilePlus2 className="w-4 h-4" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handleFormatActiveFile}
@@ -3782,6 +3815,17 @@ export default function App() {
                     </span>
                   </div>
                   <div className="flex items-center gap-0 shrink-0" aria-label="Editor tools">
+                    {window.DroidPyNative?.isNativeApp?.() && (
+                      <button
+                        type="button"
+                        onClick={requestNativeCreateFile}
+                        aria-label="新增 Python 檔案"
+                        title="新增 Python 檔案"
+                        className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
+                      >
+                        <FilePlus2 className="w-4 h-4" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={handleFormatActiveFile}

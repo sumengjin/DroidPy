@@ -261,15 +261,6 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
               <RefreshCw className="w-4 h-4" />
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => { setNewFileName(''); setIsCreating(true); }}
-            aria-label={t('files_new_btn')}
-            title={t('files_new_btn')}
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-[var(--ide-accent)] hover:bg-[var(--ide-accent-hover)] text-white transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-          </button>
         </div>
       </div>
 

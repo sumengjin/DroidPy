@@ -723,6 +723,50 @@ class MainActivity : AppCompatActivity() {
 
     inner class NativeDownloadBridge {
         @JavascriptInterface
+        fun requestCreatePythonFile() {
+            runOnUiThread {
+                val input = EditText(this@MainActivity).apply {
+                    hint = "main.py"
+                    singleLine = true
+                    setSelectAllOnFocus(true)
+                    setPadding(48, 24, 48, 12)
+                }
+                val chinese = nativeSettingsPreferences.value.locale.startsWith("zh")
+                val dialog = android.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle(if (chinese) "新增 Python 檔案" else "New Python file")
+                    .setView(input)
+                    .setNegativeButton(if (chinese) "取消" else "Cancel", null)
+                    .setPositiveButton(if (chinese) "建立" else "Create", null)
+                    .create()
+                dialog.setOnShowListener {
+                    dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val rawName = input.text?.toString()?.trim().orEmpty()
+                        val safeBase = rawName.replace("/", "").replace("\\\\", "").trim()
+                        if (safeBase.isBlank() || safeBase == "." || safeBase == ".." ||
+                            safeBase.any { it.isISOControl() } || safeBase.length > 124) {
+                            input.error = if (chinese) "請輸入有效的檔案名稱" else "Enter a valid file name"
+                            return@setOnClickListener
+                        }
+                        val fileName = if (safeBase.endsWith(".py", ignoreCase = true)) safeBase else "$safeBase.py"
+                        if (!::webView.isInitialized) {
+                            Toast.makeText(this@MainActivity, if (chinese) "編輯器尚未準備好" else "Editor is not ready", Toast.LENGTH_SHORT).show()
+                            return@setOnClickListener
+                        }
+                        val event = "window.dispatchEvent(new CustomEvent('droidpy-create-python-file', { detail: { name: ${JSONObject.quote(fileName)} } }));"
+                        webView.post { webView.evaluateJavascript(event, null) }
+                        dialog.dismiss()
+                    }
+                }
+                dialog.show()
+                input.requestFocus()
+                input.post {
+                    val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                    imm.showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun setSystemBarAppearance(isDark: Boolean) {
             runOnUiThread {
                 WindowInsetsControllerCompat(window, window.decorView).apply {
