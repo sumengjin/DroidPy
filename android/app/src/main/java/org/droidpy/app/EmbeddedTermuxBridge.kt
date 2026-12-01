@@ -2650,10 +2650,14 @@ def clipboard_set(text):
                             appendNativeLog("Exec", "Run project entry requested: $entry")
                             val safeEntrySh = entry.replace("'", "'\\''")
                             val safeWorkspaceSh = workspaceDir.canonicalPath.replace("'", "'\\''")
-                            val pyPath = File(usrDir, "bin/python").absolutePath
-                            val py3Path = File(usrDir, "bin/python3").absolutePath
-                            val binDirPath = File(usrDir, "bin").absolutePath
-                            "PY_BIN=\"$pyPath\"; [ -x \"\${d}PY_BIN\" ] || PY_BIN=\"$py3Path\"; if [ ! -x \"\${d}PY_BIN\" ]; then for c in \"$binDirPath/python3.\"*; do [ -f \"\${d}c\" ] || continue; case \"\${d}c\" in *-config) continue ;; esac; chmod 755 \"\${d}c\" 2>/dev/null || true; PY_BIN=\"\${d}c\"; break; done; fi; if [ ! -x \"\${d}PY_BIN\" ]; then echo \"[DroidPy] 尚未安裝 Termux 原生 Python！請至「Termux 橋接」點擊「一鍵初始化 Python + 爬蟲環境」，或先將終端機切換為「沙盒」執行。\"; exit 127; fi; export PYTHONPATH='$safeWorkspaceSh':\"\${d}{PYTHONPATH:-}\"; cd '$safeWorkspaceSh' || exit 1; exec \"\${d}PY_BIN\" -u '$safeEntrySh'"
+                            val pythonExecutable = resolvePythonExecutableForRun()
+                            if (pythonExecutable == null) {
+                                "echo '[DroidPy] 找不到可執行的 Termux Python。請查看原生日誌中的 Python 路徑診斷；不會清除或重裝現有環境。' >&2; exit 127"
+                            } else {
+                                val safePythonSh = pythonExecutable.absolutePath.replace("'", "'\\''")
+                                appendNativeLog("Exec", "Resolved Python runtime for run: ${pythonExecutable.absolutePath}")
+                                "export PYTHONPATH='$safeWorkspaceSh':\"\${d}{PYTHONPATH:-}\"; cd '$safeWorkspaceSh' || exit 1; exec '$safePythonSh' -u '$safeEntrySh'"
+                            }
                         }
                         "/install-stream" -> {
                             val mode = bodyJson.optString("mode", "pip")
@@ -3265,6 +3269,49 @@ def clipboard_set(text):
             .put("stdout", stripAnsiForLog(stdoutText))
             .put("stderr", stripAnsiForLog(stderrText))
             .put("durationMs", System.currentTimeMillis() - t0)
+    }
+
+    /**
+     * Resolve the same concrete interpreter that the native health probe can launch.
+     * Do not make the shell independently guess aliases: stale/broken python symlinks
+     * must not hide an installed versioned Termux interpreter.
+     */
+    private fun resolvePythonExecutableForRun(): File? {
+        val binDir = File(usrDir, "bin")
+        try {
+            ensurePrefixWrappers()
+        } catch (error: Exception) {
+            appendNativeLog("Exec", "Python wrapper preparation failed: ${error.javaClass.simpleName}: ${error.message}")
+        }
+
+        val versioned = binDir.listFiles()
+            ?.filter {
+                it.name.startsWith("python3.") &&
+                    !it.name.endsWith("-config") &&
+                    !it.name.endsWith("-debug") &&
+                    it.isFile
+            }
+            ?.sortedByDescending { it.name }
+            ?: emptyList()
+        val candidates = (listOf(File(binDir, "python"), File(binDir, "python3")) + versioned)
+            .distinctBy { it.absolutePath }
+
+        for (candidate in candidates) {
+            if (!candidate.isFile) continue
+            if (!candidate.canExecute()) candidate.setExecutable(true, false)
+            if (candidate.isFile && candidate.canExecute()) {
+                return try { candidate.canonicalFile } catch (_: Exception) { candidate.absoluteFile }
+            }
+        }
+
+        val diagnostic = candidates.joinToString("; ") { file ->
+            "${file.name}(exists=${file.exists()},file=${file.isFile},exec=${file.canExecute()})"
+        }
+        appendNativeLog(
+            "Exec",
+            "No executable Python found under ${binDir.absolutePath}; candidates=[$diagnostic]"
+        )
+        return null
     }
 
     private fun normalizeWorkspaceRelativePath(rawPath: String): String {
