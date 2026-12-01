@@ -1005,7 +1005,7 @@ if not any(isinstance(f, _DroidPySslImportHook) for f in sys.meta_path):
             "if [ -d \"$prefix/etc/tls/certs\" ]; then export SSL_CERT_DIR=\"$prefix/etc/tls/certs\"; else export SSL_CERT_DIR=\"${d}HOME/tmp\"; fi",
             "export PYTHONUSERBASE=\"${pyUserDir.absolutePath}\"",
             "export PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_BREAK_SYSTEM_PACKAGES=1 PIP_NO_CACHE_DIR=1",
-            "export PIP_EXTRA_INDEX_URL=\\"https://termux-user-repository.github.io/pypi/\\" PIP_ONLY_BINARY=\\\"pydantic-core\\\"",
+            "export PIP_EXTRA_INDEX_URL=\"https://termux-user-repository.github.io/pypi/\" PIP_ONLY_BINARY=\"pydantic-core\"",
             "exec \"${d}PY_BIN\" -m pip \"${d}@\""
         ).joinToString("\n") + "\n"
         File(wrapperDir, "pip").apply {
