@@ -727,7 +727,9 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 val input = EditText(this@MainActivity).apply {
                     hint = "main.py"
-                    singleLine = true
+                    maxLines = 1
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT
+                    imeOptions = EditorInfo.IME_ACTION_DONE
                     setSelectAllOnFocus(true)
                     setPadding(48, 24, 48, 12)
                 }
