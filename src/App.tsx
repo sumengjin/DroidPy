@@ -1659,7 +1659,7 @@ export default function App() {
       const outputTailAnsiBuf = createAnsiStreamBuffer();
 
       if (entryFile.externalPath) {
-        const sourcePath = entryFile.externalPath.replace(/\\/g, '/').replace(/^\\/+/, '');
+        const sourcePath = entryFile.externalPath.replace(/\\/g, '/').replace(/^\/+/, '');
         if (sourcePath.startsWith('DroidPy/')) {
           await writeSdcardFile(termuxConfig, sourcePath, entryFile.content);
           appendEntry('system', `已將 ${entryFile.name} 儲存回 DroidPy 資料夾`);
