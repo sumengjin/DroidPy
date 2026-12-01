@@ -103,7 +103,7 @@ for (const item of catalogItems) {
   const packageId = item.match(/^([^']+)/)?.[1] || 'unknown';
   assert.match(
     item,
-    /termux:\s*\{\s*mode:\s*'(?:pip|pkg)',\s*targetName:\s*'[^']+'\s*\}/,
+    /termux:\s*\{\s*mode:\s*'(?:pip|pkg)',\s*targetName:\s*'[^']+'(?:,\s*installable:\s*(?:true|false))?\s*\}/,
     `Termux install route must be explicit for catalog package ${packageId}`
   );
 }
