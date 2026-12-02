@@ -185,7 +185,15 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
   const { t } = useI18n();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const outputWasAtBottomRef = useRef(true);
+  const inputPendingRef = useRef(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const scrollToLatestOutput = useCallback(() => {
+    const output = scrollRef.current;
+    if (!output) return;
+    outputWasAtBottomRef.current = true;
+    output.scrollTop = output.scrollHeight;
+  }, []);
 
   // Avoid re-focusing an already active WebView input for every streamed
   // stdout chunk. Repeated focus requests can make Android reopen/reposition IME.
@@ -216,41 +224,46 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
   }, []);
 
   useEffect(() => {
-    if (scrollRef.current && !getSelectedTextWithin(scrollRef.current)) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [entries, pendingInputPrompt]);
-
-  useEffect(() => {
-    if (pendingInputPrompt !== null || inputSessionActive) {
-      focusTerminalInput();
-    }
-  }, [pendingInputPrompt, inputSessionActive]);
-
-  // Termux input() prompts arrive as an unfinished stdout line, commonly
-  // ending in ":" or "?". Focus stdin as soon as that prompt is rendered so
-  // Android opens the keyboard and input is not sent as a new shell command.
-  useEffect(() => {
-    if (engine !== 'termux' || status !== 'running') return;
     const latest = entries[entries.length - 1];
-    if (!latest || latest.type !== 'stdout') return;
-    const promptText = stripAnsi(latest.content).trimEnd();
-    if (!promptText || /[\r\n]$/.test(latest.content) || !/[:：?？]$/.test(promptText)) return;
-    const frame = window.requestAnimationFrame(() => {
-      focusTerminalInput();
-      if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [entries, engine, status]);
+    // Python input() writes its prompt without a trailing newline. Do not
+    // require punctuation: prompts such as "請輸入數字" are valid too.
+    const unfinishedTermuxPrompt =
+      engine === 'termux' &&
+      status === 'running' &&
+      latest?.type === 'stdout' &&
+      latest.content.length > 0 &&
+      !/[\\r\\n]$/.test(latest.content);
+    const waitingForInput =
+      pendingInputPrompt !== null || inputSessionActive || unfinishedTermuxPrompt;
+    inputPendingRef.current = waitingForInput;
 
-  // Keep the newest output visible when Android's soft keyboard changes the
-  // visual viewport, without pulling users away from older output they are reading.
+    if (waitingForInput) {
+      const frame = window.requestAnimationFrame(() => {
+        focusTerminalInput();
+        scrollToLatestOutput();
+        // A second frame lets WebView finish applying the IME-resized flex
+        // bounds before the prompt is pinned to the visible bottom edge.
+        window.requestAnimationFrame(scrollToLatestOutput);
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
+
+    if (!getSelectedTextWithin(scrollRef.current)) {
+      scrollToLatestOutput();
+    }
+  }, [entries, pendingInputPrompt, inputSessionActive, engine, status, focusTerminalInput, scrollToLatestOutput]);
+
+  // Keep the active input prompt visible through Android's keyboard resize,
+  // even if the user had scrolled away from the bottom before input() waited.
   useEffect(() => {
     const keepLatestOutputVisible = () => {
-      if (!outputWasAtBottomRef.current) return;
+      if (!outputWasAtBottomRef.current && !inputPendingRef.current) return;
       window.requestAnimationFrame(() => {
-        const output = scrollRef.current;
-        if (output) output.scrollTop = output.scrollHeight;
+        window.requestAnimationFrame(() => {
+          if (inputPendingRef.current || outputWasAtBottomRef.current) {
+            scrollToLatestOutput();
+          }
+        });
       });
     };
     const viewport = window.visualViewport;
@@ -260,7 +273,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
       viewport?.removeEventListener('resize', keepLatestOutputVisible);
       window.removeEventListener('resize', keepLatestOutputVisible);
     };
-  }, []);
+  }, [scrollToLatestOutput]);
 
   const handleCopyAll = async () => {
     const text = entries

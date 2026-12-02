@@ -339,6 +339,13 @@
   height: 6px;
 }
 
+/* Keep streamed terminal prompts anchored to the visible end of the output.
+   The app performs explicit prompt scrolling; browser anchoring must not fight it. */
+.terminal-selectable {
+  overflow-anchor: none;
+  scroll-padding-block-end: 12px;
+}
+
 .ide-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
