@@ -2157,11 +2157,8 @@ class MainActivity : AppCompatActivity() {
             if (nativeImeVisible.value != (imeBottomPx > 0)) {
                 nativeImeVisible.value = imeBottomPx > 0
             }
-            // Explicitly resize the Compose/WebView host on Android 11. Edge-to-edge
-            // WebViews can keep their full height while the IME overlays their bottom.
-            if (composeRoot.paddingBottom != imeBottomPx) {
-                composeRoot.setPadding(composeRoot.paddingLeft, composeRoot.paddingTop, composeRoot.paddingRight, imeBottomPx)
-            }
+            // ADJUST_RESIZE already changes the root content bounds. Do not apply
+            // the IME inset as Compose padding as well, or the workspace shifts twice.
             val statusTopDp = statusInsets.top / density
             val navigationBottomDp = navigationInsets.bottom / density
             crawlerOverlay.setPadding(
@@ -2202,7 +2199,9 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 override fun onEnd(animation: WindowInsetsAnimationCompat) {
-                    // Add a tiny damped settle only after native IME resizing ends.
+                    // Only an IME animation may trigger the terminal settle. System-bar
+                    // animations must not restart the workspace motion.
+                    if (animation.typeMask and WindowInsetsCompat.Type.ime() == 0) return
                     ViewCompat.getRootWindowInsets(rootContainer)?.let {
                         dispatchWorkspaceInsets(it, "settled")
                     }

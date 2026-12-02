@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Trash2, Copy, Check, AlertCircle, Download, Maximize2, X, FileText, Send } from 'lucide-react';
 import { ExecutionEngine, PyodideStatus, TerminalEntry } from '../types/ide';
 import { renderAnsiText, stripAnsi } from '../utils/ansiParser';
@@ -187,6 +187,15 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
   const outputWasAtBottomRef = useRef(true);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
+  // Avoid re-focusing an already active WebView input for every streamed
+  // stdout chunk. Repeated focus requests can make Android reopen/reposition IME.
+  const focusTerminalInput = useCallback(() => {
+    const input = inputRef.current;
+    if (input && document.activeElement !== input) {
+      input.focus({ preventScroll: true });
+    }
+  }, []);
+
   // One persistent input field serves Python input(), Termux stdin and the
   // normal shell/Python REPL. The active runtime state selects the destination.
   const [terminalValue, setTerminalValue] = useState('');
@@ -214,7 +223,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
 
   useEffect(() => {
     if (pendingInputPrompt !== null || inputSessionActive) {
-      inputRef.current?.focus({ preventScroll: true });
+      focusTerminalInput();
     }
   }, [pendingInputPrompt, inputSessionActive]);
 
@@ -228,7 +237,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
     const promptText = stripAnsi(latest.content).trimEnd();
     if (!promptText || /[\r\n]$/.test(latest.content) || !/[:：?？]$/.test(promptText)) return;
     const frame = window.requestAnimationFrame(() => {
-      inputRef.current?.focus({ preventScroll: true });
+      focusTerminalInput();
       if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     });
     return () => window.cancelAnimationFrame(frame);
@@ -283,7 +292,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
     if (waitingForPythonInput) {
       setTerminalValue('');
       onSubmitInput(value);
-      window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+      window.requestAnimationFrame(() => focusTerminalInput());
       return;
     }
 
@@ -291,7 +300,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
       if (!onSendTermuxStdin) return;
       setTerminalValue('');
       await onSendTermuxStdin(value);
-      window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+      window.requestAnimationFrame(() => focusTerminalInput());
       return;
     }
 
@@ -302,7 +311,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
     setHistoryIdx(-1);
     setTerminalValue('');
     await onRunRepl(statement);
-    window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+    window.requestAnimationFrame(() => focusTerminalInput());
   };
 
   const handleTerminalSubmit = (event: React.FormEvent) => {
@@ -464,7 +473,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
           // Like Termux, the whole terminal surface is an input target.
           // Keep toolbar/action buttons usable without stealing their clicks.
           if (event.target instanceof Element && event.target.closest('button, a')) return;
-          inputRef.current?.focus({ preventScroll: true });
+          focusTerminalInput();
         }}
       >
       <div
