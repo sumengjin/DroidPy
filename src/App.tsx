@@ -3912,7 +3912,7 @@ export default function App() {
                       onClick={requestNativeCreateFile}
                       aria-label="新增 Python 檔案"
                       title="新增 Python 檔案"
-                      className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
+                      className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
                     >
                       <FilePlus2 className="w-3.5 h-3.5" />
                     </button>
@@ -3922,7 +3922,7 @@ export default function App() {
                     onClick={handleFormatActiveFile}
                     aria-label={t('toolbar_format_title')}
                     title={t('toolbar_format_title')}
-                    className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
+                    className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
                   >
                     <AlignLeft className="w-4 h-4" />
                   </button>
@@ -3932,7 +3932,7 @@ export default function App() {
                     data-dp-search-trigger="true"
                     aria-label={t('toolbar_search_title')}
                     title={t('toolbar_search_title')}
-                    className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
+                    className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
                   >
                     <Search className="w-4 h-4" />
                   </button>
@@ -3943,7 +3943,7 @@ export default function App() {
                     }}
                     aria-label={t('files_templates_btn')}
                     title={t('files_templates_btn')}
-                    className="min-h-[32px] min-w-[32px] p-1 inline-flex items-center justify-center rounded-md text-[var(--ide-text-muted)] hover:text-[var(--ide-text)]"
+                    className="min-h-[40px] min-w-[40px] p-1 inline-flex items-center justify-center rounded-md text-[var(--ide-text-muted)] hover:text-[var(--ide-text)]"
                   >
                     <BookOpen className="w-4 h-4" />
                   </button>
@@ -3953,7 +3953,7 @@ export default function App() {
                     aria-label={t('toolbar_symbol_bar_title')}
                     title={t('toolbar_symbol_bar_title')}
                     aria-pressed={settings.showSymbolBar}
-                    className={`h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl transition-colors ${
+                    className={`h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-xl transition-colors ${
                       settings.showSymbolBar
                         ? 'text-[var(--ide-accent-text)]'
                         : 'text-[var(--ide-text-muted)]'
@@ -4086,7 +4086,7 @@ export default function App() {
                         onClick={requestNativeCreateFile}
                         aria-label="新增 Python 檔案"
                         title="新增 Python 檔案"
-                        className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
+                        className="h-10 w-10 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
                       >
                         <FilePlus2 className="w-3.5 h-3.5" />
                       </button>
@@ -4096,7 +4096,7 @@ export default function App() {
                       onClick={handleFormatActiveFile}
                       aria-label={t('toolbar_format_title')}
                       title={t('toolbar_format_title')}
-                      className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
+                      className="h-10 w-10 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
                     >
                       <AlignLeft className="w-4 h-4" />
                     </button>
@@ -4106,7 +4106,7 @@ export default function App() {
                       data-dp-search-trigger="true"
                       aria-label={t('toolbar_search_title')}
                       title={t('toolbar_search_title')}
-                      className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
+                      className="h-10 w-10 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
                     >
                       <Search className="w-4 h-4" />
                     </button>
@@ -4115,7 +4115,7 @@ export default function App() {
                       onClick={() => setScriptExamplesVisible(true)}
                       aria-label={t('files_templates_btn')}
                       title={t('files_templates_btn')}
-                      className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
+                      className="h-10 w-10 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
                     >
                       <BookOpen className="w-4 h-4" />
                     </button>
@@ -4125,7 +4125,7 @@ export default function App() {
                       aria-label={t('toolbar_symbol_bar_title')}
                       title={t('toolbar_symbol_bar_title')}
                       aria-pressed={settings.showSymbolBar}
-                      className={`h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl transition-colors ${
+                      className={`h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-xl transition-colors ${
                         settings.showSymbolBar
                           ? 'text-[var(--ide-accent-text)] bg-[var(--ide-accent-soft)]'
                           : 'text-[var(--ide-text-muted)]'
