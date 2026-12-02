@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -121,6 +122,8 @@ fun NativeTermuxConsoleScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            // The native terminal is drawn edge-to-edge over the WebView; keep both toolbar rows below the system status bar.
+            .statusBarsPadding()
             .navigationBarsPadding()
             // Explicitly consume the IME inset. With edge-to-edge enabled, adjustResize
             // alone does not reliably shrink this Compose overlay on Android 11.
@@ -128,44 +131,84 @@ fun NativeTermuxConsoleScreen(
             .padding(bottom = if (reserveBottomBar) 58.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
+        // Row 1: terminal identity on the left; execution controls stay at the upper-right.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp)
+                .height(44.dp)
+                .background(terminalSurface)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = if (chinese) "終端機" else "Terminal",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Box(
+                    Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(statusColor)
+                )
+                Text(
+                    text = statusLabel + (state.exitCode?.let { " · $it" } ?: ""),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = statusColor,
+                    maxLines = 1
+                )
+            }
+            if (state.running) {
+                TextButton(
+                    onClick = controller::togglePause,
+                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
+                    modifier = Modifier.height(36.dp)
+                ) {
+                    Text(
+                        if (chinese) if (state.paused) "繼續" else "暫停" else if (state.paused) "Resume" else "Pause",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+                TextButton(
+                    onClick = controller::stop,
+                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
+                    modifier = Modifier.height(36.dp)
+                ) {
+                    Text(if (chinese) "停止" else "Stop", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+                }
+            } else {
+                TextButton(
+                    onClick = onRun,
+                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
+                    modifier = Modifier.height(36.dp)
+                ) {
+                    Text(if (chinese) "執行" else "Run", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+
+        // Row 2: utility actions are icon-only and occupy their own toolbar line.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
                 .background(terminalSurface)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(1.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = if (chinese) "終端機" else "Terminal",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Box(
-                        Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(statusColor)
-                    )
-                    Text(
-                        text = statusLabel + (state.exitCode?.let { " · $it" } ?: ""),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = statusColor
-                    )
-                }
-            }
             TextButton(
                 onClick = onOpenLogs,
-                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
-                modifier = Modifier.height(38.dp)
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                modifier = Modifier.size(width = 40.dp, height = 36.dp)
             ) {
-                Text(if (chinese) "日誌" else "Logs", style = MaterialTheme.typography.labelLarge)
+                Text("▤", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
             }
             TextButton(
                 onClick = {
@@ -181,44 +224,17 @@ fun NativeTermuxConsoleScreen(
                     if (selectedText.isNotEmpty()) clipboardManager.setText(AnnotatedString(selectedText))
                 },
                 enabled = state.output.isNotEmpty(),
-                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
-                modifier = Modifier.height(38.dp)
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                modifier = Modifier.size(width = 40.dp, height = 36.dp)
             ) {
-                Text(if (chinese) "複製" else "Copy", style = MaterialTheme.typography.labelLarge)
-            }
-            if (state.running) {
-                TextButton(
-                    onClick = controller::togglePause,
-                    contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
-                    modifier = Modifier.height(38.dp)
-                ) {
-                    Text(
-                        if (chinese) if (state.paused) "繼續" else "暫停" else if (state.paused) "Resume" else "Pause",
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                }
-                TextButton(
-                    onClick = controller::stop,
-                    contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
-                    modifier = Modifier.height(38.dp)
-                ) {
-                    Text(if (chinese) "停止" else "Stop", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
-                }
-            } else {
-                TextButton(
-                    onClick = onRun,
-                    contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
-                    modifier = Modifier.height(38.dp)
-                ) {
-                    Text(if (chinese) "執行" else "Run", style = MaterialTheme.typography.labelMedium)
-                }
+                Text("▢", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
             }
             TextButton(
                 onClick = controller::clearOutput,
-                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
-                modifier = Modifier.height(38.dp)
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                modifier = Modifier.size(width = 40.dp, height = 36.dp)
             ) {
-                Text(if (chinese) "清除" else "Clear", style = MaterialTheme.typography.labelMedium)
+                Text("⌫", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
             }
         }
 
