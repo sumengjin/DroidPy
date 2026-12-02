@@ -2656,7 +2656,7 @@ def clipboard_set(text):
                             } else {
                                 val safePythonSh = pythonExecutable.absolutePath.replace("'", "'\\''")
                                 appendNativeLog("Exec", "Resolved Python runtime for run: ${pythonExecutable.absolutePath}")
-                                "export PYTHONPATH='$safeWorkspaceSh':\"\${d}{PYTHONPATH:-}\"; cd '$safeWorkspaceSh' || exit 1; exec '$safePythonSh' -u '$safeEntrySh'"
+                                "export PYTHONPATH='$safeWorkspaceSh':\"${'$'}{PYTHONPATH:-}\"; cd '$safeWorkspaceSh' || exit 1; exec '$safePythonSh' -u '$safeEntrySh'"
                             }
                         }
                         "/install-stream" -> {
