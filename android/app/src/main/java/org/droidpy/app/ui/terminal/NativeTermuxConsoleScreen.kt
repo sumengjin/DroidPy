@@ -41,8 +41,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.alpha
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.AnnotatedString
@@ -75,7 +73,7 @@ fun NativeTermuxConsoleScreen(
     val scrollState = rememberScrollState()
     val chinese = locale.startsWith("zh")
     val terminalSurface = workspaceSurfaceColor(
-        MaterialTheme.colorScheme.surface,
+        MaterialTheme.colorScheme.background,
         workspaceTransparency,
         enable3dBg
     )
@@ -238,7 +236,7 @@ fun NativeTermuxConsoleScreen(
         }
 
         // Row 2 shares the editor toolbar's 40dp vertical alignment.
-        // 36dp outlined actions mirror the tablet terminal, with only a faint glass tint.
+        // Icon-only actions stay transparent; theme-aware foregrounds provide the emphasis.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -267,7 +265,7 @@ fun NativeTermuxConsoleScreen(
                 Icon(
                     imageVector = Icons.Outlined.ContentCopy,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -363,8 +361,6 @@ private fun TerminalUtilityButton(
     Box(
         modifier = Modifier
             .size(40.dp)
-            .clip(RoundedCornerShape(11.dp))
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f))
             .alpha(if (enabled) 1f else 0.38f)
             .semantics { this.contentDescription = contentDescription }
             .clickable(enabled = enabled, onClick = onClick),
