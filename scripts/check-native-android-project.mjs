@@ -70,7 +70,7 @@ const nativeTermuxConsole = read('android/app/src/main/java/org/droidpy/app/ui/t
 assert.ok(nativeTermuxConsole.includes('BasicTextField(') && !nativeTermuxConsole.includes('OutlinedTextField('), 'Native terminal input must be an inline prompt, not a separate tall outlined input panel');
 assert.ok(nativeTermuxConsole.includes('terminalText = state.output + prompt + input'), 'Terminal output and editable prompt must be one continuous text document');
 assert.ok(nativeTermuxConsole.includes('onOpenLogs: () -> Unit') && nativeTermuxConsole.includes('onRun: () -> Unit'), 'Native terminal toolbar must retain Logs and Run actions');
-assert.ok(nativeTermuxConsole.includes('onClick = onOpenLogs') && nativeTermuxConsole.includes('onClick = onRun'), 'Logs and Run toolbar actions must be interactive');
+assert.ok(nativeTermuxConsole.includes('onClick = onOpenLogs') && nativeTermuxConsole.includes('if (state.running) controller.stop() else onRun()'), 'Logs and the shared Run/Stop toggle must be interactive');
 assert.ok(activity.includes("action: 'logs'") && activity.includes("action: 'run'"), 'Native terminal toolbar must forward Logs and Run to the existing React actions');
 assert.ok(read('src/App.tsx').includes("case 'logs':") && read('src/App.tsx').includes("setShowLogsModal(true)"), 'The native Logs action must open the existing execution log modal');
 assert.ok(nativeTermuxConsole.includes('imeVisible: Boolean') && nativeTermuxConsole.includes('LaunchedEffect(terminalText.length, state.error, imeVisible)') && nativeTermuxConsole.includes('withFrameNanos') && nativeTermuxConsole.includes('scrollState.animateScrollTo(scrollState.maxValue)'), 'IME visibility changes must trigger terminal auto-scroll after the resized viewport is measured');
