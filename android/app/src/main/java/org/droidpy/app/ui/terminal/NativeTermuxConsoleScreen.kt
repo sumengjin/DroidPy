@@ -164,31 +164,43 @@ fun NativeTermuxConsoleScreen(
                     maxLines = 1
                 )
             }
-            if (state.running) {
-                TextButton(
-                    onClick = controller::togglePause,
-                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
-                    modifier = Modifier.height(36.dp)
-                ) {
-                    Text(
-                        if (chinese) if (state.paused) "繼續" else "暫停" else if (state.paused) "Resume" else "Pause",
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                }
-                TextButton(
-                    onClick = controller::stop,
-                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
-                    modifier = Modifier.height(36.dp)
-                ) {
-                    Text(if (chinese) "停止" else "Stop", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
-                }
-            } else {
-                TextButton(
-                    onClick = onRun,
-                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
-                    modifier = Modifier.height(36.dp)
-                ) {
-                    Text(if (chinese) "執行" else "Run", style = MaterialTheme.typography.labelMedium)
+            // Keep the execution controls as one right-anchored pair:
+            // Pause/Resume occupies the left slot; Run/Stop always occupies the far-right slot.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                if (state.running) {
+                    TextButton(
+                        onClick = controller::togglePause,
+                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
+                        modifier = Modifier.height(36.dp)
+                    ) {
+                        Text(
+                            if (state.paused) {
+                                if (chinese) "繼續" else "Resume"
+                            } else {
+                                if (chinese) "暫停" else "Pause"
+                            },
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                    TextButton(
+                        onClick = controller::stop,
+                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
+                        modifier = Modifier.height(36.dp)
+                    ) {
+                        Text(if (chinese) "停止" else "Stop", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+                    }
+                } else {
+                    // Pause/Resume is intentionally absent while no script is running.
+                    TextButton(
+                        onClick = onRun,
+                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
+                        modifier = Modifier.height(36.dp)
+                    ) {
+                        Text(if (chinese) "執行" else "Run", style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
         }
