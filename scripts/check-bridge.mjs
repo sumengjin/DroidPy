@@ -471,7 +471,7 @@ const storageWrite = androidBuilder.slice(storageWriteStart, storageWriteEnd);
 assert.ok(storageWrite.includes('writeFileAtomically(target, bytes)'));
 assert.ok(!storageWrite.includes('.writeText('), 'shared-storage writes must not truncate files in place');
 
-assert.ok(androidBuilder.includes('streamShellCommand(out, shellCmd, stageWorkspaceFiles)'), 'script staging must happen inside the reserved native operation');
+assert.ok(androidBuilder.includes('streamShellCommand(out, shellCmd, stageWorkspaceFiles, packageOperationOverride)'), 'script staging must happen inside the reserved native operation');
 
 assert.ok(androidBuilder.includes('code = -1'), 'intentional Stop must not be reported as script failure');
 assert.ok(androidBuilder.includes('Requesting shared-storage permission on first launch'));
