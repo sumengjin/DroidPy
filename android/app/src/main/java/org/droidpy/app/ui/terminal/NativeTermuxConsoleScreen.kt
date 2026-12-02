@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +45,7 @@ fun NativeTermuxConsoleScreen(
     controller: NativeTerminalController,
     locale: String,
     reserveBottomBar: Boolean,
+    imeVisible: Boolean,
     workspaceTransparency: Int,
     enable3dBg: Boolean,
     onOpenLogs: () -> Unit,
@@ -77,7 +79,12 @@ fun NativeTermuxConsoleScreen(
         }
     }
 
-    LaunchedEffect(terminalText.length, state.error) {
+    LaunchedEffect(terminalText.length, state.error, imeVisible) {
+        // adjustResize shortens the Compose viewport when the keyboard opens. Wait for
+        // that resize to be measured before reading maxValue, otherwise the last output
+        // line remains below the keyboard until another line is printed.
+        withFrameNanos { }
+        withFrameNanos { }
         scrollState.animateScrollTo(scrollState.maxValue)
     }
 
