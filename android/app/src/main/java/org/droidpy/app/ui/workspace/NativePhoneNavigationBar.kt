@@ -37,7 +37,7 @@ fun NativePhoneNavigationBar(
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.82f))
             .navigationBarsPadding()
-            .height(58.dp),
+            .height(39.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
