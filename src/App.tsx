@@ -3914,7 +3914,7 @@ export default function App() {
                       title="新增 Python 檔案"
                       className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
                     >
-                      <FilePlus2 className="w-3.5 h-3.5" />
+                      <FilePlus2 className="w-4 h-4" />
                     </button>
                   )}
                   <button
@@ -4088,7 +4088,7 @@ export default function App() {
                         title="新增 Python 檔案"
                         className="h-10 w-10 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
                       >
-                        <FilePlus2 className="w-3.5 h-3.5" />
+                        <FilePlus2 className="w-4 h-4" />
                       </button>
                     )}
                     <button
