@@ -184,6 +184,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
 }) => {
   const { t } = useI18n();
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const surfaceRef = useRef<HTMLDivElement | null>(null);
   const outputWasAtBottomRef = useRef(true);
   const inputPendingRef = useRef(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -272,6 +273,67 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
     return () => {
       viewport?.removeEventListener('resize', keepLatestOutputVisible);
       window.removeEventListener('resize', keepLatestOutputVisible);
+    };
+  }, [scrollToLatestOutput]);
+
+  // Measure the real overlap between this terminal pane and the keyboard.
+  // The WebView may resize correctly, may only shrink visualViewport, or may
+  // leave both full-sized on older Android 11 builds. Compensate only for the
+  // portion that still physically overlaps this pane, so we never double-pad.
+  useEffect(() => {
+    const surface = surfaceRef.current;
+    if (!surface) return;
+
+    let fullViewportHeight = Math.max(window.innerHeight, document.documentElement.clientHeight);
+    let frame = 0;
+    const updateKeyboardClearance = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        const viewport = window.visualViewport;
+        const measuredHeight = Math.round(viewport?.height ?? window.innerHeight);
+        const nativeImeInset = Math.max(
+          0,
+          Number.parseFloat(
+            getComputedStyle(document.documentElement).getPropertyValue('--droidpy-ime-inset')
+          ) || 0
+        );
+
+        if (nativeImeInset <= 0 && measuredHeight > 0) {
+          fullViewportHeight = Math.max(fullViewportHeight, measuredHeight);
+        }
+
+        // Prefer the browser's reduced visual viewport when it really changed.
+        // Otherwise use Android's native inset as the keyboard's top edge.
+        const visualViewportShrank =
+          nativeImeInset > 0 && measuredHeight < fullViewportHeight - 80;
+        const visibleBottom = nativeImeInset <= 0
+          ? measuredHeight
+          : visualViewportShrank
+            ? (viewport?.offsetTop ?? 0) + measuredHeight
+            : window.innerHeight - nativeImeInset;
+        const overlap = Math.max(
+          0,
+          Math.ceil(surface.getBoundingClientRect().bottom - visibleBottom)
+        );
+
+        surface.style.setProperty('--terminal-ime-overlap', `${overlap}px`);
+        if (inputPendingRef.current) scrollToLatestOutput();
+      });
+    };
+
+    updateKeyboardClearance();
+    const viewport = window.visualViewport;
+    viewport?.addEventListener('resize', updateKeyboardClearance);
+    viewport?.addEventListener('scroll', updateKeyboardClearance);
+    window.addEventListener('resize', updateKeyboardClearance);
+    window.addEventListener('droidpy-native-ime-insets', updateKeyboardClearance);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      viewport?.removeEventListener('resize', updateKeyboardClearance);
+      viewport?.removeEventListener('scroll', updateKeyboardClearance);
+      window.removeEventListener('resize', updateKeyboardClearance);
+      window.removeEventListener('droidpy-native-ime-insets', updateKeyboardClearance);
+      surface.style.removeProperty('--terminal-ime-overlap');
     };
   }, [scrollToLatestOutput]);
 
@@ -481,6 +543,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
 
       {/* Output and command line are one continuous terminal surface. */}
       <div
+        ref={surfaceRef}
         className="terminal-console-surface flex-1 min-h-0 flex flex-col overflow-hidden"
         onClick={(event) => {
           // Like Termux, the whole terminal surface is an input target.

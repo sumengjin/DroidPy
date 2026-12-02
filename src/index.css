@@ -1009,3 +1009,12 @@ html.droidpy-native-workspace-active [data-legacy-workspace-chrome="true"],
 html.droidpy-native-workspace-active [data-legacy-workspace-content="true"] {
   display: none !important;
 }
+
+
+/* If Android/WebView leaves part of the terminal behind the IME, reserve
+   exactly the measured overlap inside the terminal pane. This keeps the stdin
+   row above the keyboard on phones and inside the terminal half on tablets. */
+.terminal-console-surface {
+  box-sizing: border-box;
+  padding-bottom: var(--terminal-ime-overlap, 0px) !important;
+}
