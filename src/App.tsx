@@ -1713,6 +1713,22 @@ export default function App() {
 
       setTermuxScriptRunning(true);
 
+      // On phone/portrait, the Compose terminal owns the visible output surface.
+      // Forward the exact editor snapshot to its PTY controller instead of leaving
+      // the legacy WebView stream running behind the native terminal's ready banner.
+      const nativeRunFiles = runWorkspaceFiles.map((file) => ({
+        name: normalizeRunPath(file),
+        content: file.content,
+      }));
+      const nativeRunAccepted = window.DroidPyNative?.runNativeScript?.(
+        normalizeRunPath(latestEntryFile),
+        JSON.stringify(nativeRunFiles)
+      );
+      if (nativeRunAccepted) {
+        appLog('termux', `Editor run handed to native PTY terminal: ${normalizeRunPath(latestEntryFile)}`);
+        return;
+      }
+
       const res = await streamRunInTermux(termuxConfig, latestEntryFile, runWorkspaceFiles, {
         onChunk: (chunk) => {
           if (chunk.length > 0) {
