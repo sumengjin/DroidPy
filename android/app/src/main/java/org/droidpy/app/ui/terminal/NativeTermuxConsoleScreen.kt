@@ -210,13 +210,11 @@ fun NativeTermuxConsoleScreen(
                         .clip(RoundedCornerShape(10.dp))
                         .clickable { if (state.running) controller.stop() else onRun() }
                         .semantics {
-                            this.contentDescription = listOf(
-                                if (state.running) {
-                                    if (chinese) "停止" else "Stop"
-                                } else {
-                                    if (chinese) "執行" else "Run"
-                                }
-                            )
+                            this.contentDescription = if (state.running) {
+                                if (chinese) "停止" else "Stop"
+                            } else {
+                                if (chinese) "執行" else "Run"
+                            }
                         }
                         .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -372,7 +370,7 @@ private fun TerminalUtilityButton(
             .clip(RoundedCornerShape(11.dp))
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f))
             .alpha(if (enabled) 1f else 0.38f)
-            .semantics { this.contentDescription = listOf(contentDescription) }
+            .semantics { this.contentDescription = contentDescription }
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
