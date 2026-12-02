@@ -1,6 +1,5 @@
 package org.droidpy.app.ui.terminal
 
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,17 +9,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,21 +33,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import org.droidpy.app.ui.theme.workspaceSurfaceColor
 
 @Composable
 fun NativeTermuxConsoleScreen(
     controller: NativeTerminalController,
     locale: String,
     reserveBottomBar: Boolean,
+    workspaceTransparency: Int,
+    enable3dBg: Boolean,
     modifier: Modifier = Modifier
 ) {
     val state by controller.state.collectAsState()
     var input by remember { mutableStateOf("") }
     val scrollState = rememberScrollState()
     val chinese = locale.startsWith("zh")
+    val terminalSurface = workspaceSurfaceColor(
+        MaterialTheme.colorScheme.surface,
+        workspaceTransparency,
+        enable3dBg
+    )
     val submit = {
         val value = input
         if (state.running) {
@@ -82,18 +90,18 @@ fun NativeTermuxConsoleScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.97f))
+            // The Compose host sits above the live WebView atmosphere; keep this layer glassy.
             .navigationBarsPadding()
-            .imePadding()
+            // ADJUST_RESIZE already resizes the root. imePadding here would apply the keyboard
+            // inset a second time and make the terminal/input area unnecessarily tall.
             .padding(bottom = if (reserveBottomBar) 58.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
-        // Compact native app bar with title, live state and aligned actions.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(58.dp)
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.62f))
+                .height(54.dp)
+                .background(terminalSurface)
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -165,57 +173,85 @@ fun NativeTermuxConsoleScreen(
             }
         }
 
+        // One continuous terminal sheet: output and the live prompt share the same surface.
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp)
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
-                .verticalScroll(scrollState)
-                .padding(12.dp)
+                .background(terminalSurface)
         ) {
-            SelectionContainer {
-                Text(
-                    text = state.output.ifBlank { if (chinese) "輸出會顯示在這裡" else "Output will appear here" },
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontFamily = FontFamily.Monospace,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
-
-        state.error?.let { message ->
-            Text(
-                text = message,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.labelSmall
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                placeholder = {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                SelectionContainer {
                     Text(
-                        if (state.running) {
-                            if (chinese) "輸入腳本要求的內容" else "Enter script input"
-                        } else {
-                            if (chinese) "輸入 Termux 指令" else "Enter a Termux command"
-                        }
+                        text = state.output.ifBlank {
+                            if (chinese) "輸出會顯示在這裡" else "Output will appear here"
+                        },
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.bodySmall
                     )
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { submit() })
-            )
-            Button(onClick = { submit() }, enabled = input.isNotBlank()) {
-                Text(if (state.running) if (chinese) "送出" else "Send" else if (chinese) "執行" else "Run")
+                }
+                state.error?.let { message ->
+                    Text(
+                        text = message,
+                        modifier = Modifier.padding(top = 6.dp),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
+
+            // No separate input card, outlined field, or send button. This is the terminal prompt.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 42.dp)
+                    .padding(horizontal = 14.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = if (state.running) "" else "$",
+                    color = MaterialTheme.colorScheme.primary,
+                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                BasicTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontFamily = FontFamily.Monospace
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { submit() }),
+                    decorationBox = { innerTextField ->
+                        Box {
+                            if (input.isEmpty()) {
+                                Text(
+                                    text = if (state.running) {
+                                        if (chinese) "輸入腳本要求的內容…" else "Enter requested input…"
+                                    } else {
+                                        if (chinese) "輸入指令…" else "Enter command…"
+                                    },
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
+                            innerTextField()
+                        }
+                    }
+                )
             }
         }
     }
