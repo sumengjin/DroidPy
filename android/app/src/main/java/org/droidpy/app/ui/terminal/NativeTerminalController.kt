@@ -88,7 +88,7 @@ class NativeTerminalController(
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    postJson("/stdin", JSONObject().put("data", value))
+                    postJson("/stdin", JSONObject().put("data", value + "\n"))
                 }
             } catch (error: Exception) {
                 mutableState.update {
