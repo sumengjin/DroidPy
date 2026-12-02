@@ -259,6 +259,13 @@ assert.ok(androidBuilder.includes('private val bridgePort: Int get() = if (packa
 assert.ok(androidBuilder.includes('port = bridgePort'));
 assert.ok(androidBuilder.includes('fun getBridgeEndpoint(): String') && androidBuilder.includes('bridgePort}'));
 assert.ok(androidBuilder.includes('webView.loadUrl("http://127.0.0.1:') && androidBuilder.includes('bridgePort}/")'));
+const nativeTerminalControllerSource = await readFile('android/app/src/main/java/org/droidpy/app/ui/terminal/NativeTerminalController.kt', 'utf8');
+assert.ok(nativeTerminalControllerSource.includes('fun runProject(entry: String, filesJson: String)'), 'native terminal must accept the editor project snapshot');
+assert.ok(nativeTerminalControllerSource.includes('streamRequest("/run-stream", payload)'), 'native editor runs must use the workspace-staging PTY route');
+const nativeTerminalActivitySource = await readFile('android/app/src/main/java/org/droidpy/app/MainActivity.kt', 'utf8');
+assert.ok(nativeTerminalActivitySource.includes('fun runNativeScript(entry: String, filesJson: String)'), 'Android JavaScript bridge must forward editor runs to Compose terminal');
+const nativeTerminalAppSource = await readFile('src/App.tsx', 'utf8');
+assert.ok(nativeTerminalAppSource.includes('window.DroidPyNative?.runNativeScript?.('), 'native phone/portrait editor runs must be handed to the Compose terminal');
 const nativeEndpointSource = await readFile('src/App.tsx', 'utf8');
 assert.ok(nativeEndpointSource.includes('window.DroidPyNative?.getBridgeEndpoint?.()'));
 assert.ok(nativeEndpointSource.includes('endpointUrl: nativeEndpoint || savedConfig.endpointUrl || DEFAULT_TERMUX_CONFIG.endpointUrl'));
