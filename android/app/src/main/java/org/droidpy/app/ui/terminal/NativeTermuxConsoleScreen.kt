@@ -366,7 +366,7 @@ private fun TerminalUtilityButton(
             .clip(RoundedCornerShape(11.dp))
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f))
             .alpha(if (enabled) 1f else 0.38f)
-            .semantics { this.contentDescription = contentDescription }
+            .semantics { this.contentDescription = listOf(contentDescription) }
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
