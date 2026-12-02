@@ -146,13 +146,14 @@ fun NativeTermuxConsoleScreen(
             .padding(bottom = if (reserveBottomBar) 39.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
-        // Row 1: terminal identity on the left; execution controls stay at the upper-right.
+        // Match the phone editor header: status-bar inset + a 44dp content row.
+        // This keeps the Run control and the second toolbar row on the same baselines as the editor.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(36.dp)
+                .height(44.dp)
                 .background(terminalSurface)
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -182,13 +183,16 @@ fun NativeTermuxConsoleScreen(
             // Pause/Resume is a separate left-side icon; Run/Stop shares one far-right button.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 if (state.running) {
                     TextButton(
                         onClick = controller::togglePause,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier.size(width = 40.dp, height = 40.dp)
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f))
                     ) {
                         Icon(
                             imageVector = if (state.paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
@@ -208,6 +212,7 @@ fun NativeTermuxConsoleScreen(
                     modifier = Modifier
                         .height(40.dp)
                         .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f))
                         .clickable { if (state.running) controller.stop() else onRun() }
                         .semantics {
                             this.contentDescription = if (state.running) {
