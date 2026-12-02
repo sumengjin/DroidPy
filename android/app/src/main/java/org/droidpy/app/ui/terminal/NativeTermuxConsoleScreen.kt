@@ -150,7 +150,7 @@ fun NativeTermuxConsoleScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp)
+                .height(36.dp)
                 .background(terminalSurface)
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
