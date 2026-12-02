@@ -1997,6 +1997,20 @@ class MainActivity : AppCompatActivity() {
                         // native terminal. Hide only its React workspace/paper layers while the
                         // native screen is active; the theme and 3D scene continue to update.
                         SideEffect {
+                            if (nativeTerminalVisible) {
+                                // Reassert edge-to-edge while the native terminal owns the screen.
+                                // Some Android 11/13 window transitions restore decor fitting or
+                                // a system-bar scrim after WebView/IME changes.
+                                WindowCompat.setDecorFitsSystemWindows(window, false)
+                                window.statusBarColor = Color.TRANSPARENT
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    window.isStatusBarContrastEnforced = false
+                                }
+                                window.decorView.systemUiVisibility =
+                                    window.decorView.systemUiVisibility or
+                                        View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                                        View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            }
                             val atmosphereModeScript = if (nativeTerminalVisible) {
                                 """
                                 (function() {
