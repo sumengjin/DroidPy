@@ -41,6 +41,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.AnnotatedString
@@ -353,7 +354,7 @@ fun NativeTermuxConsoleScreen(
 
 @Composable
 private fun TerminalUtilityButton(
-    contentDescription: String,
+    description: String,
     enabled: Boolean = true,
     onClick: () -> Unit,
     icon: @Composable () -> Unit,
@@ -362,7 +363,7 @@ private fun TerminalUtilityButton(
         modifier = Modifier
             .size(40.dp)
             .alpha(if (enabled) 1f else 0.38f)
-            .semantics { this.contentDescription = contentDescription }
+            .semantics { contentDescription = description }
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
