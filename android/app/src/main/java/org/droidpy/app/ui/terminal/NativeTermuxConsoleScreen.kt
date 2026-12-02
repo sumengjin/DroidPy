@@ -248,7 +248,7 @@ fun NativeTermuxConsoleScreen(
         ) {
             Spacer(Modifier.weight(1f))
             TerminalUtilityButton(
-                contentDescription = if (chinese) "複製" else "Copy",
+                description = if (chinese) "複製" else "Copy",
                 enabled = state.output.isNotEmpty(),
                 onClick = {
                     val selection = terminalFieldValue.selection
@@ -271,7 +271,7 @@ fun NativeTermuxConsoleScreen(
                 )
             }
             TerminalUtilityButton(
-                contentDescription = if (chinese) "日誌" else "Logs",
+                description = if (chinese) "日誌" else "Logs",
                 onClick = onOpenLogs
             ) {
                 Icon(
@@ -282,7 +282,7 @@ fun NativeTermuxConsoleScreen(
                 )
             }
             TerminalUtilityButton(
-                contentDescription = if (chinese) "清除" else "Clear",
+                description = if (chinese) "清除" else "Clear",
                 enabled = state.output.isNotEmpty(),
                 onClick = controller::clearOutput
             ) {
