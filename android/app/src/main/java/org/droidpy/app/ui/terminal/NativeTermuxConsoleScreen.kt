@@ -217,7 +217,7 @@ fun NativeTermuxConsoleScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = if (state.running) "" else "$",
+                    text = if (state.running) "" else "\\$",
                     color = MaterialTheme.colorScheme.primary,
                     fontFamily = FontFamily.Monospace,
                     style = MaterialTheme.typography.bodyMedium
