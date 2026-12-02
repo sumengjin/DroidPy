@@ -68,6 +68,11 @@ assert.ok(activity.includes('DroidPyTheme(themeId = nativeSettingsPreferences.va
 assert.ok(activity.includes('AndroidView('));
 const nativeTermuxConsole = read('android/app/src/main/java/org/droidpy/app/ui/terminal/NativeTermuxConsoleScreen.kt');
 assert.ok(nativeTermuxConsole.includes('BasicTextField(') && !nativeTermuxConsole.includes('OutlinedTextField('), 'Native terminal input must be an inline prompt, not a separate tall outlined input panel');
+assert.ok(nativeTermuxConsole.includes('terminalText = state.output + prompt + input'), 'Terminal output and editable prompt must be one continuous text document');
+assert.ok(nativeTermuxConsole.includes('onOpenLogs: () -> Unit') && nativeTermuxConsole.includes('onRun: () -> Unit'), 'Native terminal toolbar must retain Logs and Run actions');
+assert.ok(nativeTermuxConsole.includes('onClick = onOpenLogs') && nativeTermuxConsole.includes('onClick = onRun'), 'Logs and Run toolbar actions must be interactive');
+assert.ok(activity.includes("action: 'logs'") && activity.includes("action: 'run'"), 'Native terminal toolbar must forward Logs and Run to the existing React actions');
+assert.ok(read('src/App.tsx').includes("case 'logs':\\n          setShowLogsModal(true);"), 'The native Logs action must open the existing execution log modal');
 assert.ok(nativeTermuxConsole.includes('workspaceSurfaceColor(') && nativeTermuxConsole.includes('workspaceTransparency: Int') && nativeTermuxConsole.includes('enable3dBg: Boolean'), 'Native terminal surfaces must follow the shared theme transparency and 3D-background setting');
 assert.ok(!nativeTermuxConsole.includes('.imePadding()'), 'Native terminal must not double-apply IME insets when the Activity uses adjustResize');
 assert.ok(activity.includes('droidpy-native-terminal-atmosphere-only') && activity.includes('setBackgroundColor(Color.TRANSPARENT)'), 'Native terminal must preserve the live WebView 3D atmosphere underneath its transparent Compose layer');
