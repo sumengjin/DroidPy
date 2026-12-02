@@ -14,8 +14,8 @@ const borderlessButtonStyle: CSSProperties = {
   appearance: 'none',
   WebkitAppearance: 'none',
   backgroundImage: 'none',
-  backgroundColor: 'color-mix(in srgb, var(--ide-text) 4.5%, transparent)',
-  borderRadius: 10,
+  backgroundColor: 'transparent',
+  borderRadius: 0,
   WebkitTapHighlightColor: 'transparent',
 };
 
