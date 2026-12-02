@@ -235,24 +235,38 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
       latest.content.length > 0 &&
       !/[\r\n]$/.test(latest.content);
     const waitingForInput =
-      pendingInputPrompt !== null || inputSessionActive || unfinishedTermuxPrompt;
+      pendingInputPrompt !== null ||
+      inputSessionActive ||
+      (engine === 'termux' && executionBusy && unfinishedTermuxPrompt);
+    const wasWaitingForInput = inputPendingRef.current;
     inputPendingRef.current = waitingForInput;
 
     if (waitingForInput) {
       const frame = window.requestAnimationFrame(() => {
         focusTerminalInput();
         scrollToLatestOutput();
-        // A second frame lets WebView finish applying the IME-resized flex
-        // bounds before the prompt is pinned to the visible bottom edge.
-        window.requestAnimationFrame(scrollToLatestOutput);
+        // Pin both the unfinished prompt and the shared stdin row after the
+        // WebView has applied the latest IME viewport dimensions.
+        window.requestAnimationFrame(() => {
+          scrollToLatestOutput();
+          const output = scrollRef.current;
+          if (output) output.scrollTop = output.scrollHeight;
+        });
       });
       return () => window.cancelAnimationFrame(frame);
+    }
+
+    // A completed/aborted interactive run must release WebView focus so
+    // Android can dismiss the soft keyboard. Consecutive input() calls keep
+    // inputSessionActive true and therefore never pass through this branch.
+    if (wasWaitingForInput && document.activeElement === inputRef.current) {
+      inputRef.current?.blur();
     }
 
     if (!getSelectedTextWithin(scrollRef.current)) {
       scrollToLatestOutput();
     }
-  }, [entries, pendingInputPrompt, inputSessionActive, engine, status, focusTerminalInput, scrollToLatestOutput]);
+  }, [entries, pendingInputPrompt, inputSessionActive, engine, status, executionBusy, focusTerminalInput, scrollToLatestOutput]);
 
   // Keep the active input prompt visible through Android's keyboard resize,
   // even if the user had scrolled away from the bottom before input() waited.
@@ -298,19 +312,21 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
           ) || 0
         );
 
-        if (nativeImeInset <= 0 && measuredHeight > 0) {
+        // Keep the pre-IME baseline: Android may dispatch the native inset
+        // after WebView has already resized its visual viewport.
+        const visualViewportShrank =
+          measuredHeight > 0 && measuredHeight < fullViewportHeight - 80;
+        if (nativeImeInset <= 0 && !visualViewportShrank && measuredHeight > 0) {
           fullViewportHeight = Math.max(fullViewportHeight, measuredHeight);
         }
 
-        // Prefer the browser's reduced visual viewport when it really changed.
-        // Otherwise use Android's native inset as the keyboard's top edge.
-        const visualViewportShrank =
-          nativeImeInset > 0 && measuredHeight < fullViewportHeight - 80;
-        const visibleBottom = nativeImeInset <= 0
-          ? measuredHeight
-          : visualViewportShrank
-            ? (viewport?.offsetTop ?? 0) + measuredHeight
-            : window.innerHeight - nativeImeInset;
+        // A reduced visual viewport is already the keyboard's top edge. Do
+        // not subtract the native inset from it a second time.
+        const visibleBottom = visualViewportShrank
+          ? (viewport?.offsetTop ?? 0) + measuredHeight
+          : nativeImeInset > 0
+            ? window.innerHeight - nativeImeInset
+            : measuredHeight;
         const overlap = Math.max(
           0,
           Math.ceil(surface.getBoundingClientRect().bottom - visibleBottom)
@@ -375,7 +391,12 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
       if (!onSendTermuxStdin) return;
       setTerminalValue('');
       await onSendTermuxStdin(value);
-      window.requestAnimationFrame(() => focusTerminalInput());
+      // Keep the IME only while the Termux process is still awaiting stdin.
+      if (inputPendingRef.current && executionBusy) {
+        window.requestAnimationFrame(() => {
+          if (inputPendingRef.current && executionBusy) focusTerminalInput();
+        });
+      }
       return;
     }
 
@@ -386,7 +407,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
     setHistoryIdx(-1);
     setTerminalValue('');
     await onRunRepl(statement);
-    window.requestAnimationFrame(() => focusTerminalInput());
+    // Ordinary REPL commands are complete; do not reopen the keyboard.
   };
 
   const handleTerminalSubmit = (event: React.FormEvent) => {
