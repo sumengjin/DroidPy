@@ -1,6 +1,7 @@
 package org.droidpy.app.ui.terminal
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,9 +26,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
@@ -42,6 +43,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.AnnotatedString
@@ -230,7 +232,8 @@ fun NativeTermuxConsoleScreen(
             }
         }
 
-        // Row 2: utility actions are grouped at the right in Copy, Logs, Clear order.
+        // Row 2 shares the editor toolbar's 40dp vertical alignment.
+        // 36dp outlined actions mirror the tablet terminal, with only a faint glass tint.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -241,7 +244,9 @@ fun NativeTermuxConsoleScreen(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Spacer(Modifier.weight(1f))
-            TextButton(
+            TerminalUtilityButton(
+                contentDescription = if (chinese) "複製" else "Copy",
+                enabled = state.output.isNotEmpty(),
                 onClick = {
                     val selection = terminalFieldValue.selection
                     val selectedText = if (!selection.collapsed) {
@@ -253,39 +258,35 @@ fun NativeTermuxConsoleScreen(
                         state.output
                     }
                     if (selectedText.isNotEmpty()) clipboardManager.setText(AnnotatedString(selectedText))
-                },
+                }
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.ContentCopy,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            TerminalUtilityButton(
+                contentDescription = if (chinese) "日誌" else "Logs",
+                onClick = onOpenLogs
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Description,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            TerminalUtilityButton(
+                contentDescription = if (chinese) "清除" else "Clear",
                 enabled = state.output.isNotEmpty(),
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.size(36.dp)
+                onClick = controller::clearOutput
             ) {
                 Icon(
-                    imageVector = Icons.Filled.ContentCopy,
-                    contentDescription = if (chinese) "複製" else "Copy",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-            TextButton(
-                onClick = onOpenLogs,
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Description,
-                    contentDescription = if (chinese) "日誌" else "Logs",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-            TextButton(
-                onClick = controller::clearOutput,
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Delete,
-                    contentDescription = if (chinese) "清除" else "Clear",
-                    tint = MaterialTheme.colorScheme.onSurface,
+                    imageVector = Icons.Outlined.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -345,5 +346,26 @@ fun NativeTermuxConsoleScreen(
             }
         )
     }
+    }
+}
+
+
+@Composable
+private fun TerminalUtilityButton(
+    contentDescription: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f))
+            .clickable(enabled = enabled, onClick = onClick)
+            .then(if (enabled) Modifier else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(modifier = Modifier) { icon() }
     }
 }
