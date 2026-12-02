@@ -19,9 +19,14 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -173,16 +178,18 @@ fun NativeTermuxConsoleScreen(
                 if (state.running) {
                     TextButton(
                         onClick = controller::togglePause,
-                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
-                        modifier = Modifier.height(36.dp)
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = Modifier.size(width = 40.dp, height = 36.dp)
                     ) {
-                        Text(
-                            if (state.paused) {
+                        Icon(
+                            imageVector = if (state.paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                            contentDescription = if (state.paused) {
                                 if (chinese) "繼續" else "Resume"
                             } else {
                                 if (chinese) "暫停" else "Pause"
                             },
-                            style = MaterialTheme.typography.labelMedium
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                     TextButton(
@@ -190,7 +197,18 @@ fun NativeTermuxConsoleScreen(
                         contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
                         modifier = Modifier.height(36.dp)
                     ) {
-                        Text(if (chinese) "停止" else "Stop", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Stop,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(if (chinese) "停止" else "Stop", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                 } else {
                     // Pause/Resume is intentionally absent while no script is running.
@@ -199,7 +217,18 @@ fun NativeTermuxConsoleScreen(
                         contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
                         modifier = Modifier.height(36.dp)
                     ) {
-                        Text(if (chinese) "執行" else "Run", style = MaterialTheme.typography.labelMedium)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.PlayArrow,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(if (chinese) "執行" else "Run", style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                 }
             }
