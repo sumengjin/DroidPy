@@ -232,7 +232,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
       status === 'running' &&
       latest?.type === 'stdout' &&
       latest.content.length > 0 &&
-      !/[\\r\\n]$/.test(latest.content);
+      !/[\r\n]$/.test(latest.content);
     const waitingForInput =
       pendingInputPrompt !== null || inputSessionActive || unfinishedTermuxPrompt;
     inputPendingRef.current = waitingForInput;
