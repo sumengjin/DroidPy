@@ -128,8 +128,9 @@ fun NativeTermuxConsoleScreen(
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+    Box(modifier = modifier.fillMaxSize().background(terminalSurface)) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             // The native terminal is drawn edge-to-edge over the WebView; keep both toolbar rows below the system status bar.
             .statusBarsPadding()
@@ -192,7 +193,7 @@ fun NativeTermuxConsoleScreen(
                                 if (chinese) "暫停" else "Pause"
                             },
                             tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
@@ -213,7 +214,7 @@ fun NativeTermuxConsoleScreen(
                             imageVector = if (state.running) Icons.Filled.Stop else Icons.Filled.PlayArrow,
                             contentDescription = null,
                             tint = if (state.running) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                         Text(
                             if (state.running) {
@@ -255,37 +256,37 @@ fun NativeTermuxConsoleScreen(
                 },
                 enabled = state.output.isNotEmpty(),
                 contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier.size(36.dp)
             ) {
                 Icon(
                     imageVector = Icons.Filled.ContentCopy,
                     contentDescription = if (chinese) "複製" else "Copy",
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
             TextButton(
                 onClick = onOpenLogs,
                 contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier.size(36.dp)
             ) {
                 Icon(
                     imageVector = Icons.Filled.Description,
                     contentDescription = if (chinese) "日誌" else "Logs",
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
             TextButton(
                 onClick = controller::clearOutput,
                 contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier.size(36.dp)
             ) {
                 Icon(
                     imageVector = Icons.Filled.Delete,
                     contentDescription = if (chinese) "清除" else "Clear",
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
         }
@@ -343,5 +344,6 @@ fun NativeTermuxConsoleScreen(
                 }
             }
         )
+    }
     }
 }
