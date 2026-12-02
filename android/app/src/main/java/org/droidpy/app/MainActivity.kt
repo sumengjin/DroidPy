@@ -1200,6 +1200,41 @@ class MainActivity : AppCompatActivity() {
             return true
         }
 
+        /**
+         * Hands an editor run to the native Compose terminal on phone/portrait.
+         * Tablet landscape deliberately stays on the existing split WebView runner.
+         */
+        @JavascriptInterface
+        fun runNativeScript(entry: String, filesJson: String): Boolean {
+            if (entry.isBlank() || entry.length > 1024 || filesJson.isBlank() ||
+                filesJson.toByteArray(Charsets.UTF_8).size > 7 * 1024 * 1024) return false
+            if (workspaceNavigationState.snapshot.profile == WorkspaceProfile.TABLET_LANDSCAPE) return false
+            val rows = try { org.json.JSONArray(filesJson) } catch (_: Exception) { return false }
+            if (rows.length() == 0 || rows.length() > 512) return false
+            var totalBytes = 0L
+            var entryFound = false
+            for (index in 0 until rows.length()) {
+                val item = rows.optJSONObject(index) ?: return false
+                val name = item.optString("name", "")
+                val content = item.opt("content") as? String ?: return false
+                if (name.isBlank() || name.length > 1024 || name.startsWith("/") ||
+                    name.replace("\\\\", "/").split("/").any { it.isBlank() || it == "." || it == ".." }) return false
+                totalBytes += content.toByteArray(Charsets.UTF_8).size
+                if (totalBytes > 7 * 1024 * 1024) return false
+                if (name == entry) entryFound = true
+            }
+            if (!entryFound || !entry.endsWith(".py", ignoreCase = true)) return false
+            val accepted = nativeTerminalController.runProject(entry, rows.toString())
+            if (!accepted) return false
+            appendActivityLog("NativeTerminal", "Editor script forwarded to native PTY: $entry")
+            runOnUiThread {
+                nativeSettingsOpen.value = false
+                workspaceNavigationState.navigatePhone(WorkspaceDestination.TERMINAL)
+                workspaceNavigationState.showOverlay(WorkspaceOverlay.NONE)
+            }
+            return true
+        }
+
         @JavascriptInterface
         fun isNativeApp(): Boolean = true
 
