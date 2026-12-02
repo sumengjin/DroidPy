@@ -81,7 +81,7 @@ assert.ok(nativeTermuxConsole.includes('.statusBarsPadding()'), 'Both native ter
 assert.ok(nativeTermuxConsole.includes('.height(36.dp)') && nativeTermuxConsole.includes('.height(40.dp)'), 'Native terminal must use two separate compact toolbar rows');
 assert.ok(nativeTermuxConsole.includes('.size(36.dp)') && nativeTermuxConsole.includes('alpha = 0.045f') && nativeTermuxConsole.includes('Icons.Outlined.ContentCopy') && nativeTermuxConsole.includes('Icons.Outlined.Description') && nativeTermuxConsole.includes('Icons.Outlined.Delete'), 'Phone terminal utility buttons must mirror the tablet outlined icons with a subtle translucent surface');
 assert.ok(nativeTermuxConsole.includes('// Row 1: terminal identity on the left; execution controls stay at the upper-right.') && nativeTermuxConsole.includes('// Row 2 shares the editor toolbar's 40dp vertical alignment.'), 'Terminal execution controls and utility actions must occupy separate rows');
-const utilityRowStart = nativeTermuxConsole.indexOf('// Row 2: utility actions are grouped at the right in Copy, Logs, Clear order.');
+const utilityRowStart = nativeTermuxConsole.indexOf('// Row 2 shares the editor toolbar\'s 40dp vertical alignment.');
 const utilityRow = nativeTermuxConsole.slice(utilityRowStart, nativeTermuxConsole.indexOf('// A single editable terminal surface', utilityRowStart));
 assert.ok(utilityRow.includes('Spacer(Modifier.weight(1f))'), 'Terminal utility actions must remain right-aligned');
 assert.ok(utilityRow.indexOf('Icons.Outlined.ContentCopy') < utilityRow.indexOf('Icons.Outlined.Description') && utilityRow.indexOf('Icons.Outlined.Description') < utilityRow.indexOf('Icons.Outlined.Delete'), 'Terminal utility actions must remain in Copy, Logs, Clear order');
