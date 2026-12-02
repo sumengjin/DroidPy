@@ -2037,6 +2037,7 @@ class MainActivity : AppCompatActivity() {
                                 controller = nativeTerminalController,
                                 locale = nativeSettingsPreferences.value.locale,
                                 reserveBottomBar = !nativeImeVisible.value,
+                                imeVisible = nativeImeVisible.value,
                                 workspaceTransparency = nativeSettingsPreferences.value.workspaceTransparency,
                                 enable3dBg = nativeSettingsPreferences.value.enable3dBg,
                                 onOpenLogs = {
