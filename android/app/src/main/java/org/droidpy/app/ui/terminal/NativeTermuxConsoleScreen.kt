@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +25,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
@@ -225,7 +229,7 @@ fun NativeTermuxConsoleScreen(
             }
         }
 
-        // Row 2: utility actions are icon-only and occupy their own toolbar line.
+        // Row 2: utility actions are grouped at the right in Copy, Logs, Clear order.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -235,13 +239,7 @@ fun NativeTermuxConsoleScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            TextButton(
-                onClick = onOpenLogs,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                modifier = Modifier.size(width = 40.dp, height = 36.dp)
-            ) {
-                Text("▤", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
-            }
+            Spacer(Modifier.weight(1f))
             TextButton(
                 onClick = {
                     val selection = terminalFieldValue.selection
@@ -256,17 +254,39 @@ fun NativeTermuxConsoleScreen(
                     if (selectedText.isNotEmpty()) clipboardManager.setText(AnnotatedString(selectedText))
                 },
                 enabled = state.output.isNotEmpty(),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                modifier = Modifier.size(width = 40.dp, height = 36.dp)
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier.size(40.dp)
             ) {
-                Text("▢", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                Icon(
+                    imageVector = Icons.Filled.ContentCopy,
+                    contentDescription = if (chinese) "複製" else "Copy",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            TextButton(
+                onClick = onOpenLogs,
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier.size(40.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Description,
+                    contentDescription = if (chinese) "日誌" else "Logs",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp)
+                )
             }
             TextButton(
                 onClick = controller::clearOutput,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                modifier = Modifier.size(width = 40.dp, height = 36.dp)
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier.size(40.dp)
             ) {
-                Text("⌫", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                Icon(
+                    imageVector = Icons.Filled.Delete,
+                    contentDescription = if (chinese) "清除" else "Clear",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
 
