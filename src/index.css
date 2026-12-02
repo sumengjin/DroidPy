@@ -520,6 +520,7 @@ html.droidpy-native-toolbar-active [data-native-tablet-execution-controls="true"
 
 .dp-nav-item {
   border: 0;
+  background: transparent;
   color: var(--ide-text-muted);
   background: transparent;
   transition: color var(--dp-motion-fast) ease;
@@ -568,7 +569,7 @@ html.droidpy-native-toolbar-active [data-native-tablet-execution-controls="true"
 
 
 .dp-icon-button {
-  border: 1px solid transparent;
+  border: 0;
   background: transparent;
   color: var(--ide-text-muted);
   transition: color 160ms ease;
