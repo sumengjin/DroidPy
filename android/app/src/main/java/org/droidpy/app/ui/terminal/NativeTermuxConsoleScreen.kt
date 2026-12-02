@@ -150,7 +150,6 @@ fun NativeTermuxConsoleScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(44.dp)
-                .background(terminalSurface)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -187,8 +186,6 @@ fun NativeTermuxConsoleScreen(
                     Box(
                         modifier = Modifier
                             .size(40.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f))
                             .clickable(onClick = controller::togglePause),
                         contentAlignment = Alignment.Center
                     ) {
@@ -209,8 +206,6 @@ fun NativeTermuxConsoleScreen(
                 Row(
                     modifier = Modifier
                         .height(40.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f))
                         .clickable { if (state.running) controller.stop() else onRun() }
                         .semantics {
                             this.contentDescription = if (state.running) {
@@ -236,7 +231,7 @@ fun NativeTermuxConsoleScreen(
                             if (chinese) "執行" else "Run"
                         },
                         color = if (state.running) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelMedium
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                     )
                 }
             }
@@ -248,7 +243,6 @@ fun NativeTermuxConsoleScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(40.dp)
-                .background(terminalSurface)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -323,7 +317,6 @@ fun NativeTermuxConsoleScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .background(terminalSurface)
                 .verticalScroll(scrollState)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             textStyle = MaterialTheme.typography.bodySmall.copy(
@@ -369,7 +362,7 @@ private fun TerminalUtilityButton(
 ) {
     Box(
         modifier = Modifier
-            .size(36.dp)
+            .size(40.dp)
             .clip(RoundedCornerShape(11.dp))
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f))
             .alpha(if (enabled) 1f else 0.38f)
