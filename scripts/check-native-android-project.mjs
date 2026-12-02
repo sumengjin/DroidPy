@@ -79,7 +79,10 @@ assert.ok(nativeTermuxConsole.includes('LocalClipboardManager.current') && nativ
 assert.ok(nativeTermuxConsole.includes('var terminalFieldValue by remember') && nativeTermuxConsole.includes('terminalFieldValue = changed'), 'Native terminal must preserve text selection and cursor state so long-press copy remains available');
 assert.ok(nativeTermuxConsole.includes('.statusBarsPadding()'), 'Both native terminal toolbar rows must be inset below the Android status bar');
 assert.ok(nativeTermuxConsole.includes('.height(44.dp)') && nativeTermuxConsole.includes('.padding(horizontal = 8.dp)'), 'Native terminal header must match the editor content height and horizontal inset');
-assert.ok(!nativeTermuxConsole.includes('.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f))\\n                            .clickable(onClick = controller::togglePause)') && !nativeTermuxConsole.includes('.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f))\\n                        .clickable { if (state.running) controller.stop() else onRun() }'), 'Native phone Run/Stop and Pause controls must remain borderless and background-free like the editor controls');
+const executionControlStart = nativeTermuxConsole.indexOf('// Pause/Resume is a separate left-side icon; Run/Stop shares one far-right button.');
+const executionControlEnd = nativeTermuxConsole.indexOf('// Row 2 shares the editor toolbar', executionControlStart);
+const nativeExecutionControls = nativeTermuxConsole.slice(executionControlStart, executionControlEnd);
+assert.ok(executionControlStart >= 0 && executionControlEnd > executionControlStart && !nativeExecutionControls.includes('.background(') && !nativeExecutionControls.includes('.clip('), 'Native phone Run/Stop and Pause controls must remain borderless and background-free like the editor controls');
 const editorExecutionControls = read('src/components/WorkspaceExecutionControls.tsx');
 assert.ok(editorExecutionControls.includes("border: 'none'") && editorExecutionControls.includes('boxShadow: \'none\''), 'Editor execution controls are the borderless visual reference for native terminal controls');
 const workspaceHeader = read('src/components/WorkspaceHeader.tsx');
