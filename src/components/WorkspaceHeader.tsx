@@ -76,13 +76,14 @@ export function WorkspaceHeader({
   return (
     <header
       data-native-tablet-execution-header={nativeTabletChrome ? 'true' : undefined}
-      className={`relative z-30 isolate flex h-auto items-center ${nativeTabletChrome ? 'justify-end px-3' : 'justify-between gap-2'} pt-safe bg-transparent shrink-0 overflow-visible ${
+      className={`relative z-30 isolate flex h-auto items-center ${nativeTabletChrome ? 'justify-end px-3' : 'justify-between gap-2'} bg-transparent shrink-0 overflow-visible ${
         isPhone ? 'px-2' : 'px-3 gap-3'
       }`}
       style={{
         minHeight: isPhone
           ? 'calc(44px + max(env(safe-area-inset-top, 0px), var(--droidpy-statusbar-inset, 0px)))'
           : 'calc(48px + max(env(safe-area-inset-top, 0px), var(--droidpy-statusbar-inset, 0px)))',
+        paddingTop: 'max(env(safe-area-inset-top, 0px), var(--droidpy-statusbar-inset, 0px))',
       }}
     >
       {isPhone ? (
