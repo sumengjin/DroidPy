@@ -576,7 +576,7 @@ assert.match(appSource, /mobileTab === 'browser' \? 'flex-1 min-h-0 overflow-hid
 console.log('Package inventory and navigation safety checks passed: dual-source discovery, bounded private output, cleanup, non-shrinking manifest and Back-stack exit guard.');
 }{PYTHONPATH:-}"), 'script launch must preserve the native PYTHONPATH using a Kotlin-safe literal dollar');
 assert.ok(!source.includes("\\${d}{PYTHONPATH:-}"), 'script launch must not emit a literal Kotlin placeholder into the shell');
-assert.match(source, /File\\(droidLibDir, "droid\\.py"\\)\\.writeText\\(droidPy\\)/, 'the native droid module must be deployed before script execution');
+assert.ok(source.includes('File(droidLibDir, "droid.py").writeText(droidPy)'), 'the native droid module must be deployed before script execution');
 assert.match(inventory, /metadataComplete = true/);
 assert.match(source, /PkgInventory\(pkgSet\.sorted\(\), pkgSet\.isNotEmpty\(\)\)/);
 assert.match(source, /site\.addsitedir\(_droidpy_site\)/);
