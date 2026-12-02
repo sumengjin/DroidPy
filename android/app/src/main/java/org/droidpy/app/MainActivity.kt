@@ -2039,6 +2039,22 @@ class MainActivity : AppCompatActivity() {
                                 reserveBottomBar = !nativeImeVisible.value,
                                 workspaceTransparency = nativeSettingsPreferences.value.workspaceTransparency,
                                 enable3dBg = nativeSettingsPreferences.value.enable3dBg,
+                                onOpenLogs = {
+                                    webView.post {
+                                        webView.evaluateJavascript(
+                                            "window.dispatchEvent(new CustomEvent('droidpy-native-toolbar-action', { detail: { action: 'logs' } }));",
+                                            null
+                                        )
+                                    }
+                                },
+                                onRun = {
+                                    webView.post {
+                                        webView.evaluateJavascript(
+                                            "window.dispatchEvent(new CustomEvent('droidpy-native-toolbar-action', { detail: { action: 'run' } }));",
+                                            null
+                                        )
+                                    }
+                                },
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
