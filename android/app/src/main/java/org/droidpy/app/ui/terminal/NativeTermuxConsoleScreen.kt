@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,7 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,8 +32,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import org.droidpy.app.ui.theme.workspaceSurfaceColor
 
@@ -46,6 +46,8 @@ fun NativeTermuxConsoleScreen(
     reserveBottomBar: Boolean,
     workspaceTransparency: Int,
     enable3dBg: Boolean,
+    onOpenLogs: () -> Unit,
+    onRun: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by controller.state.collectAsState()
@@ -57,10 +59,16 @@ fun NativeTermuxConsoleScreen(
         workspaceTransparency,
         enable3dBg
     )
+    val prompt = if (state.running) "› " else "$ "
+    val terminalText = state.output + prompt + input
+    val terminalFieldValue = TextFieldValue(
+        text = terminalText,
+        selection = TextRange(terminalText.length)
+    )
     val submit = {
         val value = input
         if (state.running) {
-            // Preserve exact stdin text, including leading/trailing spaces and blank answers.
+            // Echo stdin in the same terminal transcript before forwarding it to the PTY.
             controller.sendInput(value)
             input = ""
         } else if (value.isNotBlank()) {
@@ -69,7 +77,7 @@ fun NativeTermuxConsoleScreen(
         }
     }
 
-    LaunchedEffect(state.output.length) {
+    LaunchedEffect(terminalText.length, state.error) {
         scrollState.animateScrollTo(scrollState.maxValue)
     }
 
@@ -90,10 +98,7 @@ fun NativeTermuxConsoleScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            // The Compose host sits above the live WebView atmosphere; keep this layer glassy.
             .navigationBarsPadding()
-            // ADJUST_RESIZE already resizes the root. imePadding here would apply the keyboard
-            // inset a second time and make the terminal/input area unnecessarily tall.
             .padding(bottom = if (reserveBottomBar) 58.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
@@ -102,9 +107,9 @@ fun NativeTermuxConsoleScreen(
                 .fillMaxWidth()
                 .height(54.dp)
                 .background(terminalSurface)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(1.dp)
         ) {
             Column(
                 modifier = Modifier.weight(1f),
@@ -115,7 +120,7 @@ fun NativeTermuxConsoleScreen(
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(
                         Modifier
                             .size(7.dp)
@@ -123,136 +128,99 @@ fun NativeTermuxConsoleScreen(
                             .background(statusColor)
                     )
                     Text(
-                        text = statusLabel,
+                        text = statusLabel + (state.exitCode?.let { " · $it" } ?: ""),
                         style = MaterialTheme.typography.labelSmall,
                         color = statusColor
                     )
-                    if (state.exitCode != null) {
-                        Text(
-                            text = "· ${state.exitCode}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (state.running) {
-                    TextButton(
-                        onClick = controller::togglePause,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier.height(38.dp)
-                    ) {
-                        Text(
-                            if (chinese) if (state.paused) "繼續" else "暫停" else if (state.paused) "Resume" else "Pause",
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-                    TextButton(
-                        onClick = controller::stop,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier.height(38.dp)
-                    ) {
-                        Text(
-                            if (chinese) "停止" else "Stop",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-                }
+            TextButton(
+                onClick = onOpenLogs,
+                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
+                modifier = Modifier.height(38.dp)
+            ) {
+                Text(if (chinese) "日誌" else "Logs", style = MaterialTheme.typography.labelMedium)
+            }
+            if (state.running) {
                 TextButton(
-                    onClick = controller::clearOutput,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    onClick = controller::togglePause,
+                    contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
                     modifier = Modifier.height(38.dp)
                 ) {
                     Text(
-                        if (chinese) "清除" else "Clear",
-                        style = MaterialTheme.typography.labelLarge
+                        if (chinese) if (state.paused) "繼續" else "暫停" else if (state.paused) "Resume" else "Pause",
+                        style = MaterialTheme.typography.labelMedium
                     )
                 }
+                TextButton(
+                    onClick = controller::stop,
+                    contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
+                    modifier = Modifier.height(38.dp)
+                ) {
+                    Text(if (chinese) "停止" else "Stop", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+                }
+            } else {
+                TextButton(
+                    onClick = onRun,
+                    contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
+                    modifier = Modifier.height(38.dp)
+                ) {
+                    Text(if (chinese) "執行" else "Run", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            TextButton(
+                onClick = controller::clearOutput,
+                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
+                modifier = Modifier.height(38.dp)
+            ) {
+                Text(if (chinese) "清除" else "Clear", style = MaterialTheme.typography.labelMedium)
             }
         }
 
-        // One continuous terminal sheet: output and the live prompt share the same surface.
-        Column(
+        // A single editable terminal surface: stdout/stderr and the live prompt are one text
+        // document. There is no second input row, input card, or detached composer.
+        BasicTextField(
+            value = terminalFieldValue,
+            onValueChange = { changed ->
+                val immutableOutput = state.output + prompt
+                if (changed.text.startsWith(immutableOutput)) {
+                    input = changed.text.removePrefix(immutableOutput)
+                }
+            },
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .background(terminalSurface)
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(scrollState)
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
-            ) {
-                SelectionContainer {
-                    Text(
-                        text = state.output.ifBlank {
-                            if (chinese) "輸出會顯示在這裡" else "Output will appear here"
-                        },
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontFamily = FontFamily.Monospace,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                state.error?.let { message ->
-                    Text(
-                        text = message,
-                        modifier = Modifier.padding(top = 6.dp),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                }
-            }
-
-            // No separate input card, outlined field, or send button. This is the terminal prompt.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 42.dp)
-                    .padding(horizontal = 14.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = if (state.running) "" else "\\$",
-                    color = MaterialTheme.colorScheme.primary,
-                    fontFamily = FontFamily.Monospace,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                BasicTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontFamily = FontFamily.Monospace
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = { submit() }),
-                    decorationBox = { innerTextField ->
-                        Box {
-                            if (input.isEmpty()) {
-                                Text(
-                                    text = if (state.running) {
-                                        if (chinese) "輸入腳本要求的內容…" else "Enter requested input…"
-                                    } else {
-                                        if (chinese) "輸入指令…" else "Enter command…"
-                                    },
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            }
-                            innerTextField()
-                        }
+                .verticalScroll(scrollState)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            textStyle = MaterialTheme.typography.bodySmall.copy(
+                color = MaterialTheme.colorScheme.onSurface,
+                fontFamily = FontFamily.Monospace
+            ),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { submit() }),
+            decorationBox = { innerTextField ->
+                Box {
+                    if (state.output.isEmpty() && input.isEmpty()) {
+                        Text(
+                            text = if (chinese) "終端機已就緒，直接在這裡輸入指令…" else "Terminal ready. Type a command here…",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
-                )
+                    innerTextField()
+                    state.error?.let { message ->
+                        Text(
+                            text = "\n$message",
+                            modifier = Modifier.align(Alignment.BottomStart),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
             }
-        }
+        )
     }
 }
