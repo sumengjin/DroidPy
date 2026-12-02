@@ -1218,7 +1218,7 @@ class MainActivity : AppCompatActivity() {
                 val name = item.optString("name", "")
                 val content = item.opt("content") as? String ?: return false
                 if (name.isBlank() || name.length > 1024 || name.startsWith("/") ||
-                    name.replace("\\\\", "/").split("/").any { it.isBlank() || it == "." || it == ".." }) return false
+                    name.replace("\\", "/").split("/").any { it.isBlank() || it == "." || it == ".." }) return false
                 totalBytes += content.toByteArray(Charsets.UTF_8).size
                 if (totalBytes > 7 * 1024 * 1024) return false
                 if (name == entry) entryFound = true
