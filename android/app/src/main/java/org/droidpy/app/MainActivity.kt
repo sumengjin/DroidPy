@@ -87,6 +87,7 @@ import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONObject
 import java.io.File
@@ -1867,6 +1868,8 @@ class MainActivity : AppCompatActivity() {
 
         appendActivityLog("Startup", "Enabling edge-to-edge system bars")
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        // Keep Android 11 WebView/Compose content in resize mode when the IME opens.
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -2142,7 +2145,8 @@ class MainActivity : AppCompatActivity() {
             FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
         )
         setContentView(rootContainer)
-        ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { _, insets ->
+        var lastDispatchedImeBottomDp = -1f
+        fun dispatchWorkspaceInsets(insets: WindowInsetsCompat) {
             val density = resources.displayMetrics.density.coerceAtLeast(1f)
             val statusInsets = insets.getInsets(WindowInsetsCompat.Type.statusBars())
             val navigationInsets = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
@@ -2155,18 +2159,38 @@ class MainActivity : AppCompatActivity() {
                 crawlerOverlay.paddingRight,
                 navigationInsets.bottom
             )
-            // Android 11 WebView can keep reporting its full visual viewport while
-            // the IME is visible. Pass the native IME inset to React so the terminal
-            // workspace can shrink even when visualViewport.resize is not delivered.
-            webView.evaluateJavascript(
-                "document.documentElement.style.setProperty('--droidpy-statusbar-inset', '${statusTopDp}px');" +
-                    "document.documentElement.style.setProperty('--droidpy-navigationbar-inset', '${navigationBottomDp}px');" +
-                    "document.documentElement.style.setProperty('--droidpy-ime-inset', '${imeBottomDp}px');" +
-                    "window.dispatchEvent(new CustomEvent('droidpy-native-ime-insets', { detail: { bottom: ${imeBottomDp} } }));",
-                null
-            )
+            // Keep the WebView's CSS viewport synchronized throughout the native
+            // keyboard animation. Some Android 11 WebViews do not emit a reliable
+            // visualViewport.resize event when the IME overlays the terminal.
+            if (kotlin.math.abs(imeBottomDp - lastDispatchedImeBottomDp) >= 1f) {
+                lastDispatchedImeBottomDp = imeBottomDp
+                webView.evaluateJavascript(
+                    "document.documentElement.style.setProperty('--droidpy-statusbar-inset', '${statusTopDp}px');" +
+                        "document.documentElement.style.setProperty('--droidpy-navigationbar-inset', '${navigationBottomDp}px');" +
+                        "document.documentElement.style.setProperty('--droidpy-ime-inset', '${imeBottomDp}px');" +
+                        "window.dispatchEvent(new CustomEvent('droidpy-native-ime-insets', { detail: { bottom: ${imeBottomDp} } }));",
+                    null
+                )
+            }
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { _, insets ->
+            dispatchWorkspaceInsets(insets)
             insets
         }
+        ViewCompat.setWindowInsetsAnimationCallback(
+            rootContainer,
+            object : WindowInsetsAnimationCompat.Callback(
+                WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE
+            ) {
+                override fun onProgress(
+                    insets: WindowInsetsCompat,
+                    runningAnimations: MutableList<WindowInsetsAnimationCompat>
+                ): WindowInsetsCompat {
+                    dispatchWorkspaceInsets(insets)
+                    return insets
+                }
+            }
+        )
         ViewCompat.requestApplyInsets(rootContainer)
 
         appendActivityLog("Startup", "Configuring primary WebView settings")
