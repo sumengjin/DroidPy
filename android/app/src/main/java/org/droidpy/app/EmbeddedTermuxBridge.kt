@@ -2663,7 +2663,7 @@ def clipboard_set(text):
                                 // can wait for stdin instead of behaving like a detached batch process.
                                 val ptyRunner = "import os,pty,sys; cmd=[sys.executable, '-u', sys.argv[1]]; status=pty.spawn(cmd); sys.exit(os.waitstatus_to_exitcode(status))"
                                 val safePtyRunner = ptyRunner.replace("'", "'\\''")
-                                "export PYTHONPATH='$safeWorkspaceSh':\"${'
+"export PYTHONPATH='$safeWorkspaceSh':\"${'$'}{PYTHONPATH:-}\"; cd '$safeWorkspaceSh' || exit 1; exec '$safePythonSh' -u -c '$safePtyRunner' '$safeEntrySh'"
                             }
                         }
                         "/install-stream" -> {
