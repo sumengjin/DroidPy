@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -32,10 +33,31 @@ class NativeTerminalController(
 
     fun runCommand(command: String) {
         val safeCommand = command.trim()
-        if (safeCommand.isEmpty() || mutableState.value.running) return
+        if (safeCommand.isEmpty()) return
+        startExecution("$ $safeCommand\n") {
+            streamCommand(safeCommand)
+        }
+    }
+
+    /** Runs the editor's current project snapshot through the same PTY stream used by the IDE. */
+    fun runProject(entry: String, filesJson: String): Boolean {
+        val safeEntry = entry.trim()
+        if (safeEntry.isEmpty() || safeEntry.length > 1024 || filesJson.isBlank() || filesJson.length > 7 * 1024 * 1024) {
+            return false
+        }
+        val files = try { JSONArray(filesJson) } catch (_: Exception) { return false }
+        if (files.length() == 0 || files.length() > 512) return false
+        val payload = JSONObject().put("entry", safeEntry).put("files", files)
+        return startExecution("$ python $safeEntry\n") {
+            streamRequest("/run-stream", payload)
+        }
+    }
+
+    private fun startExecution(commandLine: String, execute: () -> Unit): Boolean {
+        if (mutableState.value.running) return false
         mutableState.update {
             it.copy(
-                output = appendBounded(it.output, "$ $safeCommand\n"),
+                output = appendBounded(it.output, commandLine),
                 running = true,
                 paused = false,
                 exitCode = null,
@@ -44,7 +66,7 @@ class NativeTerminalController(
         }
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { streamCommand(safeCommand) }
+                withContext(Dispatchers.IO) { execute() }
             } catch (error: Exception) {
                 mutableState.update {
                     it.copy(
@@ -56,6 +78,7 @@ class NativeTerminalController(
                 }
             }
         }
+        return true
     }
 
     fun sendInput(value: String) {
@@ -112,10 +135,13 @@ class NativeTerminalController(
         mutableState.update { it.copy(output = "", error = null) }
     }
 
-    private fun streamCommand(command: String) {
-        val connection = openConnection("/terminal-stream", readTimeout = 0)
+    private fun streamCommand(command: String) =
+        streamRequest("/terminal-stream", JSONObject().put("command", command))
+
+    private fun streamRequest(path: String, request: JSONObject) {
+        val connection = openConnection(path, readTimeout = 0)
         try {
-            val payload = JSONObject().put("command", command).toString().toByteArray(Charsets.UTF_8)
+            val payload = request.toString().toByteArray(Charsets.UTF_8)
             connection.doOutput = true
             connection.setFixedLengthStreamingMode(payload.size)
             connection.outputStream.use { it.write(payload) }
