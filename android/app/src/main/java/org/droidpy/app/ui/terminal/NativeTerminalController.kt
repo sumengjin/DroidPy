@@ -84,7 +84,7 @@ class NativeTerminalController(
     fun sendInput(value: String) {
         if (!mutableState.value.running) return
         // Keep submitted stdin visible as part of the same terminal transcript.
-        mutableState.update { it.copy(output = it.output + value + "\\n") }
+        mutableState.update { it.copy(output = it.output + value + "\n") }
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
