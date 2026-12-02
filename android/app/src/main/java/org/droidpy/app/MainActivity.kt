@@ -1992,16 +1992,53 @@ class MainActivity : AppCompatActivity() {
                                 nativeWorkspaceNavigation.phoneDestination == WorkspaceDestination.TERMINAL &&
                                 nativeWorkspaceNavigation.overlay == WorkspaceOverlay.NONE &&
                                 !nativeSettingsOpen.value
+
+                        // Keep the WebView's live Three.js atmosphere mounted underneath the
+                        // native terminal. Hide only its React workspace/paper layers while the
+                        // native screen is active; the theme and 3D scene continue to update.
+                        SideEffect {
+                            val atmosphereModeScript = if (nativeTerminalVisible) {
+                                """
+                                (function() {
+                                  document.documentElement.classList.add('droidpy-native-terminal-atmosphere-only');
+                                  var style = document.getElementById('droidpy-native-terminal-atmosphere-style');
+                                  if (!style) {
+                                    style = document.createElement('style');
+                                    style.id = 'droidpy-native-terminal-atmosphere-style';
+                                    style.textContent =
+                                      'html.droidpy-native-terminal-atmosphere-only,' +
+                                      'html.droidpy-native-terminal-atmosphere-only body,' +
+                                      'html.droidpy-native-terminal-atmosphere-only #root,' +
+                                      'html.droidpy-native-terminal-atmosphere-only #root > div {' +
+                                      'background:transparent!important;' +
+                                      '}' +
+                                      'html.droidpy-native-terminal-atmosphere-only #root > div > *:not(:first-child) {' +
+                                      'display:none!important;' +
+                                      '}';
+                                    document.head.appendChild(style);
+                                  }
+                                })();
+                                """.trimIndent()
+                            } else {
+                                "document.documentElement.classList.remove('droidpy-native-terminal-atmosphere-only');"
+                            }
+                            webView.evaluateJavascript(atmosphereModeScript, null)
+                        }
+
+                        AndroidView(
+                            factory = {
+                                webView.apply { setBackgroundColor(Color.TRANSPARENT) }
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+
                         if (nativeTerminalVisible) {
                             NativeTermuxConsoleScreen(
                                 controller = nativeTerminalController,
                                 locale = nativeSettingsPreferences.value.locale,
                                 reserveBottomBar = !nativeImeVisible.value,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else {
-                            AndroidView(
-                                factory = { webView },
+                                workspaceTransparency = nativeSettingsPreferences.value.workspaceTransparency,
+                                enable3dBg = nativeSettingsPreferences.value.enable3dBg,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
