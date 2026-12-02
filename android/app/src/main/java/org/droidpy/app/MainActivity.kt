@@ -167,6 +167,39 @@ class MainActivity : AppCompatActivity() {
         workspaceNavigationState.showOverlay(overlay)
     }
 
+    /**
+     * Native navigation commits its destination before notifying the legacy
+     * workspace. Compose renders the selection immediately; React remains a
+     * content adapter and its state echo is idempotent.
+     */
+    private fun navigateNativeWorkspaceDestination(destination: WorkspaceDestination) {
+        val tabletLandscape =
+            workspaceNavigationState.snapshot.profile == WorkspaceProfile.TABLET_LANDSCAPE
+        if (tabletLandscape) {
+            workspaceNavigationState.navigateTablet(destination)
+        } else {
+            workspaceNavigationState.navigatePhone(destination)
+        }
+
+        if (destination == WorkspaceDestination.FILES) {
+            showNativeWorkspaceRoute("files")
+            return
+        }
+
+        workspaceNavigationState.showOverlay(WorkspaceOverlay.NONE)
+        val action = when (destination) {
+            WorkspaceDestination.EDITOR -> "editor"
+            WorkspaceDestination.TERMINAL -> "terminal"
+            WorkspaceDestination.BROWSER -> "browser"
+            WorkspaceDestination.FILES -> return
+        }
+        if (::webView.isInitialized) {
+            webView.post {
+                webView.evaluateJavascript("window.dispatchEvent(new CustomEvent(\"droidpy-native-toolbar-action\", { detail: { action: \"$action\" } }));", null)
+            }
+        }
+    }
+
     private fun openPythonFileInMainEditor(file: org.droidpy.app.data.files.NativePythonFile) {
         val externalPath = file.externalPath?.trim('/')
         if (externalPath.isNullOrBlank() || !file.name.endsWith(".py", ignoreCase = true) ||
@@ -1919,22 +1952,7 @@ class MainActivity : AppCompatActivity() {
                                 splitEnabled = nativeWorkspaceNavigation.splitEnabled,
                                 locale = nativeSettingsPreferences.value.locale,
                                 onNavigate = { destination ->
-                                    when (destination) {
-                                        WorkspaceDestination.EDITOR,
-                                        WorkspaceDestination.TERMINAL,
-                                        WorkspaceDestination.BROWSER -> webView.post {
-                                            val action = when (destination) {
-                                                WorkspaceDestination.EDITOR -> "editor"
-                                                WorkspaceDestination.TERMINAL -> "terminal"
-                                                else -> "browser"
-                                            }
-                                            webView.evaluateJavascript(
-                                                "window.dispatchEvent(new CustomEvent('droidpy-native-toolbar-action', { detail: { action: '$action' } }));",
-                                                null
-                                            )
-                                        }
-                                        WorkspaceDestination.FILES -> showNativeWorkspaceRoute("files")
-                                    }
+                                    navigateNativeWorkspaceDestination(destination)
                                 },
                                 onToggleSplit = {
                                     webView.post {
@@ -1952,7 +1970,7 @@ class MainActivity : AppCompatActivity() {
                             )
                         }
                         val nativePhoneNavigationVisible =
-                            nativeWorkspaceNavigation.profile == WorkspaceProfile.PHONE_SINGLE &&
+                            nativeWorkspaceNavigation.profile != WorkspaceProfile.TABLET_LANDSCAPE &&
                                 nativeWorkspaceNavigation.overlay == WorkspaceOverlay.NONE &&
                                 !nativeSettingsOpen.value &&
                                 nativeWorkspaceNavigationReady.value && !nativeImeVisible.value
@@ -1961,22 +1979,7 @@ class MainActivity : AppCompatActivity() {
                                 activeDestination = nativeWorkspaceNavigation.phoneDestination,
                                 locale = nativeSettingsPreferences.value.locale,
                                 onNavigate = { destination ->
-                                    when (destination) {
-                                        WorkspaceDestination.FILES -> showNativeWorkspaceRoute("files")
-                                        WorkspaceDestination.EDITOR,
-                                        WorkspaceDestination.TERMINAL,
-                                        WorkspaceDestination.BROWSER -> webView.post {
-                                            val action = when (destination) {
-                                                WorkspaceDestination.EDITOR -> "editor"
-                                                WorkspaceDestination.TERMINAL -> "terminal"
-                                                else -> "browser"
-                                            }
-                                            webView.evaluateJavascript(
-                                                "window.dispatchEvent(new CustomEvent('droidpy-native-toolbar-action', { detail: { action: '$action' } }));",
-                                                null
-                                            )
-                                        }
-                                    }
+                                    navigateNativeWorkspaceDestination(destination)
                                 },
                                 modifier = Modifier.align(Alignment.BottomCenter)
                             )

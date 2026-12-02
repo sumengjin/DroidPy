@@ -91,6 +91,36 @@ class WorkspaceNavigationStateTest {
     }
 
     @Test
+    fun nativeTabletNavigationUpdatesOnlyTabletPaneWithoutPhoneBackHistory() {
+        val state = WorkspaceNavigationState(
+            WorkspaceNavigationSnapshot(
+                profile = WorkspaceProfile.TABLET_LANDSCAPE,
+                phoneDestination = WorkspaceDestination.TERMINAL,
+                tabletDestination = WorkspaceDestination.EDITOR,
+                phoneHistory = listOf(WorkspaceDestination.FILES)
+            )
+        )
+
+        val snapshot = state.navigateTablet(WorkspaceDestination.BROWSER)
+
+        assertEquals(WorkspaceDestination.BROWSER, snapshot.tabletDestination)
+        assertEquals(WorkspaceDestination.TERMINAL, snapshot.phoneDestination)
+        assertEquals(listOf(WorkspaceDestination.FILES), snapshot.phoneHistory)
+        assertEquals(BackDisposition.NOT_HANDLED, state.handleBack())
+    }
+
+    @Test
+    fun selectingCurrentNativeDestinationIsIdempotent() {
+        val state = WorkspaceNavigationState()
+        state.navigatePhone(WorkspaceDestination.FILES)
+        val before = state.snapshot
+
+        val after = state.navigatePhone(WorkspaceDestination.FILES)
+
+        assertEquals(before, after)
+    }
+
+    @Test
     fun profileSwitchPreservesWorkspaceAcrossTabletRotation() {
         val state = WorkspaceNavigationState()
         state.navigatePhone(WorkspaceDestination.FILES)

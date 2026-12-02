@@ -360,3 +360,13 @@
 - 固定使用 Termux terminal-view 0.118.0，依賴從 JitPack 解析；此為原生 Android 元件，不是 Web/PWA 替代。
 - 目前原生 PTY 是單一 Shell 工作階段；尚未做多分頁/持久化 session、與主 IDE 平板分割器合併、跨 Activity 長期附著或終端設定頁。這些不影響現有 WebView 舊終端入口。
 - CI 編譯與真機驗證仍待確認；需實測 Android 11/13、中文 IME、Ctrl-C/Ctrl-Z、方向鍵、python/input()、vim/less、彩色輸出、終端縮放/旋轉、退出清理與舊執行按鈕互斥。
+
+
+## 2026-12-02 — Compose 原生導航互動接管（第一個 UI 狀態切片）
+
+- Compose 原生底部導覽列現在同時覆蓋手機與平板直屏；平板橫屏仍使用頂部原生工具列，不改變既有雙欄工作區。
+- 原生導覽點擊會先提交 Kotlin WorkspaceNavigationState，Compose 即時更新目前選取項目，再以事件通知過渡期 React 工作區切換內容。React 回傳相同目的地時 reducer 保持冪等，不重複新增 Back 歷史。
+- 平板橫屏導覽只更新 tablet pane，不污染手機 Back 歷史；手機和平板直屏導覽則保留手機單欄 Back 歷史。
+- 一般檔案入口先更新原生目的地，再開啟原生檔案 overlay；返回仍由 Kotlin reducer 決定。
+- 新增 JVM 測試覆蓋平板目的地隔離及重複選取冪等性。
+- **範圍限制：** 這是原生導航狀態/導覽列接管，不代表編輯器、終端機或檔案內容已完成原生化；工作區內容仍由舊 UI 過渡層呈現。下一切片繼續遷移終端機原生呈現與 stdin bridge，並保持 Termux 執行程序不變。
