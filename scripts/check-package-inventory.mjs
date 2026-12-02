@@ -476,7 +476,7 @@ assert.match(inventory, /waitFor\(8, java\.util\.concurrent\.TimeUnit\.SECONDS\)
 assert.match(inventory, /Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.O/);
 assert.match(inventory, /outputFile\.length\(\) in 1L\.\.\(1024L \* 1024L\)/);
 assert.match(inventory, /DROIDPY_PIP_INVENTORY:/);
-assert.ok(source.includes("${'
+assert.match(source, /\$\{'\$'\}\{PYTHONPATH:-\}/, 'script launch must preserve the native PYTHONPATH using a Kotlin-safe literal dollar');
 assert.match(inventory, /metadataComplete = true/);
 assert.match(source, /PkgInventory\(pkgSet\.sorted\(\), pkgSet\.isNotEmpty\(\)\)/);
 assert.match(source, /site\.addsitedir\(_droidpy_site\)/);
@@ -573,104 +573,6 @@ assert.match(appSource, /mobileTab === 'console' && \(/, 'the phone terminal pag
 assert.match(appSource, /mobileTab === 'files' && \(/, 'the phone files page must render from the selected navigation state');
 assert.match(appSource, /mobileTab === 'browser' \? 'flex-1 min-h-0 overflow-hidden' : 'hidden'/, 'the phone browser page must render from the selected navigation state');
 
-console.log('Package inventory and navigation safety checks passed: dual-source discovery, bounded private output, cleanup, non-shrinking manifest and Back-stack exit guard.');
-}{PYTHONPATH:-}"), 'script launch must preserve the native PYTHONPATH using a Kotlin-safe literal dollar');
-assert.ok(!source.includes("\\${d}{PYTHONPATH:-}"), 'script launch must not emit a literal Kotlin placeholder into the shell');
+assert.doesNotMatch(source, /"\$\{d\}\{PYTHONPATH:-\}"/, 'script launch must not emit the malformed Kotlin placeholder into the shell');
 assert.ok(source.includes('File(droidLibDir, "droid.py").writeText(droidPy)'), 'the native droid module must be deployed before script execution');
-assert.match(inventory, /metadataComplete = true/);
-assert.match(source, /PkgInventory\(pkgSet\.sorted\(\), pkgSet\.isNotEmpty\(\)\)/);
-assert.match(source, /site\.addsitedir\(_droidpy_site\)/);
-assert.match(bridgeSource, /site\.addsitedir\(_droidpy_site\)/);
-assert.match(source, /decode\("utf-8-sig"/);
-assert.match(bridgeSource, /decode\("utf-8-sig"/);
-assert.match(source, /base64\.b64decode\(payload, validate=True\)/);
-assert.match(bridgeSource, /base64\.b64decode\(payload, validate=True\)/);
-assert.match(inventory, /inventoryFile\?\.delete\(\)/);
-assert.match(inventory, /proc\?\.destroyForcibly\(\)/);
-
-const atomicStart = source.indexOf('private fun writeAtomicTextFile(');
-const atomicEnd = source.indexOf('private fun savePackageBackupSnapshot', atomicStart);
-assert.ok(atomicStart >= 0 && atomicEnd > atomicStart, 'atomic manifest writer must exist');
-const atomicWriter = source.slice(atomicStart, atomicEnd);
-assert.match(atomicWriter, /File\.createTempFile\("droidpy-manifest-"/);
-assert.match(atomicWriter, /temp\.outputStream\(\)\.use/);
-assert.match(atomicWriter, /output\.fd\.sync\(\)/);
-assert.match(atomicWriter, /android\.system\.Os\.rename/);
-assert.match(atomicWriter, /finally/);
-
-const manifestStart = source.indexOf('private fun savePackageBackupSnapshot(');
-const manifestEnd = source.indexOf('private fun readBackupManifest', manifestStart);
-assert.ok(manifestStart >= 0 && manifestEnd > manifestStart, 'manifest writer must exist');
-const manifest = source.slice(manifestStart, manifestEnd);
-assert.match(manifest, /forceShrink && pipInventory\.complete && pkgInventory\.complete/);
-assert.match(manifest, /if \(canShrink\)/);
-assert.match(manifest, /prevPipList \+ currentUserPip/);
-assert.match(manifest, /prevPkgList \+ currentUserPkg/);
-assert.match(manifest, /writeAtomicTextFile\(manifestFile, text\)/);
-assert.match(manifest, /writeAtomicTextFile\(it, text\)/);
-assert.doesNotMatch(manifest, /manifestFile\.writeText/);
-assert.doesNotMatch(manifest, /packages_manifest\.json.*writeText/);
-assert.match(manifest, /previous copies were preserved/);
-
-assert.match(source, /savePackageBackupSnapshot\(forceShrink = isUninstall\)/);
-
-const bootstrapStart = source.indexOf('val hasExistingInstall =');
-const bootstrapEnd = source.indexOf('localBridge = getOrStartRetainedBridge', bootstrapStart);
-assert.ok(bootstrapStart >= 0 && bootstrapEnd > bootstrapStart, 'bootstrap startup guard must exist');
-const bootstrap = source.slice(bootstrapStart, bootstrapEnd);
-assert.match(bootstrap, /val hasExistingUsrData = usrDir\.exists\(\)/);
-assert.match(bootstrap, /usrDir\.listFiles\(\)\?\.isNotEmpty\(\) != false/);
-assert.match(bootstrap, /if \(!hasExistingInstall && !hasExistingUsrData\)/);
-assert.match(bootstrap, /if \(hasExistingInstall && !bootstrapMarker\.exists\(\)\)/);
-assert.match(bootstrap, /Detected partial usr\/ data/);
-
-
-
-assert.match(catalogSource, /id: 'scikit-learn',[\s\S]*?目前沒有已驗證的官方 Termux ARM64／Python 3\.14 預編譯版本/);
-assert.match(catalogSource, /termux: \{ mode: 'pip', targetName: 'scikit-learn', installable: false \}/, 'scikit-learn must be disabled in the web Termux catalog');
-assert.match(catalogSource, /termux: \{ mode: 'pip', targetName: 'curl-cffi', installable: false \}/, 'curl-cffi must be disabled until an Android Rust-compatible build is verified');
-assert.match(catalogSource, /'curl-cffi': \{[\s\S]*?installable: false/, 'the curl-cffi manual install hint must be disabled');
-assert.match(catalogSource, /'sklearn': \{[\s\S]*?installable: false/, 'the sklearn alias must also be blocked from manual Termux installation');
-
-
-assert.match(termuxPackagesSource, /if \(!installable \|\| busyAction/, 'quick installs must refuse catalog entries marked unavailable');
-assert.match(termuxPackagesSource, /termuxNameHint\?\.installable === false/, 'manual installs must also reject a known unsupported Termux package');
-assert.match(termuxPackagesSource, /pkg_not_supported.*tmx_install_btn|tmx_install_btn.*pkg_not_supported/, 'manual install button must explain when the selected package is unsupported');
-assert.match(termuxPackagesSource, /tmx\.installable === false/, 'catalog and autocomplete install buttons must be disabled for unsupported packages');
-assert.match(i18nSource, /pkg_not_supported: 'Not supported'/, 'unsupported package status must be translated for English');
-assert.match(termuxPackagesSource, /t\('pkg_not_supported'\)/, 'unsupported package status must use the locale dictionary');
-assert.match(catalogSource, /suggestedTarget: 'scikit-learn',[\s\S]*?installable: false/, 'the scikit-learn package hint must not offer a runnable install action');
-assert.match(bridgeSource, /no verified Termux ARM64 \/ Python 3\.14 prebuilt scikit-learn package is available/);
-assert.match(source, /no verified Termux ARM64 \/ Python 3\.14 prebuilt scikit-learn package is available/);
-assert.doesNotMatch(bridgeSource, /def _scikit_learn_source_install_command/);
-
-// Android Back is decided by the native Kotlin workspace stack; React only
-// applies the returned destination while the rendered UI is being migrated.
-assert.match(appSource, /window\.DroidPyNative\?\.handleWorkspaceBack\?\.\(\)/, 'Android Back must consult the native workspace navigation state');
-assert.match(appSource, /nativeBack\.disposition === 'POP_PHONE_HISTORY'/, 'native Back must pop the previously visited phone workspace');
-assert.match(appSource, /nativeBack\.disposition === 'RETURN_TO_EDITOR'/, 'native Back must return to the editor when the phone history is empty');
-assert.match(appSource, /setMobileTab\(nextTab\)/, 'React must apply the destination returned by native navigation');
-assert.match(appSource, /suppressMobileTabHistoryRef/, 'applying a native Back transition must not re-add the destination to history');
-assert.match(source, /fun handleWorkspaceBack\(\)[\s\S]*?workspaceNavigationState\.handleBack\(\)/, 'native Activity bridge must delegate Back decisions to Kotlin navigation state');
-
-// Regression checks for the reported phone/tablet UI defects.
-const uiSettingsWorkspaceSource = await readFile(new URL('../src/components/SettingsWorkspace.tsx', import.meta.url), 'utf8');
-const uiExecutionControlsSource = await readFile(new URL('../src/components/WorkspaceExecutionControls.tsx', import.meta.url), 'utf8');
-assert.match(uiSettingsWorkspaceSource, /backgroundColor: 'var\(--ide-surface\)'/, 'Settings must use an opaque theme surface so the previous workspace cannot show through');
-assert.match(uiSettingsWorkspaceSource, /z-\[1000\].*isolate/, 'Settings must sit above all workspace content in an isolated stacking context');
-assert.match(uiSettingsWorkspaceSource, /aria-modal="true"/, 'Settings must be exposed as a modal full-screen workspace');
-assert.match(workspaceHeaderSource, /relative z-30 isolate/, 'the workspace header must remain above the terminal pane when their bounds meet');
-const tabletSplitControl = workspaceHeaderSource.indexOf('onClick={onToggleSplit}');
-const tabletSettingsControl = workspaceHeaderSource.indexOf('onClick={onOpenSettings}', workspaceHeaderSource.indexOf('onClick={onToggleSplit}'));
-assert.ok(tabletSplitControl >= 0 && tabletSettingsControl > tabletSplitControl, 'tablet Settings must appear to the right of the Focus Editor / split control');
-assert.doesNotMatch(uiExecutionControlsSource, /border-2 border-\[var\(--ide-accent\)\]/, 'Run/Pause controls must not retain a decorative accent border');
-assert.match(uiExecutionControlsSource, /dp-execution-control/, 'all execution controls must use the dedicated global WebView border reset');
-assert.match(uiExecutionControlsSource, /labels\.run/, 'the phone and tablet Run control must render the shared concise run label');
-assert.match(appSource, /const navigatePhoneWorkspace = useCallback\(\(destination: 'editor' \| 'terminal' \| 'files' \| 'browser'\)/, 'phone navigation must use one explicit destination handler');
-assert.match(appSource, /onNavigate=\{navigatePhoneWorkspace\}/, 'phone bottom navigation must call the explicit destination handler');
-assert.match(appSource, /data-active-workspace=\{isPhoneLayout \? mobileTab : tabletPaneTab\}/, 'the active workspace must be observable on the rendered content root for phones and portrait tablets');
-assert.match(appSource, /mobileTab === 'console' && \(/, 'the phone terminal page must render from the selected navigation state');
-assert.match(appSource, /mobileTab === 'files' && \(/, 'the phone files page must render from the selected navigation state');
-assert.match(appSource, /mobileTab === 'browser' \? 'flex-1 min-h-0 overflow-hidden' : 'hidden'/, 'the phone browser page must render from the selected navigation state');
-
 console.log('Package inventory and navigation safety checks passed: dual-source discovery, bounded private output, cleanup, non-shrinking manifest and Back-stack exit guard.');
