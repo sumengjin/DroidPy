@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,10 +34,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.unit.dp
 import org.droidpy.app.ui.theme.workspaceSurfaceColor
 
@@ -54,6 +57,8 @@ fun NativeTermuxConsoleScreen(
 ) {
     val state by controller.state.collectAsState()
     var input by remember { mutableStateOf("") }
+    var terminalFieldValue by remember { mutableStateOf(TextFieldValue()) }
+    val clipboardManager = LocalClipboardManager.current
     val scrollState = rememberScrollState()
     val chinese = locale.startsWith("zh")
     val terminalSurface = workspaceSurfaceColor(
@@ -63,10 +68,21 @@ fun NativeTermuxConsoleScreen(
     )
     val prompt = if (state.running) "› " else "\\$ "
     val terminalText = state.output + prompt + input
-    val terminalFieldValue = TextFieldValue(
-        text = terminalText,
-        selection = TextRange(terminalText.length)
-    )
+    // Keep selection/cursor state across recompositions so long-press selection and Copy
+    // work on the output instead of forcing the caret to the end on every frame.
+    LaunchedEffect(terminalText) {
+        val previous = terminalFieldValue
+        val wasAtEnd = previous.selection.collapsed && previous.selection.end >= previous.text.length
+        val nextSelection = if (wasAtEnd) {
+            TextRange(terminalText.length)
+        } else {
+            TextRange(
+                previous.selection.start.coerceAtMost(terminalText.length),
+                previous.selection.end.coerceAtMost(terminalText.length)
+            )
+        }
+        terminalFieldValue = TextFieldValue(terminalText, nextSelection)
+    }
     val submit = {
         val value = input
         if (state.running) {
@@ -106,17 +122,20 @@ fun NativeTermuxConsoleScreen(
         modifier = modifier
             .fillMaxSize()
             .navigationBarsPadding()
+            // Explicitly consume the IME inset. With edge-to-edge enabled, adjustResize
+            // alone does not reliably shrink this Compose overlay on Android 11.
+            .imePadding()
             .padding(bottom = if (reserveBottomBar) 58.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp)
+                .height(58.dp)
                 .background(terminalSurface)
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(1.dp)
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Column(
                 modifier = Modifier.weight(1f),
@@ -146,7 +165,26 @@ fun NativeTermuxConsoleScreen(
                 contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
                 modifier = Modifier.height(38.dp)
             ) {
-                Text(if (chinese) "日誌" else "Logs", style = MaterialTheme.typography.labelMedium)
+                Text(if (chinese) "日誌" else "Logs", style = MaterialTheme.typography.labelLarge)
+            }
+            TextButton(
+                onClick = {
+                    val selection = terminalFieldValue.selection
+                    val selectedText = if (!selection.collapsed) {
+                        terminalFieldValue.text.substring(
+                            selection.min.coerceAtLeast(0),
+                            selection.max.coerceAtMost(terminalFieldValue.text.length)
+                        )
+                    } else {
+                        state.output
+                    }
+                    if (selectedText.isNotEmpty()) clipboardManager.setText(AnnotatedString(selectedText))
+                },
+                enabled = state.output.isNotEmpty(),
+                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
+                modifier = Modifier.height(38.dp)
+            ) {
+                Text(if (chinese) "複製" else "Copy", style = MaterialTheme.typography.labelLarge)
             }
             if (state.running) {
                 TextButton(
@@ -191,7 +229,11 @@ fun NativeTermuxConsoleScreen(
             onValueChange = { changed ->
                 val immutableOutput = state.output + prompt
                 if (changed.text.startsWith(immutableOutput)) {
+                    terminalFieldValue = changed
                     input = changed.text.removePrefix(immutableOutput)
+                } else if (changed.text == terminalFieldValue.text) {
+                    // Selection-only updates must be retained for native copy handles.
+                    terminalFieldValue = changed
                 }
             },
             modifier = Modifier
