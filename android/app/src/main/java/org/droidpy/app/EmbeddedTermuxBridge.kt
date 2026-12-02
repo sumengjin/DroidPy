@@ -2644,7 +2644,7 @@ def clipboard_set(text):
                     }
                 }
 
-                method == "POST" && (path == "/run-stream" || path == "/install-stream" || path == "/shell-stream") -> {
+                method == "POST" && (path == "/run-stream" || path == "/install-stream" || path == "/shell-stream" || path == "/terminal-stream") -> {
                     var runFiles: JSONArray? = null
                     val shellCmd = when (path) {
                         "/run-stream" -> {
