@@ -43,9 +43,13 @@ fun NativeTermuxConsoleScreen(
     val scrollState = rememberScrollState()
     val chinese = locale.startsWith("zh")
     val submit = {
-        val value = input.trim()
-        if (value.isNotEmpty()) {
-            if (state.running) controller.sendInput(value) else controller.runCommand(value)
+        val value = input
+        if (state.running) {
+            // Preserve exact stdin text, including leading/trailing spaces and blank answers.
+            controller.sendInput(value)
+            input = ""
+        } else if (value.isNotBlank()) {
+            controller.runCommand(value.trim())
             input = ""
         }
     }
