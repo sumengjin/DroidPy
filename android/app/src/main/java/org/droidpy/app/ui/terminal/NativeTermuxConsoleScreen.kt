@@ -204,33 +204,39 @@ fun NativeTermuxConsoleScreen(
                 }
 
                 // A single button changes action, icon and label with the running state.
-                TextButton(
-                    onClick = {
-                        if (state.running) controller.stop() else onRun()
-                    },
-                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
-                    modifier = Modifier.height(40.dp)
+                Row(
+                    modifier = Modifier
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { if (state.running) controller.stop() else onRun() }
+                        .semantics {
+                            this.contentDescription = listOf(
+                                if (state.running) {
+                                    if (chinese) "停止" else "Stop"
+                                } else {
+                                    if (chinese) "執行" else "Run"
+                                }
+                            )
+                        }
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (state.running) Icons.Filled.Stop else Icons.Filled.PlayArrow,
-                            contentDescription = null,
-                            tint = if (state.running) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            if (state.running) {
-                                if (chinese) "停止" else "Stop"
-                            } else {
-                                if (chinese) "執行" else "Run"
-                            },
-                            color = if (state.running) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
+                    Icon(
+                        imageVector = if (state.running) Icons.Filled.Stop else Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        tint = if (state.running) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        if (state.running) {
+                            if (chinese) "停止" else "Stop"
+                        } else {
+                            if (chinese) "執行" else "Run"
+                        },
+                        color = if (state.running) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelMedium
+                    )
                 }
             }
         }
