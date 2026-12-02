@@ -182,7 +182,7 @@ fun NativeTermuxConsoleScreen(
                     TextButton(
                         onClick = controller::togglePause,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier.size(width = 40.dp, height = 36.dp)
+                        modifier = Modifier.size(width = 40.dp, height = 40.dp)
                     ) {
                         Icon(
                             imageVector = if (state.paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
@@ -203,7 +203,7 @@ fun NativeTermuxConsoleScreen(
                         if (state.running) controller.stop() else onRun()
                     },
                     contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
-                    modifier = Modifier.height(36.dp)
+                    modifier = Modifier.height(40.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
