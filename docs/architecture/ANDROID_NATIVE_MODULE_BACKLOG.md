@@ -351,15 +351,11 @@
 - 尚待 CI Kotlin 編譯、Android 裝置端連續輸出/互動輸入/停止與暫停恢復驗證；在真機驗證前不宣稱正式終端體驗已完成。
 
 
-### N11 原生 PTY 終端核心（2026-11-29）
-- 原生終端畫面不再使用一般 HTTP pipe 假裝互動式終端；改採 Termux 官方 terminal-view / terminal-emulator 原生 Android 元件，透過 JNI 建立真正 PTY。
-- Android View interop 只承載終端顯示與輸入，不引入新的 Web UI；Termux TerminalView 負責 ANSI/VT 畫面、IME、硬體鍵盤、方向鍵、複製貼上、捲動、滑鼠/觸控事件及終端尺寸變更。
-- TerminalSession 直接使用 DroidPy 既有 Termux usr、工作目錄與 buildEnv() 環境；設定 xterm-256color、COLORTERM=truecolor，保留 Python、APT/PyPI 路徑與現有套件環境。
-- EmbeddedTermuxBridge 對 PTY 工作階段共用既有 active-process reservation、PID 記錄與程序樹控制；舊 /run-stream、/shell-stream 與新 PTY 互斥，避免兩個 UI 同時改寫/執行工作區。
-- 暫停/恢復透過既有程序樹 SIGSTOP/SIGCONT；停止/離開會對 PTY shell 及其子程序送出 SIGKILL，並由 session callback 釋放鎖與 PID 記錄。
-- 固定使用 Termux terminal-view 0.118.0，依賴從 JitPack 解析；此為原生 Android 元件，不是 Web/PWA 替代。
-- 目前原生 PTY 是單一 Shell 工作階段；尚未做多分頁/持久化 session、與主 IDE 平板分割器合併、跨 Activity 長期附著或終端設定頁。這些不影響現有 WebView 舊終端入口。
-- CI 編譯與真機驗證仍待確認；需實測 Android 11/13、中文 IME、Ctrl-C/Ctrl-Z、方向鍵、python/input()、vim/less、彩色輸出、終端縮放/旋轉、退出清理與舊執行按鈕互斥。
+### N11 原生 PTY 終端核心（2026-11-29）— 原始碼核對修正（2026-12-02）
+- 先前紀錄描述 Termux terminal-view / terminal-emulator 0.118.0、JNI TerminalSession 與完整原生 VT 畫面；重新核對目前受版本控制的 Android 專案後，**找不到相應依賴、TerminalView 或 TerminalSession 類別**，因此該紀錄不得視為已實作或已驗收。
+- 目前可核實的互動輸入路徑是 EmbeddedTermuxBridge：/run-stream 會用 Python pty.spawn 為 DroidPy 專案腳本建立 PTY；/stdin 將文字加換行送入目前程序；/stop、/pause、/resume 控制同一個 active process。
+- /shell-stream 是一般 shell 子程序的 NDJSON 輸出串流，不等於完整 VT/ANSI 終端模擬器；不能據此宣稱支援 vim/less、方向鍵控制序列、全螢幕 TUI 或原生 TerminalView。
+- 真正的 Termux TerminalView/JNI 終端核心仍列為未完成工作；在加入實際依賴、原生 session 管理及 Android 11/13 真機驗證前，不得宣稱 N11 完成。
 
 
 ## 2026-12-02 — Compose 原生導航互動接管（第一個 UI 狀態切片）
@@ -370,3 +366,13 @@
 - 一般檔案入口先更新原生目的地，再開啟原生檔案 overlay；返回仍由 Kotlin reducer 決定。
 - 新增 JVM 測試覆蓋平板目的地隔離及重複選取冪等性。
 - **範圍限制：** 這是原生導航狀態/導覽列接管，不代表編輯器、終端機或檔案內容已完成原生化；工作區內容仍由舊 UI 過渡層呈現。下一切片繼續遷移終端機原生呈現與 stdin bridge，並保持 Termux 執行程序不變。
+
+## 2026-12-02 — Compose 原生終端機 UI 第一階段
+
+- 新增 NativeTerminalProtocol.kt，將 /shell-stream 的 NDJSON stdout / done 事件轉成純 Kotlin 型別，並加入繁體中文輸出、結束碼、未知事件與損壞資料測試。
+- 新增 NativeTerminalController.kt，使用既有 per-install bridge token 與 loopback endpoint，呼叫 /shell-stream、/stdin、/stop、/pause、/resume；不建立第二個 Python 執行程序管理器，也不更動 Termux usr/、py_user/、套件或工作區資料。
+- 新增 NativeTermuxConsoleScreen.kt，以 Compose 原生文字輸入列、輸出區和執行控制呈現終端；輸入欄使用 Android IME，執行中的輸入送至既有 /stdin，閒置時輸入作為 Termux shell 指令。
+- 手機與平板直屏的「終端」目的地改由 Compose 呈現；平板橫屏暫時保留舊工作區雙欄終端，避免破壞編輯器/終端分割比例與操作。
+- 輸出保留最近 90,000 字元；此階段會剝除 ANSI escape sequences，屬於原生文字終端介面，不是完整 VT 模擬器，尚不支援全螢幕 TUI、原始方向鍵控制或多工作階段。
+- Controller 在 App process 內保留，切換工作區目的地不會因 Compose 畫面卸載而取消串流；程序重啟後輸出畫面狀態不保證恢復。底層執行程序仍由既有 Bridge 管理。
+- 待驗收：Kotlin/JVM 測試、ARM64 Debug APK CI；Android 11/13 實機測試指令執行、input() 數字/英文字輸入、停止/暫停/恢復、IME 遮擋與手機/平板方向切換。CI 通過不等於實機通過。
