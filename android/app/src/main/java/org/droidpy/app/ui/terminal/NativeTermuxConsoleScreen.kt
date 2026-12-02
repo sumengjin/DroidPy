@@ -131,11 +131,11 @@ fun NativeTermuxConsoleScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(58.dp)
+                .height(54.dp)
                 .background(terminalSurface)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+            horizontalArrangement = Arrangement.spacedBy(1.dp)
         ) {
             Column(
                 modifier = Modifier.weight(1f),
@@ -227,10 +227,14 @@ fun NativeTermuxConsoleScreen(
         BasicTextField(
             value = terminalFieldValue,
             onValueChange = { changed ->
-                val immutableOutput = state.output + prompt
-                if (changed.text.startsWith(immutableOutput)) {
+                // Parse against the prefix that was actually on screen when this
+                // edit began, not the newest asynchronous PTY output. Interactive
+                // scripts can print while the user types; using state.output here
+                // would reject that keystroke and make digits/letters disappear.
+                val displayedPrefix = terminalFieldValue.text.removeSuffix(input)
+                if (changed.text.startsWith(displayedPrefix)) {
                     terminalFieldValue = changed
-                    input = changed.text.removePrefix(immutableOutput)
+                    input = changed.text.removePrefix(displayedPrefix)
                 } else if (changed.text == terminalFieldValue.text) {
                     // Selection-only updates must be retained for native copy handles.
                     terminalFieldValue = changed
