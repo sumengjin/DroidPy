@@ -113,7 +113,7 @@ class NativeTerminalController(
     }
 
     private fun streamCommand(command: String) {
-        val connection = openConnection("/shell-stream", readTimeout = 0)
+        val connection = openConnection("/terminal-stream", readTimeout = 0)
         try {
             val payload = JSONObject().put("command", command).toString().toByteArray(Charsets.UTF_8)
             connection.doOutput = true
