@@ -868,7 +868,7 @@ class MainActivity : AppCompatActivity() {
             // committed visible page content, and React must have supplied the real profile.
             runOnUiThread {
                 nativeWorkspaceSyncReceived = true
-                nativeWorkspaceNavigationReady.value && !nativeImeVisible.value = nativeWorkspacePageCommitted
+                nativeWorkspaceNavigationReady.value = nativeWorkspacePageCommitted && nativeWorkspaceSyncReceived
             }
 
             val state = workspaceNavigationState.snapshot
