@@ -424,6 +424,27 @@ html.droidpy-native-phone-navigation-active.droidpy-ime-visible main[data-legacy
   padding-bottom: var(--droidpy-navigationbar-inset, 0px) !important;
 }
 
+/* A restrained jelly settle runs only after native IME resizing completes. */
+@keyframes droidpy-ime-jelly-settle {
+  0% { transform: translateY(0) scaleY(1); }
+  38% { transform: translateY(-2px) scaleY(1.003); }
+  72% { transform: translateY(1px) scaleY(0.999); }
+  100% { transform: translateY(0) scaleY(1); }
+}
+
+html.droidpy-ime-open-settled .terminal-console-surface,
+html.droidpy-ime-close-settled .terminal-console-surface {
+  transform-origin: bottom center;
+  animation: droidpy-ime-jelly-settle 360ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.droidpy-ime-open-settled .terminal-console-surface,
+  html.droidpy-ime-close-settled .terminal-console-surface {
+    animation: none !important;
+  }
+}
+
 /* Native tablet execution controls share the Compose toolbar's 48dp row.
    The legacy header wrapper is intentionally not hidden: it now contains only
    the execution state-machine controls when native tablet chrome is active. */

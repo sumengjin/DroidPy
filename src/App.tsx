@@ -340,13 +340,24 @@ export default function App() {
       }
     };
     const handleNativeImeInsets = (event: Event) => {
-      const detail = (event as CustomEvent<{ bottom?: number }>).detail;
+      const detail = (event as CustomEvent<{ bottom?: number; phase?: string; visible?: boolean }>).detail;
       nativeImeInset = Math.max(0, Number(detail?.bottom) || 0);
       document.documentElement.style.setProperty('--droidpy-ime-inset', `${nativeImeInset}px`);
       // The native phone dock is covered by the Android keyboard. Do not keep
       // reserving its 58dp overlay height while the IME is visible.
       document.documentElement.classList.toggle('droidpy-ime-visible', nativeImeInset > 0);
       syncVisibleViewportHeight();
+      if (detail?.phase === 'settled') {
+        const root = document.documentElement;
+        root.classList.remove('droidpy-ime-open-settled', 'droidpy-ime-close-settled');
+        // Restart the short settle animation only after the native resize ends.
+        void root.offsetHeight;
+        root.classList.add(nativeImeInset > 0 ? 'droidpy-ime-open-settled' : 'droidpy-ime-close-settled');
+      }
+    };
+    const clearImeSettle = (event: AnimationEvent) => {
+      if (!(event.target instanceof Element) || !event.target.matches('.terminal-console-surface')) return;
+      document.documentElement.classList.remove('droidpy-ime-open-settled', 'droidpy-ime-close-settled');
     };
 
     syncVisibleViewportHeight();
@@ -354,13 +365,15 @@ export default function App() {
     viewport?.addEventListener('resize', syncVisibleViewportHeight);
     viewport?.addEventListener('scroll', syncVisibleViewportHeight);
     window.addEventListener('droidpy-native-ime-insets', handleNativeImeInsets);
+    document.addEventListener('animationend', clearImeSettle);
 
     return () => {
       window.removeEventListener('resize', syncVisibleViewportHeight);
       viewport?.removeEventListener('resize', syncVisibleViewportHeight);
       viewport?.removeEventListener('scroll', syncVisibleViewportHeight);
       window.removeEventListener('droidpy-native-ime-insets', handleNativeImeInsets);
-      document.documentElement.classList.remove('droidpy-ime-visible');
+      document.removeEventListener('animationend', clearImeSettle);
+      document.documentElement.classList.remove('droidpy-ime-visible', 'droidpy-ime-open-settled', 'droidpy-ime-close-settled');
       document.documentElement.style.removeProperty('--droidpy-ime-inset');
       document.documentElement.style.removeProperty('--droidpy-viewport-height');
     };

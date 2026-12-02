@@ -2148,7 +2148,7 @@ class MainActivity : AppCompatActivity() {
         )
         setContentView(rootContainer)
         var lastDispatchedImeBottomDp = -1f
-        fun dispatchWorkspaceInsets(insets: WindowInsetsCompat) {
+        fun dispatchWorkspaceInsets(insets: WindowInsetsCompat, phase: String = "progress") {
             val density = resources.displayMetrics.density.coerceAtLeast(1f)
             val statusInsets = insets.getInsets(WindowInsetsCompat.Type.statusBars())
             val navigationInsets = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
@@ -2173,13 +2173,13 @@ class MainActivity : AppCompatActivity() {
             // Keep the WebView's CSS viewport synchronized throughout the native
             // keyboard animation. Some Android 11 WebViews do not emit a reliable
             // visualViewport.resize event when the IME overlays the terminal.
-            if (kotlin.math.abs(imeBottomDp - lastDispatchedImeBottomDp) >= 1f) {
+            if (kotlin.math.abs(imeBottomDp - lastDispatchedImeBottomDp) >= 1f || phase == "settled") {
                 lastDispatchedImeBottomDp = imeBottomDp
                 webView.evaluateJavascript(
                     "document.documentElement.style.setProperty('--droidpy-statusbar-inset', '${statusTopDp}px');" +
                         "document.documentElement.style.setProperty('--droidpy-navigationbar-inset', '${navigationBottomDp}px');" +
                         "document.documentElement.style.setProperty('--droidpy-ime-inset', '${imeBottomDp}px');" +
-                        "window.dispatchEvent(new CustomEvent('droidpy-native-ime-insets', { detail: { bottom: ${imeBottomDp} } }));",
+                        "window.dispatchEvent(new CustomEvent('droidpy-native-ime-insets', { detail: { bottom: ${imeBottomDp}, phase: '${phase}', visible: ${imeBottomPx > 0} } }));",
                     null
                 )
             }
@@ -2199,6 +2199,13 @@ class MainActivity : AppCompatActivity() {
                 ): WindowInsetsCompat {
                     dispatchWorkspaceInsets(insets)
                     return insets
+                }
+
+                override fun onEnd(animation: WindowInsetsAnimationCompat) {
+                    // Add a tiny damped settle only after native IME resizing ends.
+                    ViewCompat.getRootWindowInsets(rootContainer)?.let {
+                        dispatchWorkspaceInsets(it, "settled")
+                    }
                 }
             }
         )
