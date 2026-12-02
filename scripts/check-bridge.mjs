@@ -305,6 +305,10 @@ const streamShellStart = androidBuilder.indexOf('private fun streamShellCommand(
 const streamShellEnd = androidBuilder.indexOf('private fun corsHeaders(', streamShellStart);
 assert.ok(streamShellStart >= 0 && streamShellEnd > streamShellStart);
 assert.ok(androidBuilder.includes('"/terminal-stream"'), 'native Compose terminal must use the authenticated PTY stream route');
+assert.ok(
+  androidBuilder.includes('method == "POST" && (path == "/run-stream" || path == "/install-stream" || path == "/shell-stream" || path == "/terminal-stream")'),
+  'native terminal PTY route must be dispatched to the streamed command handler'
+);
 assert.ok(androidBuilder.includes("pty.spawn([sys.argv[1], '-c', sys.argv[2]])"), 'native terminal commands must receive a PTY');
 const nativeStreamShell = androidBuilder.slice(streamShellStart, streamShellEnd);
 assert.ok(nativeStreamShell.includes('Stream client disconnected; continuing process'));
