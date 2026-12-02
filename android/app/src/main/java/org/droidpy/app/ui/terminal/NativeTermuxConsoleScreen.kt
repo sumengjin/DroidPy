@@ -138,7 +138,7 @@ fun NativeTermuxConsoleScreen(
             // Explicitly consume the IME inset. With edge-to-edge enabled, adjustResize
             // alone does not reliably shrink this Compose overlay on Android 11.
             .imePadding()
-            .padding(bottom = if (reserveBottomBar) 58.dp else 0.dp),
+            .padding(bottom = if (reserveBottomBar) 39.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
         // Row 1: terminal identity on the left; execution controls stay at the upper-right.
