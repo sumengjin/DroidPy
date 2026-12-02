@@ -42,7 +42,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.AnnotatedString
@@ -262,7 +261,7 @@ fun NativeTermuxConsoleScreen(
                     imageVector = Icons.Filled.ContentCopy,
                     contentDescription = if (chinese) "複製" else "Copy",
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(20.dp).graphicsLayer(scaleX = -1f)
+                    modifier = Modifier.size(20.dp)
                 )
             }
             TextButton(
