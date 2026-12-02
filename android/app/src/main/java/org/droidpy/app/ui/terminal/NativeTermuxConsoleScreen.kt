@@ -169,8 +169,7 @@ fun NativeTermuxConsoleScreen(
                     maxLines = 1
                 )
             }
-            // Keep the execution controls as one right-anchored pair:
-            // Pause/Resume occupies the left slot; Run/Stop always occupies the far-right slot.
+            // Pause/Resume is a separate left-side icon; Run/Stop shares one far-right button.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -192,43 +191,35 @@ fun NativeTermuxConsoleScreen(
                             modifier = Modifier.size(20.dp)
                         )
                     }
-                    TextButton(
-                        onClick = controller::stop,
-                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
-                        modifier = Modifier.height(36.dp)
+                }
+
+                // A single button changes action, icon and label with the running state.
+                TextButton(
+                    onClick = {
+                        if (state.running) controller.stop() else onRun()
+                    },
+                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
+                    modifier = Modifier.height(36.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Stop,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(if (chinese) "停止" else "Stop", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                } else {
-                    // Pause/Resume is intentionally absent while no script is running.
-                    TextButton(
-                        onClick = onRun,
-                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
-                        modifier = Modifier.height(36.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.PlayArrow,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(if (chinese) "執行" else "Run", style = MaterialTheme.typography.labelMedium)
-                        }
+                        Icon(
+                            imageVector = if (state.running) Icons.Filled.Stop else Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            tint = if (state.running) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            if (state.running) {
+                                if (chinese) "停止" else "Stop"
+                            } else {
+                                if (chinese) "執行" else "Run"
+                            },
+                            color = if (state.running) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.labelMedium
+                        )
                     }
                 }
             }
