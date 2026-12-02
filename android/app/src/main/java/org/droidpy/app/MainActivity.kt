@@ -1955,7 +1955,7 @@ class MainActivity : AppCompatActivity() {
                             nativeWorkspaceNavigation.profile == WorkspaceProfile.PHONE_SINGLE &&
                                 nativeWorkspaceNavigation.overlay == WorkspaceOverlay.NONE &&
                                 !nativeSettingsOpen.value &&
-                                nativeWorkspaceNavigationReady.value
+                                nativeWorkspaceNavigationReady.value && !nativeImeVisible.value
                         if (nativePhoneNavigationVisible) {
                             NativePhoneNavigationBar(
                                 activeDestination = nativeWorkspaceNavigation.phoneDestination,
