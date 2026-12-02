@@ -43,6 +43,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.SolidColor
@@ -52,6 +53,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.droidpy.app.ui.theme.workspaceSurfaceColor
 
@@ -362,10 +365,11 @@ private fun TerminalUtilityButton(
             .size(36.dp)
             .clip(RoundedCornerShape(11.dp))
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f))
-            .clickable(enabled = enabled, onClick = onClick)
-            .then(if (enabled) Modifier else Modifier),
+            .alpha(if (enabled) 1f else 0.38f)
+            .semantics { this.contentDescription = contentDescription }
+            .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Box(modifier = Modifier) { icon() }
+        icon()
     }
 }
