@@ -72,7 +72,7 @@ assert.ok(nativeTermuxConsole.includes('workspaceSurfaceColor(') && nativeTermux
 assert.ok(!nativeTermuxConsole.includes('.imePadding()'), 'Native terminal must not double-apply IME insets when the Activity uses adjustResize');
 assert.ok(activity.includes('droidpy-native-terminal-atmosphere-only') && activity.includes('setBackgroundColor(Color.TRANSPARENT)'), 'Native terminal must preserve the live WebView 3D atmosphere underneath its transparent Compose layer');
 assert.ok(activity.includes('workspaceTransparency = nativeSettingsPreferences.value.workspaceTransparency') && activity.includes('enable3dBg = nativeSettingsPreferences.value.enable3dBg'), 'Native terminal must receive the current shared transparency and 3D settings');
-assert.ok(activity.includes('factory = { webView }'));
+assert.ok(activity.includes('factory = {') && activity.includes('webView.apply { setBackgroundColor(Color.TRANSPARENT) }'), 'The primary WebView must remain hosted by Compose and expose its 3D scene through a transparent native surface');
 assert.ok(!activity.includes('rootContainer.addView(webView'), 'Primary WebView must be hosted by Compose, not attached beside it');
 assert.ok(activity.includes('EmbeddedTermuxBridge'));
 assert.ok(activity.includes('@Synchronized\n    private fun getSharedDiagnosticLogUri'), 'Shared MediaStore log creation must be serialized to avoid duplicate-name races');
