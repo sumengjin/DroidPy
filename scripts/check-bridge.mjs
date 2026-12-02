@@ -301,9 +301,11 @@ const sdcardReadEnd = androidBuilder.indexOf('method == "POST" && path == "/sdca
 assert.ok(sdcardReadStart >= 0 && sdcardReadEnd > sdcardReadStart);
 const sdcardRead = androidBuilder.slice(sdcardReadStart, sdcardReadEnd);
 assert.ok(sdcardRead.includes('target.readBytes()') && sdcardRead.includes('fileWriteDiagnostic(sourceBytes)'), 'external file reads must record a content fingerprint before the editor receives them');
-const streamShellStart = androidBuilder.indexOf('private fun streamShellCommand(out: OutputStream, command: String, beforeStart: (() -> Unit)? = null) {');
+const streamShellStart = androidBuilder.indexOf('private fun streamShellCommand(');
 const streamShellEnd = androidBuilder.indexOf('private fun corsHeaders(', streamShellStart);
 assert.ok(streamShellStart >= 0 && streamShellEnd > streamShellStart);
+assert.ok(androidBuilder.includes('"/terminal-stream"'), 'native Compose terminal must use the authenticated PTY stream route');
+assert.ok(androidBuilder.includes("pty.spawn([sys.argv[1], '-c', sys.argv[2]])"), 'native terminal commands must receive a PTY');
 const nativeStreamShell = androidBuilder.slice(streamShellStart, streamShellEnd);
 assert.ok(nativeStreamShell.includes('Stream client disconnected; continuing process'));
 assert.ok(!nativeStreamShell.includes('proc.destroyForcibly()'), 'a dropped output socket must not kill the Python child');
