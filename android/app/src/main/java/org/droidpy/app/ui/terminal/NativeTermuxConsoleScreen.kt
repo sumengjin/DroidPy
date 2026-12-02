@@ -59,7 +59,7 @@ fun NativeTermuxConsoleScreen(
         workspaceTransparency,
         enable3dBg
     )
-    val prompt = if (state.running) "› " else "$ "
+    val prompt = if (state.running) "› " else "\\$ "
     val terminalText = state.output + prompt + input
     val terminalFieldValue = TextFieldValue(
         text = terminalText,
