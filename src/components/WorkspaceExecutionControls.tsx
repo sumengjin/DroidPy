@@ -69,11 +69,11 @@ export function WorkspaceExecutionControls({
   onRun,
 }: WorkspaceExecutionControlsProps) {
   const isPhone = variant === 'phone';
-  const buttonSize = isPhone ? 'h-[44px] min-h-[44px] px-2' : 'h-[40px] min-h-[40px] px-2';
+  const buttonSize = 'h-[40px] min-h-[40px] px-2';
   const compactText = 'text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap';
 
   return (
-    <div data-native-tablet-execution-controls="true" className="relative z-30 flex items-center gap-1.5 shrink-0 overflow-visible">
+    <div data-native-tablet-execution-controls="true" className={`relative z-30 flex items-center gap-1.5 shrink-0 overflow-visible ${isPhone ? "" : "translate-y-[2px]"}`}>
       {pendingInput && (
         <button style={borderlessButtonStyle} type="button" onClick={onCancelInput} className={`dp-execution-control ${buttonSize} text-red-600 dark:text-red-400 ${compactText}`}>
           <Square className="w-3.5 h-3.5 fill-current" />
