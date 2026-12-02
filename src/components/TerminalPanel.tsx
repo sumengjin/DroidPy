@@ -214,9 +214,25 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
 
   useEffect(() => {
     if (pendingInputPrompt !== null || inputSessionActive) {
-      inputRef.current?.focus();
+      inputRef.current?.focus({ preventScroll: true });
     }
   }, [pendingInputPrompt, inputSessionActive]);
+
+  // Termux input() prompts arrive as an unfinished stdout line, commonly
+  // ending in ":" or "?". Focus stdin as soon as that prompt is rendered so
+  // Android opens the keyboard and input is not sent as a new shell command.
+  useEffect(() => {
+    if (engine !== 'termux' || status !== 'running') return;
+    const latest = entries[entries.length - 1];
+    if (!latest || latest.type !== 'stdout') return;
+    const promptText = stripAnsi(latest.content).trimEnd();
+    if (!promptText || /[\r\n]$/.test(latest.content) || !/[:：?？]$/.test(promptText)) return;
+    const frame = window.requestAnimationFrame(() => {
+      inputRef.current?.focus({ preventScroll: true });
+      if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [entries, engine, status]);
 
   // Keep the newest output visible when Android's soft keyboard changes the
   // visual viewport, without pulling users away from older output they are reading.
