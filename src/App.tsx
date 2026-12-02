@@ -2412,6 +2412,9 @@ export default function App() {
         case 'run':
           void handleRunCode();
           break;
+        case 'logs':
+          setShowLogsModal(true);
+          break;
         case 'stop':
           void handleStopTermux('tablet-header');
           break;
