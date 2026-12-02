@@ -37,9 +37,17 @@ const {
   deleteScriptBackup,
   listScriptBackups,
   parseScriptBackupJson,
+  readScriptBackupsStrict,
 } = await import(moduleUrl);
 
 const key = 'droidpy_script_backups_v1';
+
+// Keep creation timestamps distinct so newest-first ordering is deterministic
+// even when the test runner executes both backups within one millisecond.
+const originalDateNow = Date.now;
+let testClock = 1_800_000_000_000;
+Date.now = () => testClock++;
+assert.deepEqual(readScriptBackupsStrict(), { status: 'missing', backups: [] });
 const files = [{ id: 'file-1', name: 'main.py', content: 'print("safe")', updatedAt: 100 }];
 const first = createScriptBackup(files, 'First');
 const second = createScriptBackup([{ ...files[0], content: 'print("second")' }], 'Second');
@@ -57,9 +65,14 @@ storage.setItem(key, '{broken json');
 assert.throws(() => createScriptBackup(files, 'Must not overwrite corruption'), /DROIDPY_BACKUP_STORE_CORRUPT/);
 assert.equal(storage.getItem(key), '{broken json');
 assert.deepEqual(listScriptBackups(), []);
+assert.deepEqual(readScriptBackupsStrict(), { status: 'invalid', reason: 'corrupt' });
+assert.equal(storage.getItem(key), '{broken json');
 
 // Import creates a new durable snapshot while retaining existing snapshots.
 storage.setItem(key, JSON.stringify([first, second]));
+const strictRead = readScriptBackupsStrict();
+assert.equal(strictRead.status, 'valid');
+if (strictRead.status === 'valid') assert.deepEqual(strictRead.backups.map((item) => item.id), [second.id, first.id]);
 const imported = parseScriptBackupJson(JSON.stringify({
   format: 'droidpy-script-backup-v1',
   snapshot: {
@@ -86,4 +99,5 @@ assert.ok(restoreHandler.indexOf('createScriptBackup(') < restoreHandler.indexOf
 assert.ok(restoreHandler.includes("showToast(t('bak_restore_blocked'))"));
 assert.ok(restoreHandler.includes('return;'));
 
+Date.now = originalDateNow;
 console.log('Script backup quota, corruption, import/delete and pre-restore rollback checks passed.');

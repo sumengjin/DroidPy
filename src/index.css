@@ -215,6 +215,13 @@
 
   /* Theme canvas colors stay opaque; workspace glass is controlled separately by the 3D transparency slider. */
   html[data-theme] {
+    /* Semantic status colors inherit the active palette instead of hard-coded green/amber. */
+    --ide-status-ready: var(--ide-accent-text);
+    --ide-status-ready-bg: var(--ide-accent-soft);
+    --ide-status-missing: var(--ide-text-muted);
+    --ide-status-missing-bg: color-mix(in srgb, var(--ide-text-muted) 12%, transparent);
+    --ide-status-pending: var(--ide-text-muted);
+    --ide-status-pending-bg: color-mix(in srgb, var(--ide-text-muted) 8%, transparent);
     /* One thin, full-screen paper layer over the live 3D glass environment. */
     --ide-sheet-bg: color-mix(in srgb, var(--ide-surface) 82%, transparent);
     --ide-divider-glass: color-mix(in srgb, var(--ide-text) 30%, transparent);
@@ -276,6 +283,37 @@
   box-shadow: none;
 }
 
+/* Execution logs use a true adaptive dialog frame. The backdrop owns the
+   available viewport; the dialog fills that frame instead of relying on vh
+   percentages that can be smaller than Android WebView's measured viewport. */
+.dp-log-backdrop {
+  box-sizing: border-box;
+  height: var(--droidpy-viewport-height, 100vh);
+  padding: 8px;
+  overflow: hidden;
+}
+.dp-log-dialog {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+@media (min-width: 640px) {
+  .dp-log-backdrop {
+    padding: 20px;
+  }
+  .dp-log-dialog {
+    width: min(100%, 1040px);
+    max-width: 1040px;
+  }
+}
+
 .selectable-text,
 .terminal-selectable,
 .terminal-selectable * {
@@ -299,6 +337,13 @@
 .ide-scroll::-webkit-scrollbar {
   width: 6px;
   height: 6px;
+}
+
+/* Keep streamed terminal prompts anchored to the visible end of the output.
+   The app performs explicit prompt scrolling; browser anchoring must not fight it. */
+.terminal-selectable {
+  overflow-anchor: none;
+  scroll-padding-block-end: 12px;
 }
 
 .ide-scroll::-webkit-scrollbar-track {
@@ -338,8 +383,11 @@
   html {
     width: 100%;
     min-width: 0;
-    min-height: 100%;
-    height: 100%;
+    /* Use the exact pixel viewport already measured by App.tsx. Older Android
+       System WebViews may resolve 100dvh to 0px; 100% then collapses the root
+       chain and causes elementFromPoint() to hit only HTML. */
+    height: var(--droidpy-viewport-height, 100vh);
+    min-height: var(--droidpy-viewport-height, 100vh);
     overflow: hidden;
     touch-action: pan-x pan-y;
     -webkit-text-size-adjust: 100%;
@@ -349,8 +397,8 @@
   #root {
     width: 100%;
     min-width: 0;
-    min-height: 100%;
-    height: 100%;
+    height: var(--droidpy-viewport-height, 100vh);
+    min-height: var(--droidpy-viewport-height, 100vh);
     overflow: hidden;
   }
 
@@ -371,6 +419,61 @@
 
 /* Compact translucent phone workspace dock. Keep the Android gesture area
    transparent and reserve it through the existing pb-safe utility. */
+/* The native phone dock is an overlay above the WebView. Keep the editor's
+   symbol row and the terminal's stdin row fully in the usable area above it. */
+html.droidpy-native-phone-navigation-active main[data-legacy-workspace-content="true"] {
+  padding-bottom: calc(58px + var(--droidpy-navigationbar-inset, 0px)) !important;
+}
+
+/* The IME covers the native dock on Android 11; release its 58dp reserved
+   space so the terminal reaches the actual keyboard edge without a dead gap. */
+html.droidpy-native-phone-navigation-active.droidpy-ime-visible main[data-legacy-workspace-content="true"] {
+  padding-bottom: var(--droidpy-navigationbar-inset, 0px) !important;
+}
+
+/* A restrained jelly settle runs only after native IME resizing completes. */
+@keyframes droidpy-ime-jelly-settle {
+  0% { transform: translateY(0) scaleY(1); }
+  38% { transform: translateY(-2px) scaleY(1.003); }
+  72% { transform: translateY(1px) scaleY(0.999); }
+  100% { transform: translateY(0) scaleY(1); }
+}
+
+html.droidpy-ime-open-settled .terminal-console-surface,
+html.droidpy-ime-close-settled .terminal-console-surface {
+  transform-origin: bottom center;
+  animation: droidpy-ime-jelly-settle 360ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.droidpy-ime-open-settled .terminal-console-surface,
+  html.droidpy-ime-close-settled .terminal-console-surface {
+    animation: none !important;
+  }
+}
+
+/* Native tablet execution controls share the Compose toolbar's 48dp row.
+   The legacy header wrapper is intentionally not hidden: it now contains only
+   the execution state-machine controls when native tablet chrome is active. */
+html.droidpy-native-toolbar-active [data-native-tablet-execution-header="true"] {
+  height: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  pointer-events: none !important;
+}
+
+html.droidpy-native-toolbar-active [data-native-tablet-execution-controls="true"] {
+  position: fixed !important;
+  top: calc(var(--droidpy-statusbar-inset, 0px) + 4px) !important;
+  right: 152px !important;
+  z-index: 1000 !important;
+  height: 40px !important;
+  display: flex !important;
+  align-items: center !important;
+  pointer-events: auto !important;
+}
+
 .dp-phone-navigation {
   box-sizing: border-box;
   align-items: stretch;
@@ -417,6 +520,7 @@
 
 .dp-nav-item {
   border: 0;
+  background: transparent;
   color: var(--ide-text-muted);
   background: transparent;
   transition: color var(--dp-motion-fast) ease;
@@ -465,7 +569,7 @@
 
 
 .dp-icon-button {
-  border: 1px solid transparent;
+  border: 0;
   background: transparent;
   color: var(--ide-text-muted);
   transition: color 160ms ease;
@@ -702,19 +806,8 @@ button.dp-execution-control::after {
 .cm-editor .cm-panels,
 .cm-editor .cm-panels-top,
 .cm-editor .cm-panels-bottom,
-:is(.cm-panels-top, .cm-panels-bottom) .cm-search {
-  color: var(--ide-text) !important;
-}
-
-.cm-editor .cm-panels {
-  background: color-mix(in srgb, var(--ide-surface) 86%, transparent) !important;
-  border-color: color-mix(in srgb, var(--ide-border) 78%, transparent) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(1.18);
-  backdrop-filter: blur(18px) saturate(1.18);
-}
-
-/* Keep CodeMirror's search panel in its native DOM parent and use the
-   complete editor pane as the positioning reference. */
+/* Keep CodeMirror's native panel mounted, but center it against the complete
+   editor pane. Both top and bottom panel hosts use the same full-pane frame. */
 .dp-code-editor-container {
   position: relative !important;
   min-width: 0;
@@ -729,8 +822,6 @@ button.dp-execution-control::after {
   min-height: 0 !important;
 }
 
-/* CodeMirror may mount search in either the top or bottom panel host.
-   Cover the entire editor pane in both cases so the dialog always centers. */
 .dp-code-editor-container .cm-editor > .cm-panels-top,
 .dp-code-editor-container .cm-editor > .cm-panels-bottom {
   position: absolute !important;
@@ -738,24 +829,27 @@ button.dp-execution-control::after {
   display: grid !important;
   place-items: center !important;
   box-sizing: border-box !important;
-  padding: 16px !important;
+  padding: 12px !important;
   background: transparent !important;
   border: 0 !important;
   pointer-events: none !important;
-  z-index: 100000 !important;
+  z-index: 40 !important;
 }
 
+/* Keep search and replace controls in deliberate, predictable groups:
+   search field → navigation actions → matching options → replace field → replace actions. */
 :is(.cm-panels-top, .cm-panels-bottom) .cm-search {
   position: relative !important;
   inset: auto !important;
   z-index: 1 !important;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: center;
-  gap: 7px;
+  row-gap: 8px;
+  column-gap: 14px;
   width: min(420px, 100%);
   max-width: 100%;
-  max-height: 70vh;
+  max-height: calc(var(--droidpy-viewport-height, 100vh) - 32px);
   overflow-y: auto;
   box-sizing: border-box;
   padding: 12px;
@@ -763,14 +857,65 @@ button.dp-execution-control::after {
   background: color-mix(in srgb, var(--ide-surface) 94%, transparent) !important;
   border: 1px solid color-mix(in srgb, var(--ide-border) 82%, transparent) !important;
   border-radius: 20px !important;
-  box-shadow:
-    0 0 0 100vmax rgba(8, 13, 24, 0.54),
-    0 24px 72px rgba(0, 0, 0, 0.28) !important;
+  box-shadow: 0 12px 36px rgba(8, 13, 24, 0.22) !important;
   -webkit-backdrop-filter: blur(24px) saturate(1.22);
   backdrop-filter: blur(24px) saturate(1.22);
   transform: none;
   pointer-events: auto;
   animation: dp-search-dialog-in 160ms ease-out both;
+}
+
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > input[name="search"],
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > input[name="replace"] {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+}
+
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > input[name="search"] {
+  grid-row: 1;
+}
+
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > button[name="next"],
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > button[name="prev"],
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > button[name="select"] {
+  grid-row: 2;
+  width: 100%;
+}
+
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > label {
+  grid-row: 3;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 30px;
+  margin: 0;
+  line-height: 1.2;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > input[name="replace"] {
+  grid-row: 4;
+}
+
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > button[name="replace"] {
+  grid-row: 5;
+  grid-column: 1;
+  width: 100%;
+}
+
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > button[name="replaceAll"] {
+  grid-row: 5;
+  grid-column: 3;
+  width: 100%;
+}
+
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > br,
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > button[name="close"] {
+  display: none !important;
 }
 
 @keyframes dp-search-dialog-in {
@@ -781,30 +926,19 @@ button.dp-execution-control::after {
 :is(.cm-panels-top, .cm-panels-bottom) .cm-search input:not([type="checkbox"]),
 :is(.cm-panels-top, .cm-panels-bottom) .cm-search .cm-textfield {
   min-width: 0;
-  min-height: 36px;
-  padding: 6px 9px !important;
+  min-height: 38px;
+  padding: 7px 10px !important;
   color: var(--ide-text) !important;
   background: color-mix(in srgb, var(--ide-surface) 92%, transparent) !important;
   border: 1px solid var(--ide-border) !important;
-  border-radius: 10px !important;
+  border-radius: 11px !important;
   outline-color: var(--ide-accent) !important;
+  font: inherit;
 }
 
 :is(.cm-panels-top, .cm-panels-bottom) .cm-search input::placeholder {
   color: var(--ide-text-muted);
   opacity: 0.9;
-}
-
-/* Keep each option's checkbox and Traditional Chinese label on one baseline. */
-:is(.cm-panels-top, .cm-panels-bottom) .cm-search label {
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: flex-start;
-  gap: 7px;
-  min-height: 28px;
-  margin: 0;
-  line-height: 1.25;
-  white-space: nowrap;
 }
 
 :is(.cm-panels-top, .cm-panels-bottom) .cm-search input[type="checkbox"] {
@@ -818,16 +952,19 @@ button.dp-execution-control::after {
   accent-color: var(--ide-accent);
 }
 
-:is(.cm-panels-top, .cm-panels-bottom) .cm-search button,
-:is(.cm-panels-top, .cm-panels-bottom) .cm-search .cm-button {
-  min-height: 36px;
-  padding: 6px 10px !important;
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > button,
+:is(.cm-panels-top, .cm-panels-bottom) .cm-search > .cm-button {
+  min-width: 0;
+  min-height: 38px;
+  padding: 7px 8px !important;
   color: var(--ide-text) !important;
   background: color-mix(in srgb, var(--ide-surface-alt) 88%, transparent) !important;
   border: 1px solid color-mix(in srgb, var(--ide-border) 86%, transparent) !important;
-  border-radius: 10px !important;
+  border-radius: 11px !important;
   font: inherit;
+  font-size: 13px;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 :is(.cm-panels-top, .cm-panels-bottom) .cm-search button:focus-visible,
@@ -838,16 +975,47 @@ button.dp-execution-control::after {
 
 @media (max-width: 640px) {
   :is(.cm-panels-top, .cm-panels-bottom) .cm-search {
-    gap: 6px;
+    gap: 7px;
     width: min(380px, calc(100vw - 48px));
     max-width: calc(100vw - 48px);
-    max-height: 70vh;
+    max-height: min(72vh, calc(var(--droidpy-viewport-height, 100vh) - 32px));
     padding: 10px;
-    border-radius: 16px !important;
+    border-radius: 17px !important;
   }
 
-  :is(.cm-panels-top, .cm-panels-bottom) .cm-search input {
-    flex: 1 1 42%;
+  :is(.cm-panels-top, .cm-panels-bottom) .cm-search > label {
+    font-size: 11px;
+    gap: 4px;
   }
 
+  :is(.cm-panels-top, .cm-panels-bottom) .cm-search > button {
+    padding-inline: 5px !important;
+    font-size: 12px;
+  }
+}
+
+/* The native Compose workspace draws its own divider. The WebView remains
+   mounted underneath for the shared 3D atmosphere and paper surface, but its
+   legacy full-viewport portal guide must not be composited a second time. */
+html.droidpy-native-workspace-active body > [role="separator"][aria-label="調整編輯器與工作區面板大小"] {
+  display: none !important;
+}
+
+/* Native Compose owns the editor/terminal workspace while the legacy WebView
+   remains mounted only as the 3D atmosphere and translucent paper backdrop.
+   Hide the old React chrome and pane content as a whole: leaving those layers
+   visible underneath transparent Compose surfaces can expose duplicate edge
+   strokes at the top and bottom of the native workspace. */
+html.droidpy-native-workspace-active [data-legacy-workspace-chrome="true"],
+html.droidpy-native-workspace-active [data-legacy-workspace-content="true"] {
+  display: none !important;
+}
+
+
+/* If Android/WebView leaves part of the terminal behind the IME, reserve
+   exactly the measured overlap inside the terminal pane. This keeps the stdin
+   row above the keyboard on phones and inside the terminal half on tablets. */
+.terminal-console-surface {
+  box-sizing: border-box;
+  padding-bottom: var(--terminal-ime-overlap, 0px) !important;
 }

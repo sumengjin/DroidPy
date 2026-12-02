@@ -181,6 +181,7 @@ export const TermuxIntegrationPanel: React.FC<TermuxIntegrationPanelProps> = ({
 
   const isConnected = connectionState === 'connected';
   const isChecking = connectionState === 'checking';
+  const pythonState = healthInfo?.hasPython === true && healthInfo?.hasStoragePermission !== false ? 'ready' : healthInfo?.hasPython === false || healthInfo?.hasStoragePermission === false ? 'missing' : 'unknown';
   const isAll = visibleSection === 'all';
   const showConn = isAll || visibleSection === 'conn';
   const showBridge = isAll || visibleSection === 'bridge';
@@ -345,10 +346,26 @@ export const TermuxIntegrationPanel: React.FC<TermuxIntegrationPanelProps> = ({
 
           {healthInfo && isConnected && (
             <div className="selectable-text rounded-xl bg-[var(--ide-bg)] border border-[var(--ide-border)] p-3 text-xs space-y-1 font-mono tabular-nums min-w-0">
-              <div className="text-[var(--ide-accent-text)] font-sans font-medium">
-                {healthInfo.embedded ? t('tmx_env_embedded') : t('tmx_env_external')}
-                <span aria-hidden="true"> · </span>
-                {healthInfo.hasPython === false ? t('tmx_py_missing') : t('tmx_py_ready')}
+              <div className="flex flex-wrap items-center gap-2 font-sans min-w-0">
+                <span className="text-[11px] font-medium text-[var(--ide-text-muted)]">
+                  {healthInfo.embedded ? t('tmx_env_embedded') : t('tmx_env_external')}
+                </span>
+                <span className={`inline-flex min-h-6 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold leading-none ${
+                  pythonState === 'ready'
+                    ? 'text-[var(--ide-status-ready)] bg-[var(--ide-status-ready-bg)]'
+                    : pythonState === 'missing'
+                    ? 'text-[var(--ide-status-missing)] bg-[var(--ide-status-missing-bg)]'
+                    : 'text-[var(--ide-status-pending)] bg-[var(--ide-status-pending-bg)]'
+                }`}>
+                  <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${
+                    pythonState === 'ready'
+                      ? 'bg-[var(--ide-status-ready)]'
+                      : pythonState === 'missing'
+                      ? 'bg-[var(--ide-status-missing)]'
+                      : 'bg-[var(--ide-status-pending)]'
+                  }`} />
+                  {pythonState === 'ready' ? t('tmx_py_ready') : pythonState === 'missing' ? t('tmx_py_missing') : t('tmx_py_unknown')}
+                </span>
               </div>
               <div className="break-words">Python : {healthInfo.pythonVersion} ({healthInfo.arch})</div>
               <div>Clang  : {healthInfo.hasClang ? t('tmx_ready') : t('tmx_not_installed')}</div>

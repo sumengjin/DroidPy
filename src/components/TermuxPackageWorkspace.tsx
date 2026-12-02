@@ -76,14 +76,14 @@ export const TermuxPackageWorkspace: React.FC<TermuxPackageWorkspaceProps> = ({
     return fuzzyMatchPackages(query, termuxCatalogItems, { runtime: 'all', limit: 6 });
   }, [pkgTarget, termuxCatalogItems]);
   const termuxNameHint = useMemo(() => {
-    const key = pkgTarget.trim().toLowerCase();
+    const key = pkgTarget.trim().toLowerCase().replace(/[-_.]+/g, '-');
     return key ? TERMUX_PKG_NAME_HINTS[key] ?? null : null;
   }, [pkgTarget]);
 
   const handleInstallSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     const clean = pkgTarget.trim();
-    if (!clean || busyAction || termuxRunning || upgradingTermux) return;
+    if (!clean || termuxNameHint?.installable === false || busyAction || termuxRunning || upgradingTermux) return;
     setBusyAction(`install:${clean}`);
     try {
       await onInstallInTermux(installMode, clean);
@@ -93,8 +93,8 @@ export const TermuxPackageWorkspace: React.FC<TermuxPackageWorkspaceProps> = ({
     }
   };
 
-  const handleQuickInstall = async (mode: 'pkg' | 'pip', target: string) => {
-    if (busyAction || termuxRunning || upgradingTermux) return;
+  const handleQuickInstall = async (mode: 'pkg' | 'pip', target: string, installable = true) => {
+    if (!installable || busyAction || termuxRunning || upgradingTermux) return;
     setBusyAction(`install:${target}`);
     try {
       await onInstallInTermux(mode, target);
@@ -219,7 +219,7 @@ export const TermuxPackageWorkspace: React.FC<TermuxPackageWorkspaceProps> = ({
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="submit"
-                disabled={!pkgTarget.trim() || !!busyAction || termuxRunning || upgradingTermux}
+                disabled={!pkgTarget.trim() || termuxNameHint?.installable === false || !!busyAction || termuxRunning || upgradingTermux}
                 className="min-h-[44px] px-4 rounded-xl bg-[var(--ide-accent)] hover:bg-[var(--ide-accent-hover)] text-white text-sm font-medium disabled:opacity-40 flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
               >
                 {(busyAction?.startsWith('install:') || activeTermuxTask?.startsWith('install:')) ? (
@@ -227,7 +227,7 @@ export const TermuxPackageWorkspace: React.FC<TermuxPackageWorkspaceProps> = ({
                 ) : (
                   <Download className="w-4 h-4" />
                 )}
-                <span>{t('tmx_install_btn')}</span>
+                <span>{termuxNameHint?.installable === false ? t('pkg_not_supported') : t('tmx_install_btn')}</span>
               </button>
               {onUninstallInTermux && (
                 <button
@@ -256,11 +256,11 @@ export const TermuxPackageWorkspace: React.FC<TermuxPackageWorkspaceProps> = ({
               </div>
               <button
                 type="button"
-                disabled={!!busyAction || termuxRunning || upgradingTermux}
-                onClick={() => void handleQuickInstall(termuxNameHint.suggestedMode, termuxNameHint.suggestedTarget)}
+                disabled={termuxNameHint.installable === false || !!busyAction || termuxRunning || upgradingTermux}
+                onClick={() => void handleQuickInstall(termuxNameHint.suggestedMode, termuxNameHint.suggestedTarget, termuxNameHint.installable !== false)}
                 className="min-h-[44px] px-3 rounded-lg bg-[var(--ide-accent)] hover:bg-[var(--ide-accent-hover)] text-white text-xs font-semibold shrink-0 max-w-full text-center transition-colors"
               >
-                {t('pkg_termux_hint_btn', { target: termuxNameHint.suggestedTarget })}
+                {termuxNameHint.installable === false ? t('pkg_not_supported') : t('pkg_termux_hint_btn', { target: termuxNameHint.suggestedTarget })}
               </button>
             </div>
           )}
@@ -304,12 +304,12 @@ export const TermuxPackageWorkspace: React.FC<TermuxPackageWorkspaceProps> = ({
                     </button>
                     <button
                       type="button"
-                      disabled={!!busyAction || termuxRunning || upgradingTermux}
-                      onClick={() => void handleQuickInstall(tmx.mode, tmx.targetName)}
+                      disabled={tmx.installable === false || !!busyAction || termuxRunning || upgradingTermux}
+                      onClick={() => void handleQuickInstall(tmx.mode, tmx.targetName, tmx.installable !== false)}
                       className="min-h-[44px] px-3 rounded-lg bg-[var(--ide-accent)] hover:bg-[var(--ide-accent-hover)] disabled:opacity-40 text-white text-xs font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
                     >
                       {isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-                      <span>{t('pkg_install_short')}</span>
+                      <span>{tmx.installable === false ? t('pkg_not_supported') : t('pkg_install_short')}</span>
                     </button>
                   </div>
                 );
@@ -443,8 +443,8 @@ export const TermuxPackageWorkspace: React.FC<TermuxPackageWorkspaceProps> = ({
                     {!alreadyInstalled && (
                       <button
                         type="button"
-                        disabled={!!busyAction || termuxRunning || upgradingTermux}
-                        onClick={() => void handleQuickInstall(tmx.mode, tmx.targetName)}
+                        disabled={tmx.installable === false || !!busyAction || termuxRunning || upgradingTermux}
+                        onClick={() => void handleQuickInstall(tmx.mode, tmx.targetName, tmx.installable !== false)}
                         className="min-h-[44px] px-3 rounded-lg bg-[var(--ide-accent)] hover:bg-[var(--ide-accent-hover)] text-white text-[11px] font-medium whitespace-nowrap inline-flex items-center gap-1 disabled:opacity-40"
                       >
                         {isBusyInstall ? (
@@ -452,7 +452,7 @@ export const TermuxPackageWorkspace: React.FC<TermuxPackageWorkspaceProps> = ({
                         ) : (
                           <Download className="w-3 h-3" />
                         )}
-                        <span>{t('pkg_install_short')}</span>
+                        <span>{tmx.installable === false ? t('pkg_not_supported') : t('pkg_install_short')}</span>
                       </button>
                     )}
                   </div>

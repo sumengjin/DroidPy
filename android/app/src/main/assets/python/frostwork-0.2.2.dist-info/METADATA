@@ -1,5 +1,5 @@
 Metadata-Version: 2.1
 Name: frostwork
-Version: 0.2.2
-Summary: DroidPy pure-Python Android compatibility implementation of Frostwork navigation and common extraction APIs
+Version: 0.2.2+android
+Summary: DroidPy pure-Python compatibility layer for the w3lib 2.6 Frostwork API
 License: Apache-2.0

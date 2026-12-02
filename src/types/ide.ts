@@ -7,6 +7,8 @@ export interface PythonFile {
   content: string;
   updatedAt: number;
   externalPath?: string;
+  /** Relative path inside an imported project; name remains the visible file name. */
+  relativePath?: string;
 }
 
 export type TerminalEntryType =
@@ -103,6 +105,7 @@ export interface TermuxHealthInfo {
   workspaceDir: string;
   embedded?: boolean;
   hasPython?: boolean;
+  hasStoragePermission?: boolean;
   installedPipPackages?: string[];
   installedPkgPackages?: string[];
 }
@@ -194,7 +197,18 @@ export interface DroidPyNativeBridge {
   getBridgeEndpoint?: () => string;
   downloadAndInstallApk?: (apkUrl: string, fileName: string) => void;
   readPersistedState?: () => string;
-  writePersistedState?: (json: string) => void;
+  readScriptBackups?: () => string;
+  writeScriptBackups?: (json: string) => boolean;
+  createScriptBackup?: (filesJson: string, label: string, reason: 'manual' | 'pre-restore' | 'import', createdAtMillis: number) => string;
+  deleteScriptBackup?: (id: string) => string;
+  importScriptBackup?: (rawJson: string, importedAtMillis: number) => string;
+  exportScriptBackup?: (id: string, exportedAtMillis: number) => string;
+  writePersistedState?: (json: string) => boolean;
+  syncNativeWorkspaceSnapshot?: (json: string) => boolean;
+  persistNativeWorkspaceSnapshot?: (json: string) => boolean;
+  mutateNativeWorkspaceFile?: (operation: 'create' | 'rename' | 'delete', fileId: string, name: string, content: string, sourceJson: string) => string;
+  completeNativeEditorSave?: (requestId: string, status: string, savedAtMillis: number) => void;
+  completeNativeWorkspaceFileSelection?: (requestId: string, success: boolean, selectedFileId: string) => void;
   getInternalStoragePath?: () => string;
   hasStoragePermission?: () => boolean;
   requestStoragePermission?: () => void;
@@ -202,6 +216,13 @@ export interface DroidPyNativeBridge {
   closeCrawlerBrowser?: () => void;
   saveBase64File?: (base64Data: string, fileName: string, mimeType: string) => void;
   copyToClipboard?: (text: string) => boolean;
+  syncWorkspaceNavigation?: (profile: string, phoneDestination: string, tabletDestination: string, overlay: string, splitEnabled: boolean) => string;
+  getWorkspaceNavigationState?: () => string;
+  handleWorkspaceBack?: () => string;
+  openNativeSettings?: (settingsJson: string) => void;
+  openNativeWorkspaceEditor?: () => void;
+  requestCreatePythonFile?: () => void;
+  runNativeScript?: (entry: string, filesJson: string) => boolean;
 }
 
 declare global {

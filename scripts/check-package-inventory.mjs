@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [source, bridgeSource, catalogSource, exportSource, panelSource, terminalSource, appSource, fileExplorerSource, settingsWorkspaceSource, i18nSource, crawlerSessionSource, frostworkSource, frostworkMetadata] = await Promise.all([
-  readFile(new URL('../src/services/androidApkBuilder.ts', import.meta.url), 'utf8'),
+const [source, bridgeSource, catalogSource, exportSource, panelSource, terminalSource, appSource, fileExplorerSource, settingsWorkspaceSource, i18nSource, crawlerSessionSource, frostworkSource, frostworkEncodingSource, frostworkMetadata] = await Promise.all([
+  Promise.all([
+    readFile(new URL('../android/app/src/main/java/org/droidpy/app/MainActivity.kt', import.meta.url), 'utf8'),
+    readFile(new URL('../android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt', import.meta.url), 'utf8'),
+  ]).then(([mainActivity, termuxBridge]) => `${mainActivity}\n${termuxBridge}`),
   readFile(new URL('../src/services/termuxBridge.ts', import.meta.url), 'utf8'),
   readFile(new URL('../src/data/packageCatalog.ts', import.meta.url), 'utf8'),
   readFile(new URL('../src/components/ToolsAndPackages.tsx', import.meta.url), 'utf8'),
@@ -14,6 +17,7 @@ const [source, bridgeSource, catalogSource, exportSource, panelSource, terminalS
   readFile(new URL('../src/services/i18n.tsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/utils/crawlerSession.ts', import.meta.url), 'utf8'),
   readFile(new URL('../android/app/src/main/assets/python/frostwork/__init__.py', import.meta.url), 'utf8'),
+  readFile(new URL('../android/app/src/main/assets/python/frostwork/encoding.py', import.meta.url), 'utf8'),
   readFile(new URL('../android/app/src/main/assets/python/frostwork-0.2.2.dist-info/METADATA', import.meta.url), 'utf8'),
  ]);
 const themeCssSource = await readFile(new URL('../src/index.css', import.meta.url), 'utf8');
@@ -40,11 +44,17 @@ assert.ok(executionLogModalSource.includes('const requestId = ++nativeRequestIdR
 
 const catalogItems = catalogSource.split(/\n  \{\n    id: '/).slice(1);
 assert.ok(catalogItems.length >= 70, 'package catalog should retain its complete inventory');
-const themeCardNamesBlock = exportSource.match(/const THEME_CARD_NAMES:[\s\S]*?\n};/)?.[0];
-assert.ok(themeCardNamesBlock, 'theme selector must define compact card labels');
-const themeCardLabels = [...themeCardNamesBlock.matchAll(/'zh-TW': '([^']+)'/g)].map((match) => match[1]);
-assert.equal(themeCardLabels.length, 14, 'all 14 built-in themes must have a card label');
-assert.ok(themeCardLabels.every((label) => [...label].length === 4), 'Traditional Chinese theme card labels must be exactly four characters');
+const localizedThemeNamesBlock = i18nSource.match(/const THEME_I18N:[\s\S]*?= \{([\s\S]*?)\n\};/)?.[1];
+assert.ok(localizedThemeNamesBlock, 'all theme cards must use the shared localized theme-name catalog');
+assert.doesNotMatch(exportSource, /THEME_CARD_NAMES/, 'theme cards must not maintain a duplicate label catalog');
+assert.match(exportSource, /const localized = getLocalizedThemeText\(themeItem\.id, locale\)/, 'theme cards must read names from the shared localized catalog');
+assert.match(exportSource, /const cardName = localized\.name/, 'theme card labels must use the shared localized name');
+for (const locale of ['zh-TW', 'zh-CN']) {
+  const localePattern = new RegExp("'" + locale + "':\\s*\\{\\s*name:\\s*'([^']+)'", 'g');
+  const themeCardLabels = [...i18nSource.matchAll(localePattern)].map((match) => match[1]);
+  assert.equal(themeCardLabels.length, 14, locale + ' must define a label for all 14 built-in themes');
+  assert.ok(themeCardLabels.every((label) => [...label].length === 4), locale + ' theme names must all be exactly four characters');
+}
 
 // Verify readable foreground colors against every built-in theme background (WCAG AA).
 const themeBlocks = [...themeCssSource.matchAll(/(?:^|\n)\s*(?::root,\s*html\[data-theme="light"\]|html\[data-theme="[^"]+"\])\s*\{([^}]+)\}/g)];
@@ -76,7 +86,10 @@ assert.match(frostworkSource, /def navigation\(/, 'pure-Python Frostwork navigat
 assert.match(frostworkSource, /class Page:/, 'pure-Python multi-field extraction API must be bundled');
 assert.match(frostworkSource, /def _css_nodes\(/, 'CSS selector fallback must be bundled');
 assert.match(frostworkSource, /def _xpath_nodes\(/, 'XPath selector fallback must be bundled');
-assert.ok(frostworkMetadata.includes('Name: frostwork') && frostworkMetadata.includes('Version: 0.2.2'));
+for (const api of ['bom_encoding', 'codec_name', 'declared_encoding', 'decode', 'detect_encoding']) {
+  assert.ok(frostworkEncodingSource.includes('def ' + api + '('), 'w3lib 2.6 requires frostwork.encoding.' + api);
+}
+assert.ok(frostworkMetadata.includes('Name: frostwork') && frostworkMetadata.includes('Version: 0.2.2+android'));
 // The crawler browser implementation is deliberately frozen during the workspace redesign.
 assert.match(source, /Pure-Python Frostwork fallback seed warning/);
 assert.match(source, /hasNativeFrostwork/, 'a real upstream Frostwork install must take precedence');
@@ -84,12 +97,13 @@ assert.match(source, /isOurFallbackMetadata/, 'fallback cleanup must not delete 
 assert.match(source, /if \(!fallbackInit\.exists\(\) \|\| isOurFallback\)/, 'custom user modules must never be overwritten');
 
 assert.ok(source.includes('python/frostwork/__init__.py'));
+assert.ok(source.includes('python/frostwork/encoding.py'), 'Android fallback must seed the w3lib 2.6 encoding API');
 
 for (const item of catalogItems) {
   const packageId = item.match(/^([^']+)/)?.[1] || 'unknown';
   assert.match(
     item,
-    /termux:\s*\{\s*mode:\s*'(?:pip|pkg)',\s*targetName:\s*'[^']+'\s*\}/,
+    /termux:\s*\{\s*mode:\s*'(?:pip|pkg)',\s*targetName:\s*'[^']+'(?:,\s*installable:\s*(?:true|false))?\s*\}/,
     `Termux install route must be explicit for catalog package ${packageId}`
   );
 }
@@ -172,6 +186,8 @@ assert.match(themeCssSource, /\.cm-panels-top,[\s\S]*?\.cm-panels-bottom/, 'sear
 assert.match(themeCssSource, /\.dp-code-editor-container \.cm-editor > \.cm-panels-top,[\s\S]*?\.dp-code-editor-container \.cm-editor > \.cm-panels-bottom/, 'search dialog must center in the full editor pane whether CodeMirror mounts at top or bottom');
 assert.match(appSource, /<BookOpen className="w-4 h-4" \/>/, 'phone editor must expose a direct script examples entry');
 assert.equal((appSource.match(/scriptExamplesVisible \? \(/g) || []).length, 2, 'phone and tablet editor panes must host examples without replacing their file tabs');
+assert.match(appSource, /nativeBridge\.mutateNativeWorkspaceFile\(/, 'native workspace mutations must invoke the JavaScript bridge method on its injected receiver');
+assert.doesNotMatch(appSource, /const mutate = window\.DroidPyNative\?\.mutateNativeWorkspaceFile[\s\S]{0,240}?JSON\.parse\(mutate\(/, 'native bridge methods must not be detached before invocation');
 assert.match(appSource, /setScriptExamplesVisible\(true\)/, 'the book shortcut must open examples without navigating to Files');
 assert.doesNotMatch(appSource, /setScriptExamplesVisible\(true\);\s*set(?:MobileTab|TabletPaneTab)\('files'\)/, 'opening examples must not mutate the Files navigation destination');
 assert.match(appSource, /if \(ov\.scriptExamplesVisible\)[\s\S]*?setScriptExamplesVisible\(false\)/, 'Android Back must close the editor-owned examples workspace first');
@@ -195,16 +211,17 @@ assert.match(workspaceHeaderSource, /onNavigate\?\.\(id\)/, 'tablet workspace de
 assert.match(workspaceHeaderSource, /labels\.console[\s\S]*?labels\.files[\s\S]*?labels\.browser/, 'tablet header must expose terminal, files and browser destinations once');
 assert.match(starterExamplesSource, /name: '主程式\.py'[\s\S]*?name: '工具函式\.py'[\s\S]*?name: '感測器波形圖\.py'[\s\S]*?name: '互動式輸入示範\.py'/, 'the four built-in starter scripts must be moved into the examples catalog with Chinese filenames');
 assert.match(starterExamplesSource, /export const DEFAULT_FILES[\s\S]*?name: '未命名\.py'/, 'new workspaces must start with a blank script instead of preloading the four examples');
-assert.match(examplesPanelSource, /STARTER_EXAMPLES[\s\S]*?onSelectFile\(existing\.id\)/, 'existing starter scripts must be selectable from the examples catalog without losing edits');
+assert.match(examplesPanelSource, /STARTER_EXAMPLES[\s\S]*?onOpenExample\(name, template\.code, existing\?\.id \?\? template\.existingFileId\)/, 'existing starter scripts must open in the editor through the shared handler without overwriting their edits');
 assert.match(appSource, /STORAGE_EDITOR_HISTORY_KEY = 'droidpy_editor_history_v1'/, 'editor file history must use its own persisted index');
 assert.match(appSource, /editorHistoryIds\?: string\[\]/, 'native snapshots must preserve editor file history');
 assert.match(appSource, /setEditorHistoryIds\(\(previous\) => \[\.\.\.previous\.filter\(\(id\) => id !== activeFileId\), activeFileId\]\)/, 'opening a file must move it to the front of recent-file history');
 assert.match(appSource, /const projectFiles = useMemo\([\s\S]*?editorHistoryIds[\s\S]*?return \[\.\.\.editorHistoryIds\]\.reverse\(\)/, 'Project Files must show only active and previously opened editor files, newest first');
 assert.equal((appSource.match(/files=\{projectFiles\}/g) || []).length, 2, 'phone and tablet File Explorer must use the editor history projection, not every workspace artifact');
-assert.match(fileExplorerSource, /role="dialog"[\s\S]*?droidpy-create-file-title/, 'new file flow must use an accessible modal dialog');
-assert.match(fileExplorerSource, /onClick=\{\(\) => \{ setNewFileName\(''\); setIsCreating\(true\); \}\}/, 'new file action must open the dialog from the Project Files header');
-assert.ok(fileExplorerSource.includes("if (!/\\.py$/i.test(trimmed))") && fileExplorerSource.includes("trimmed += '.py';"), 'new scripts must automatically receive a .py suffix without duplicating it');
-assert.match(fileExplorerSource, /files_new_hint[\s\S]*?files_name_label[\s\S]*?files_create_confirm/, 'new file dialog must use localized Android-style form labels');
+assert.match(source, /fun requestCreatePythonFile\(\)[\s\S]*?android\.app\.AlertDialog\.Builder/, 'new file flow must open a native Android filename dialog');
+assert.match(source, /safeBase\.endsWith\("\.py", ignoreCase = true\)[\s\S]*?\$safeBase\.py/, 'native file creation must append .py exactly once');
+assert.match(appSource, /handleCreateFile\(fileName, starter\)[\s\S]*?droidpy-create-python-file/, 'native file creation must enter the existing project-file persistence path');
+assert.ok((appSource.match(/<FilePlus2 className=/g) || []).length === 2, 'the native new-file entry must be present in both phone and tablet editor toolbars');
+assert.doesNotMatch(fileExplorerSource, /setIsCreating|droidpy-create-file-title|<Plus/, 'the old Project Files create entry and web dialog must be removed');
 assert.doesNotMatch(fileExplorerSource, /InternalStoragePanel|showDeviceBrowser|瀏覽裝置檔案/, 'Android shared storage browsing must not cover or live inside Project Files');
 assert.match(settingsWorkspaceSource, /id: 'files' as const, label: t\('neg_category_files'\)/, 'the independent file manager must have its own Settings entry');
 assert.match(settingsWorkspaceSource, /initialPath=\{storagePath\}[\s\S]*?basePath="DroidPy"[\s\S]*?onPathChange=\{onStoragePathChange\}/, 'the Settings file manager must start in DroidPy and report session navigation changes');
@@ -262,7 +279,14 @@ assert.match(appSource, /shrink-0 bg-transparent/, 'phone editor controls must n
 assert.match(themeCssSource, /--ide-sheet-bg: color-mix\(in srgb, var\(--ide-surface\) 82%, transparent\)/, 'the single paper surface must be slightly translucent so the 3D glass environment remains visible');
 assert.doesNotMatch(themeCssSource, /--ide-surface:\s*rgba\(|--ide-surface-alt:\s*rgba\(/, '3D atmosphere must not make nested workspace surfaces translucent');
 assert.match(terminalSource, /<div className="flex flex-col h-full bg-transparent text-\[var\(--ide-text\)\] overflow-hidden">/, 'terminal output must not create a second opaque sheet');
-assert.match(terminalSource, /className="terminal-console-surface flex-1 min-h-0 flex flex-col overflow-hidden"[\s\S]*?onClick=\{\(event\) => \{[\s\S]*?inputRef\.current\?\.focus\([\s\S]*?ref=\{scrollRef\}[\s\S]*?className="terminal-input-row/, 'the whole terminal surface must focus its shared input when tapped');
+assert.ok(terminalSource.includes('className="terminal-console-surface flex-1 min-h-0 flex flex-col overflow-hidden"') && terminalSource.includes("focusTerminalInput();") && terminalSource.includes("ref={scrollRef}") && terminalSource.includes('className="terminal-input-row'), 'the whole terminal surface must focus its shared input when tapped');
+assert.ok(terminalSource.includes("const focusTerminalInput = useCallback") && terminalSource.includes("document.activeElement !== input") && terminalSource.includes("input.focus({ preventScroll: true })"), 'terminal auto-focus must not refocus an already active input');
+assert.ok(terminalSource.includes("latest.content.length > 0") && terminalSource.includes("engine === 'termux' && executionBusy && unfinishedTermuxPrompt") && terminalSource.includes("inputPendingRef.current = waitingForInput"), 'unfinished Termux prompts must focus stdin only while the script is active');
+assert.ok(terminalSource.includes("wasWaitingForInput && document.activeElement === inputRef.current") && terminalSource.includes("inputRef.current?.blur()"), 'completed interactive runs must release input focus and dismiss the keyboard');
+assert.ok(terminalSource.includes("window.requestAnimationFrame(() => {") && terminalSource.includes("if (!outputWasAtBottomRef.current && !inputPendingRef.current) return") && terminalSource.includes("if (output) output.scrollTop = output.scrollHeight"), 'keyboard resize must pin the pending prompt and input row into the visible terminal area');
+assert.ok(terminalSource.includes("surface.getBoundingClientRect().bottom - visibleBottom") && terminalSource.includes("--terminal-ime-overlap") && terminalSource.includes("droidpy-native-ime-insets") && terminalSource.includes("measuredHeight < fullViewportHeight - 80"), 'terminal input must use the resized visual viewport without subtracting the IME twice');
+assert.ok(themeCssSource.includes('padding-bottom: var(--terminal-ime-overlap, 0px) !important;'), 'terminal pane must apply measured IME overlap without changing its split layout');
+assert.ok(themeCssSource.includes('.terminal-selectable {') && themeCssSource.includes('overflow-anchor: none;') && themeCssSource.includes('scroll-padding-block-end: 12px;'), 'terminal output must not let browser scroll anchoring fight prompt visibility');
 assert.match(themeCssSource, /\.terminal-console-surface[\s\S]*?border: 1px solid[\s\S]*?border-radius: 10px/, 'the phone and non-split terminal must retain their shared outer frame');
 assert.match(themeCssSource, /\.tablet-split-layout \.terminal-console-surface[\s\S]*?border: 0 !important[\s\S]*?border-radius: 0 !important/, 'only the tablet split terminal must lose its outer frame');
 assert.match(appSource, /<TabletSplitLayout split=\{tabletSplit\}/, 'the tablet split layout must remain isolated from phone layout');
@@ -373,7 +397,8 @@ assert.ok(backHandlerStart >= 0 && backHandlerEnd > backHandlerStart, 'native ba
 const backHandlerSource = appSource.slice(backHandlerStart, backHandlerEnd);
 assert.match(appSource, /const mobileTabRef = useRef<MobileTab>\(mobileTab\);\s*mobileTabRef\.current = mobileTab;/, 'native back handling must read the latest mobile destination without a stale effect closure');
 assert.match(appSource, /const packageReturnTabRef = useRef<MobileTab>\('editor'\);/, 'the package drawer must remember the workspace tab it was opened from');
-assert.match(backHandlerSource, /if \(ov\.settingsWorkspaceOpen\) \{[\s\S]*?if \(window\.__droidpySettingsBack\?\.\(\)\) return true;[\s\S]*?setSettingsWorkspaceOpen\(false\);\s*if \(mobileTabRef\.current === 'packages'\) setMobileTab\(packageReturnTabRef\.current\);\s*return true;/, 'Android back must first respect nested Settings navigation, then restore the originating workspace tab when closing the Settings workspace');
+assert.match(backHandlerSource, /if \(ov\.settingsWorkspaceOpen && window\.__droidpySettingsBack\?\.\(\)\) return true;/, 'Android Back must first respect nested Settings navigation before consulting the native workspace stack');
+assert.match(backHandlerSource, /else if \(ov\.settingsWorkspaceOpen \|\| mobileTabRef\.current === 'packages'\) \{[\s\S]*?setSettingsWorkspaceOpen\(false\);[\s\S]*?if \(mobileTabRef\.current === 'packages'\) setMobileTab\(packageReturnTabRef\.current\);/, 'native CLOSE_OVERLAY must close Settings and restore the originating workspace tab when required');
 assert.match(appSource, /if \(mobileTabRef\.current === 'packages'\) setMobileTab\(packageReturnTabRef\.current\);/, 'closing the package drawer must restore its originating workspace tab');
 
 const tabletHeaderStart = appSource.indexOf('<WorkspaceHeader');
@@ -458,6 +483,7 @@ assert.match(inventory, /waitFor\(8, java\.util\.concurrent\.TimeUnit\.SECONDS\)
 assert.match(inventory, /Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.O/);
 assert.match(inventory, /outputFile\.length\(\) in 1L\.\.\(1024L \* 1024L\)/);
 assert.match(inventory, /DROIDPY_PIP_INVENTORY:/);
+assert.match(source, /\$\{'\$'\}\{PYTHONPATH:-\}/, 'script launch must preserve the native PYTHONPATH using a Kotlin-safe literal dollar');
 assert.match(inventory, /metadataComplete = true/);
 assert.match(source, /PkgInventory\(pkgSet\.sorted\(\), pkgSet\.isNotEmpty\(\)\)/);
 assert.match(source, /site\.addsitedir\(_droidpy_site\)/);
@@ -508,20 +534,31 @@ assert.match(bootstrap, /Detected partial usr\/ data/);
 
 
 assert.match(catalogSource, /id: 'scikit-learn',[\s\S]*?目前沒有已驗證的官方 Termux ARM64／Python 3\.14 預編譯版本/);
+assert.match(catalogSource, /termux: \{ mode: 'pip', targetName: 'scikit-learn', installable: false \}/, 'scikit-learn must be disabled in the web Termux catalog');
+assert.match(catalogSource, /termux: \{ mode: 'pip', targetName: 'curl-cffi', installable: false \}/, 'curl-cffi must be disabled until an Android Rust-compatible build is verified');
+assert.match(catalogSource, /'curl-cffi': \{[\s\S]*?installable: false/, 'the curl-cffi manual install hint must be disabled');
+assert.match(catalogSource, /'sklearn': \{[\s\S]*?installable: false/, 'the sklearn alias must also be blocked from manual Termux installation');
+
+
+assert.match(termuxPackagesSource, /if \(!installable \|\| busyAction/, 'quick installs must refuse catalog entries marked unavailable');
+assert.match(termuxPackagesSource, /termuxNameHint\?\.installable === false/, 'manual installs must also reject a known unsupported Termux package');
+assert.match(termuxPackagesSource, /pkg_not_supported.*tmx_install_btn|tmx_install_btn.*pkg_not_supported/, 'manual install button must explain when the selected package is unsupported');
+assert.match(termuxPackagesSource, /tmx\.installable === false/, 'catalog and autocomplete install buttons must be disabled for unsupported packages');
+assert.match(i18nSource, /pkg_not_supported: 'Not supported'/, 'unsupported package status must be translated for English');
+assert.match(termuxPackagesSource, /t\('pkg_not_supported'\)/, 'unsupported package status must use the locale dictionary');
+assert.match(catalogSource, /suggestedTarget: 'scikit-learn',[\s\S]*?installable: false/, 'the scikit-learn package hint must not offer a runnable install action');
 assert.match(bridgeSource, /no verified Termux ARM64 \/ Python 3\.14 prebuilt scikit-learn package is available/);
 assert.match(source, /no verified Termux ARM64 \/ Python 3\.14 prebuilt scikit-learn package is available/);
 assert.doesNotMatch(bridgeSource, /def _scikit_learn_source_install_command/);
 
-// Android Back must unwind app navigation before the native double-press exit guard.
-assert.match(appSource, /mobileTabHistoryRef = useRef<MobileTab\[\]>\(\[\]\)/, 'mobile workspace navigation must retain a Back stack');
-assert.match(appSource, /mobileTabHistoryRef\.current\.push\(previous\)/, 'workspace changes must be recorded for Back navigation');
-assert.match(appSource, /mobileTabHistoryRef\.current\.pop\(\)/, 'Back must return to the previously visited workspace');
-assert.match(appSource, /mobileTabRef\.current !== 'editor'/, 'non-home workspaces must return to the editor before app exit');
-assert.match(appSource, /suppressMobileTabHistoryRef/, 'Back navigation must not re-add the destination to its own history');
-assert.match(source, /if \(handled == "true"\) \{[\s\S]*?lastBackPressedAt = 0L/, 'an in-app Back action must reset the native double-press exit timer');
-assert.match(source, /if \(webView\.canGoBack\(\)\) \{\s*lastBackPressedAt = 0L/, 'WebView history navigation must reset the native exit timer');
-assert.match(source, /if \(crawlerOverlay\.visibility == View\.VISIBLE\) \{\s*\/\/ A Back press consumed inside the browser must never count toward app exit\.\s*lastBackPressedAt = 0L/, 'crawler browser navigation must not count toward app exit');
-
+// Android Back is decided by the native Kotlin workspace stack; React only
+// applies the returned destination while the rendered UI is being migrated.
+assert.match(appSource, /window\.DroidPyNative\?\.handleWorkspaceBack\?\.\(\)/, 'Android Back must consult the native workspace navigation state');
+assert.match(appSource, /nativeBack\.disposition === 'POP_PHONE_HISTORY'/, 'native Back must pop the previously visited phone workspace');
+assert.match(appSource, /nativeBack\.disposition === 'RETURN_TO_EDITOR'/, 'native Back must return to the editor when the phone history is empty');
+assert.match(appSource, /setMobileTab\(nextTab\)/, 'React must apply the destination returned by native navigation');
+assert.match(appSource, /suppressMobileTabHistoryRef/, 'applying a native Back transition must not re-add the destination to history');
+assert.match(source, /fun handleWorkspaceBack\(\)[\s\S]*?workspaceNavigationState\.handleBack\(\)/, 'native Activity bridge must delegate Back decisions to Kotlin navigation state');
 
 // Regression checks for the reported phone/tablet UI defects.
 const uiSettingsWorkspaceSource = await readFile(new URL('../src/components/SettingsWorkspace.tsx', import.meta.url), 'utf8');
@@ -543,4 +580,6 @@ assert.match(appSource, /mobileTab === 'console' && \(/, 'the phone terminal pag
 assert.match(appSource, /mobileTab === 'files' && \(/, 'the phone files page must render from the selected navigation state');
 assert.match(appSource, /mobileTab === 'browser' \? 'flex-1 min-h-0 overflow-hidden' : 'hidden'/, 'the phone browser page must render from the selected navigation state');
 
+assert.doesNotMatch(source, /"\$\{d\}\{PYTHONPATH:-\}"/, 'script launch must not emit the malformed Kotlin placeholder into the shell');
+assert.ok(source.includes('File(droidLibDir, "droid.py").writeText(droidPy)'), 'the native droid module must be deployed before script execution');
 console.log('Package inventory and navigation safety checks passed: dual-source discovery, bounded private output, cleanup, non-shrinking manifest and Back-stack exit guard.');

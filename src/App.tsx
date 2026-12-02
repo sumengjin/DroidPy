@@ -19,6 +19,7 @@ import {
   Sparkles,
   Download,
   BookOpen,
+  FilePlus2,
 } from 'lucide-react';
 import { registerSW } from 'virtual:pwa-register';
 import { DEFAULT_FILES, STARTER_EXAMPLES } from './data/defaultFiles';
@@ -190,6 +191,7 @@ declare global {
   interface Window {
     __droidpyHandleBack?: () => boolean;
     __droidpyCloseSearch?: () => boolean;
+    __droidpyApplyNativeSettings?: (patch: string) => void;
   }
 }
 
@@ -294,28 +296,85 @@ export default function App() {
   // Portrait tablets deliberately use the same single-workspace shell as phones.
   // The adjustable two-pane workbench is reserved for landscape tablets.
   const isPhoneLayout = deviceClass === 'phone' || (deviceClass === 'tablet' && !isLandscape);
+  // On Android tablet landscape, Compose owns navigation chrome; React keeps only execution controls.
+  const isNativeTabletChrome = deviceClass === 'tablet' && isLandscape && window.DroidPyNative?.isNativeApp?.() === true;
+  const isNativePhoneChrome = isPhoneLayout && window.DroidPyNative?.isNativeApp?.() === true;
+  useEffect(() => {
+    // Compose owns the phone/portrait-tablet dock. Reserve its full height in
+    // the WebView workspace so editor symbols and terminal input stay above it.
+    document.documentElement.classList.toggle('droidpy-native-phone-navigation-active', isNativePhoneChrome);
+    return () => document.documentElement.classList.remove('droidpy-native-phone-navigation-active');
+  }, [isNativePhoneChrome]);
+  useEffect(() => {
+    // Compose's first SideEffect can run before the WebView document exists.
+    // Toggle the class from React after the document is mounted so the execution
+    // controls are positioned against the native toolbar on the first usable frame.
+    document.documentElement.classList.toggle('droidpy-native-toolbar-active', isNativeTabletChrome);
+    return () => document.documentElement.classList.remove('droidpy-native-toolbar-active');
+  }, [isNativeTabletChrome]);
 
-  // Android WebView versions on Android 11 do not consistently apply 100dvh
-  // when the IME opens. Mirror the actually visible viewport into the app shell
-  // so flex-based panes (especially the terminal output) resize above the keyboard.
+  // Android 11 WebView versions do not consistently report a reduced
+  // visualViewport when the IME opens. Combine the browser viewport with the
+  // native IME inset, taking the smaller measurement to avoid double-shrinking
+  // on devices where adjustResize already works.
   useEffect(() => {
     const viewport = window.visualViewport;
+    let fullViewportHeight = Math.round(viewport?.height ?? window.innerHeight);
+    let nativeImeInset = 0;
+
     const syncVisibleViewportHeight = () => {
-      const height = Math.round(viewport?.height ?? window.innerHeight);
+      const measuredHeight = Math.round(viewport?.height ?? window.innerHeight);
+      if (nativeImeInset <= 0 && measuredHeight > 0) {
+        fullViewportHeight = Math.max(fullViewportHeight, measuredHeight);
+      }
+      const imeAdjustedHeight = nativeImeInset > 0
+        ? fullViewportHeight - nativeImeInset
+        : measuredHeight;
+      // If visualViewport already shrank for adjustResize, prefer that smaller
+      // value. Otherwise subtract the native IME inset from the last full height.
+      const height = Math.round(nativeImeInset > 0
+        ? Math.min(measuredHeight, imeAdjustedHeight)
+        : measuredHeight);
       if (height > 0) {
         document.documentElement.style.setProperty('--droidpy-viewport-height', `${height}px`);
       }
+    };
+    const handleNativeImeInsets = (event: Event) => {
+      const detail = (event as CustomEvent<{ bottom?: number; phase?: string; visible?: boolean }>).detail;
+      nativeImeInset = Math.max(0, Number(detail?.bottom) || 0);
+      document.documentElement.style.setProperty('--droidpy-ime-inset', `${nativeImeInset}px`);
+      // The native phone dock is covered by the Android keyboard. Do not keep
+      // reserving its 58dp overlay height while the IME is visible.
+      document.documentElement.classList.toggle('droidpy-ime-visible', nativeImeInset > 0);
+      syncVisibleViewportHeight();
+      if (detail?.phase === 'settled') {
+        const root = document.documentElement;
+        root.classList.remove('droidpy-ime-open-settled', 'droidpy-ime-close-settled');
+        // Restart the short settle animation only after the native resize ends.
+        void root.offsetHeight;
+        root.classList.add(nativeImeInset > 0 ? 'droidpy-ime-open-settled' : 'droidpy-ime-close-settled');
+      }
+    };
+    const clearImeSettle = (event: AnimationEvent) => {
+      if (!(event.target instanceof Element) || !event.target.matches('.terminal-console-surface')) return;
+      document.documentElement.classList.remove('droidpy-ime-open-settled', 'droidpy-ime-close-settled');
     };
 
     syncVisibleViewportHeight();
     window.addEventListener('resize', syncVisibleViewportHeight);
     viewport?.addEventListener('resize', syncVisibleViewportHeight);
     viewport?.addEventListener('scroll', syncVisibleViewportHeight);
+    window.addEventListener('droidpy-native-ime-insets', handleNativeImeInsets);
+    document.addEventListener('animationend', clearImeSettle);
 
     return () => {
       window.removeEventListener('resize', syncVisibleViewportHeight);
       viewport?.removeEventListener('resize', syncVisibleViewportHeight);
       viewport?.removeEventListener('scroll', syncVisibleViewportHeight);
+      window.removeEventListener('droidpy-native-ime-insets', handleNativeImeInsets);
+      document.removeEventListener('animationend', clearImeSettle);
+      document.documentElement.classList.remove('droidpy-ime-visible', 'droidpy-ime-open-settled', 'droidpy-ime-close-settled');
+      document.documentElement.style.removeProperty('--droidpy-ime-inset');
       document.documentElement.style.removeProperty('--droidpy-viewport-height');
     };
   }, []);
@@ -443,14 +502,25 @@ export default function App() {
     previousTabletLandscapeRef.current = isLandscape;
   }, [deviceClass, isLandscape, mobileTab, tabletPaneTab, setTabletPaneTab]);
   const [crawlerSession, setCrawlerSession] = useState<CrawlerSessionData>(() => {
+    const mergeSavedCrawlerSession = (saved: Partial<CrawlerSessionData>): CrawlerSessionData => {
+      const merged = { ...DEFAULT_CRAWLER_SESSION, ...saved };
+      // Migrate the former built-in demo address, but never overwrite a user-selected URL.
+      if (
+        !merged.url?.trim() ||
+        /^https:\/\/quotes\.toscrape\.com\/?$/i.test(merged.url.trim())
+      ) {
+        merged.url = DEFAULT_CRAWLER_SESSION.url;
+      }
+      return merged;
+    };
     const nativeSnap = getInitialNativeSnapshot();
     if (nativeSnap?.crawlerSession) {
-      return { ...DEFAULT_CRAWLER_SESSION, ...nativeSnap.crawlerSession };
+      return mergeSavedCrawlerSession(nativeSnap.crawlerSession);
     }
     try {
       const saved = localStorage.getItem(STORAGE_CRAWLER_SESSION_KEY);
       if (saved) {
-        return { ...DEFAULT_CRAWLER_SESSION, ...(JSON.parse(saved) as Partial<CrawlerSessionData>) };
+        return mergeSavedCrawlerSession(JSON.parse(saved) as Partial<CrawlerSessionData>);
       }
     } catch {
       // ignore
@@ -619,6 +689,30 @@ export default function App() {
     scriptExamplesVisible,
     settingsWorkspaceOpen,
   };
+
+  // Transitional state mirror: native Kotlin now receives every workspace
+  // destination/profile transition. React remains the rendered UI owner for now.
+  useEffect(() => {
+    const profile = deviceClass === 'tablet'
+      ? (isLandscape ? 'TABLET_LANDSCAPE' : 'TABLET_PORTRAIT')
+      : 'PHONE_SINGLE';
+    const phoneDestination = mobileTab === 'console' ? 'TERMINAL'
+      : mobileTab === 'packages' ? 'EDITOR' : mobileTab.toUpperCase();
+    const tabletDestination = tabletPaneTab.toUpperCase();
+    const overlay = showUpdateModal ? 'UPDATE'
+      : showLogsModal ? 'LOGS'
+      : showHelpModal ? 'HELP'
+      : scriptExamplesVisible ? 'SCRIPT_EXAMPLES'
+      : settingsWorkspaceOpen || mobileTab === 'packages' ? 'SETTINGS' : 'NONE';
+    try {
+      window.DroidPyNative?.syncWorkspaceNavigation?.(
+        profile, phoneDestination, tabletDestination, overlay, tabletSplit
+      );
+    } catch {
+      // The browser/PWA build has no native bridge; React remains functional.
+    }
+  }, [deviceClass, isLandscape, mobileTab, tabletPaneTab, tabletSplit,
+    showUpdateModal, showLogsModal, showHelpModal, scriptExamplesVisible, settingsWorkspaceOpen]);
   const inputResolverRef = useRef<{
     resolve: (val: string) => void;
     reject: (err: Error) => void;
@@ -761,26 +855,45 @@ export default function App() {
     }
   }, [sandboxPackages]);
 
+  const createWorkspaceSnapshotJson = useCallback(() => {
+    const snapshotFiles = filesRef.current;
+    const validIds = new Set(snapshotFiles.map((file) => file.id));
+    const requestedActiveId = activeFileIdRef.current;
+    const snapshotActiveId = validIds.has(requestedActiveId)
+      ? requestedActiveId
+      : snapshotFiles[0]?.id ?? '';
+    const snapshotHistory = [...new Set(
+      editorHistoryIdsRef.current.filter((id) => validIds.has(id))
+    )];
+    if (snapshotActiveId && !snapshotHistory.includes(snapshotActiveId)) {
+      snapshotHistory.push(snapshotActiveId);
+    }
+    return JSON.stringify({
+      files: snapshotFiles,
+      activeFileId: snapshotActiveId,
+      editorHistoryIds: snapshotHistory,
+      settings: settingsRef.current,
+      executionEngine: executionEngineRef.current,
+      termuxConfig: termuxConfigRef.current,
+      crawlerSession: crawlerSessionRef.current,
+      sandboxPackages: sandboxPackagesRef.current,
+    });
+  }, []);
+
   const flushNativeStateNow = useCallback(() => {
-    const writer = window.DroidPyNative?.writePersistedState;
-    if (!writer) return;
     try {
-      writer(
-        JSON.stringify({
-          files: filesRef.current,
-          activeFileId: activeFileIdRef.current,
-          editorHistoryIds: editorHistoryIdsRef.current,
-          settings: settingsRef.current,
-          executionEngine: executionEngineRef.current,
-          termuxConfig: termuxConfigRef.current,
-          crawlerSession: crawlerSessionRef.current,
-          sandboxPackages: sandboxPackagesRef.current,
-        })
-      );
+      const snapshot = createWorkspaceSnapshotJson();
+      // Native Compose receives the live in-memory workspace independently
+      // of the delayed disk snapshot. React/localStorage remains the owner.
+      window.DroidPyNative?.syncNativeWorkspaceSnapshot?.(snapshot);
+      const persisted = window.DroidPyNative?.writePersistedState?.(snapshot);
+      if (persisted === false) {
+        appLog('storage', 'Android workspace snapshot was not durably saved', { level: 'error' });
+      }
     } catch {
       // ignore bridge errors
     }
-  }, []);
+  }, [createWorkspaceSnapshotJson]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -806,41 +919,72 @@ export default function App() {
       if (window.__droidpyCloseSearch?.()) return true;
 
       const ov = overlayStateRef.current;
-      if (ov.showUpdateModal) {
-        setShowUpdateModal(false);
-        return true;
+      if (ov.settingsWorkspaceOpen && window.__droidpySettingsBack?.()) return true;
+
+      // Kotlin owns the workspace Back stack. React only applies the returned
+      // transition to its still-legacy rendered surfaces during migration.
+      try {
+        const raw = window.DroidPyNative?.handleWorkspaceBack?.();
+        if (raw) {
+          const nativeBack = JSON.parse(raw) as {
+            disposition?: string;
+            profile?: string;
+            phoneDestination?: string;
+            tabletDestination?: string;
+          };
+          if (nativeBack.disposition === 'CLOSE_OVERLAY') {
+            if (ov.showUpdateModal) setShowUpdateModal(false);
+            else if (ov.showLogsModal) setShowLogsModal(false);
+            else if (ov.showHelpModal) setShowHelpModal(false);
+            else if (ov.scriptExamplesVisible) setScriptExamplesVisible(false);
+            else if (ov.settingsWorkspaceOpen || mobileTabRef.current === 'packages') {
+              setSettingsWorkspaceOpen(false);
+              if (mobileTabRef.current === 'packages') setMobileTab(packageReturnTabRef.current);
+            }
+            return true;
+          }
+          if (nativeBack.disposition === 'POP_PHONE_HISTORY' ||
+              nativeBack.disposition === 'RETURN_TO_EDITOR') {
+            if (nativeBack.profile === 'TABLET_LANDSCAPE') {
+              const destination = nativeBack.tabletDestination;
+              const nextPane = destination === 'TERMINAL' ? 'terminal'
+                : destination === 'FILES' ? 'files'
+                : destination === 'BROWSER' ? 'browser' : 'editor';
+              setTabletPaneTab(nextPane);
+              if (nativeBack.disposition === 'RETURN_TO_EDITOR') {
+                tabletWorkspace.restoreWorkspaceAfterNavigation();
+              }
+            } else {
+              const destination = nativeBack.phoneDestination;
+              const nextTab: MobileTab = destination === 'TERMINAL' ? 'console'
+                : destination === 'FILES' ? 'files'
+                : destination === 'BROWSER' ? 'browser' : 'editor';
+              suppressMobileTabHistoryRef.current = true;
+              setMobileTab(nextTab);
+            }
+            return true;
+          }
+          if (nativeBack.disposition === 'NOT_HANDLED') return false;
+        }
+      } catch {
+        // Browser/PWA and older bridge versions retain the compatibility path.
       }
-      if (ov.showLogsModal) {
-        setShowLogsModal(false);
-        return true;
-      }
-      if (ov.showHelpModal) {
-        setShowHelpModal(false);
-        return true;
-      }
-      if (ov.scriptExamplesVisible) {
-        setScriptExamplesVisible(false);
-        return true;
-      }
+
+      // Compatibility fallback for PWA builds and older native APKs.
+      if (ov.showUpdateModal) { setShowUpdateModal(false); return true; }
+      if (ov.showLogsModal) { setShowLogsModal(false); return true; }
+      if (ov.showHelpModal) { setShowHelpModal(false); return true; }
+      if (ov.scriptExamplesVisible) { setScriptExamplesVisible(false); return true; }
       if (ov.settingsWorkspaceOpen) {
-        if (window.__droidpySettingsBack?.()) return true;
         setSettingsWorkspaceOpen(false);
         if (mobileTabRef.current === 'packages') setMobileTab(packageReturnTabRef.current);
         return true;
       }
-      if (isPhoneLayoutRef.current) {
-        const previousTab = mobileTabHistoryRef.current.pop();
-        if (previousTab && previousTab !== mobileTabRef.current) {
-          suppressMobileTabHistoryRef.current = true;
-          setMobileTab(previousTab);
-          return true;
-        }
-        if (mobileTabRef.current !== 'editor') {
-          mobileTabHistoryRef.current = [];
-          suppressMobileTabHistoryRef.current = true;
-          setMobileTab('editor');
-          return true;
-        }
+      if (isPhoneLayoutRef.current && mobileTabRef.current !== 'editor') {
+        mobileTabHistoryRef.current = [];
+        suppressMobileTabHistoryRef.current = true;
+        setMobileTab('editor');
+        return true;
       }
       return false;
     };
@@ -1171,21 +1315,38 @@ export default function App() {
         showToast(t('toast_dir_no_py'));
         return;
       }
-      setFiles((prev) => {
-        const next = [...prev];
-        for (const incoming of picked.files) {
-          const idx = next.findIndex((f) => f.name.toLowerCase() === incoming.name.toLowerCase());
-          if (idx === -1) {
-            next.push(incoming);
-          } else {
-            next[idx] = { ...next[idx], content: incoming.content, updatedAt: incoming.updatedAt };
-          }
+      // Merge directory imports by their full project-relative path, not basename.
+      // A project may legitimately contain db/models files with repeated names.
+      const next = [...filesRef.current];
+      const importedIds = new Map<string, string>();
+      for (const incoming of picked.files) {
+        const relativePath = incoming.relativePath || incoming.name;
+        const pathKey = relativePath.toLowerCase();
+        const idx = next.findIndex(
+          (file) => (file.relativePath || file.name).toLowerCase() === pathKey
+        );
+        if (idx === -1) {
+          next.push(incoming);
+          importedIds.set(pathKey, incoming.id);
+        } else {
+          const retained = {
+            ...next[idx],
+            name: incoming.name,
+            relativePath,
+            content: incoming.content,
+            updatedAt: incoming.updatedAt,
+          };
+          next[idx] = retained;
+          importedIds.set(pathKey, retained.id);
         }
-        return next;
-      });
-      const firstPy = picked.files.find((f) => f.name.toLowerCase().endsWith('.py')) ?? picked.files[0];
+      }
+      filesRef.current = next;
+      setFiles(next);
+      const firstPy = picked.files.find((file) => file.name.toLowerCase().endsWith('.py')) ?? picked.files[0];
       if (firstPy) {
-        setActiveFileId(firstPy.id);
+        const firstPath = (firstPy.relativePath || firstPy.name).toLowerCase();
+        const firstId = importedIds.get(firstPath);
+        if (firstId) setActiveFileId(firstId);
       }
       showToast(t('toast_dir_loaded', { name: picked.folderName, count: picked.files.length }));
     };
@@ -1225,8 +1386,12 @@ export default function App() {
         showToast(t('toast_dir_no_py'));
         return;
       }
+      filesRef.current = imported;
       setFiles(imported);
       setActiveFileId(imported[0].id);
+      const nextHistory = [imported[0].id];
+      editorHistoryIdsRef.current = nextHistory;
+      setEditorHistoryIds(nextHistory);
       showToast(t('toast_dir_loaded', { name: linkedDirHandle.name, count: imported.length }));
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('toast_dir_unsupported'));
@@ -1412,10 +1577,16 @@ export default function App() {
         return false;
       }
     }
+    if (health?.embedded && health.hasStoragePermission === false) {
+      window.DroidPyNative?.requestStoragePermission?.();
+      showToast(t('toast_dir_opening_sys'));
+      appLog('termux', 'Python first-use setup paused: storage permission is not granted yet', { level: 'warn' });
+      return false;
+    }
     if (!health?.embedded || health.hasPython !== false) return true;
 
     if (termuxStopRequestedRef.current) return false;
-    const command = 'pkg update -y && pkg install -y python python-pip';
+    const command = 'pkg update -y && pkg install -y python python-pip && mkdir -p "$PREFIX/var/lib/droidpy" && touch "$PREFIX/var/lib/droidpy/python-initialized"';
     const streamId = makeId();
     let bootstrapOutputTail = '';
     const bootstrapAnsiBuffer = createAnsiStreamBuffer();
@@ -1501,13 +1672,64 @@ export default function App() {
       const outputTailAnsiBuf = createAnsiStreamBuffer();
 
       if (entryFile.externalPath) {
-        await writeSdcardFile(termuxConfig, entryFile.externalPath, entryFile.content);
-        appendEntry('system', `已將 ${entryFile.name} 儲存回原資料夾`);
+        const sourcePath = entryFile.externalPath.replace(/\\/g, '/').replace(/^\/+/, '');
+        if (sourcePath.startsWith('DroidPy/')) {
+          await writeSdcardFile(termuxConfig, sourcePath, entryFile.content);
+          appendEntry('system', `已將 ${entryFile.name} 儲存回 DroidPy 資料夾`);
+        } else {
+          // Shared-storage writes are intentionally restricted to /DroidPy.
+          // Stage external projects elsewhere into Termux without attempting a forbidden write.
+          appLog('storage', `External source is outside DroidPy; skip shared-storage write-back: ${sourcePath}`);
+        }
       }
       if (termuxStopRequestedRef.current) return;
+      // Read the latest synchronously-updated workspace snapshot. Native project
+      // imports can arrive immediately before a run, before React's render closure
+      // has refreshed its captured "files" array.
+      const latestWorkspaceFiles = filesRef.current;
+      const latestEntryFile =
+        latestWorkspaceFiles.find((file) => file.id === entryFile.id) ?? entryFile;
+      const runWorkspaceFiles = latestWorkspaceFiles.some((file) => file.id === latestEntryFile.id)
+        ? latestWorkspaceFiles
+        : [...latestWorkspaceFiles, latestEntryFile];
+      const normalizeRunPath = (file: PythonFile) =>
+        (file.relativePath || file.name).replace(/\\/g, '/').replace(/^\/+/, '');
+      const hasDbCrudImport =
+        /\bfrom\s+db\s+import\s+crud\b|\bimport\s+db\.crud\b/.test(latestEntryFile.content);
+      const hasProjectDbCrud = runWorkspaceFiles.some(
+        (file) => normalizeRunPath(file).toLowerCase() === 'db/crud.py'
+      );
+      appLog(
+        'termux',
+        `Project staging preflight: files=${runWorkspaceFiles.length}, entry=${normalizeRunPath(latestEntryFile)}, db/crud.py=${hasProjectDbCrud ? 'present' : 'missing'}`
+      );
+      if (hasDbCrudImport && !hasProjectDbCrud) {
+        const message =
+          '專案引用了 db.crud，但目前同步的專案檔案中找不到 db/crud.py。已停止執行，避免誤載入 py_user 裡不相容的第三方 db 套件。請重新從專案資料夾開啟主程式，確認 db 資料夾一併載入。';
+        appendEntry('stderr', message);
+        appLog('termux', message, { level: 'error' });
+        return;
+      }
+
       setTermuxScriptRunning(true);
 
-      const res = await streamRunInTermux(termuxConfig, entryFile, files, {
+      // On phone/portrait, the Compose terminal owns the visible output surface.
+      // Forward the exact editor snapshot to its PTY controller instead of leaving
+      // the legacy WebView stream running behind the native terminal's ready banner.
+      const nativeRunFiles = runWorkspaceFiles.map((file) => ({
+        name: normalizeRunPath(file),
+        content: file.content,
+      }));
+      const nativeRunAccepted = window.DroidPyNative?.runNativeScript?.(
+        normalizeRunPath(latestEntryFile),
+        JSON.stringify(nativeRunFiles)
+      );
+      if (nativeRunAccepted) {
+        appLog('termux', `Editor run handed to native PTY terminal: ${normalizeRunPath(latestEntryFile)}`);
+        return;
+      }
+
+      const res = await streamRunInTermux(termuxConfig, latestEntryFile, runWorkspaceFiles, {
         onChunk: (chunk) => {
           if (chunk.length > 0) {
             hasOutput = true;
@@ -2169,6 +2391,47 @@ export default function App() {
     t,
   ]);
 
+  useEffect(() => {
+    const handleNativeToolbarAction = (event: Event) => {
+      const action = (event as CustomEvent<{ action?: string }>).detail?.action;
+      switch (action) {
+        case 'editor':
+          if (deviceClass === 'tablet' && isLandscape) tabletWorkspace.navigate('editor');
+          else navigatePhoneWorkspace('editor');
+          break;
+        case 'browser':
+          if (deviceClass === 'tablet' && isLandscape) tabletWorkspace.navigate('browser');
+          else navigatePhoneWorkspace('browser');
+          break;
+        case 'terminal':
+          navigatePhoneWorkspace('terminal');
+          break;
+        case 'split':
+          tabletWorkspace.toggleSplit();
+          break;
+        case 'run':
+          void handleRunCode();
+          break;
+        case 'logs':
+          setShowLogsModal(true);
+          break;
+        case 'stop':
+          void handleStopTermux('tablet-header');
+          break;
+      }
+    };
+    window.addEventListener('droidpy-native-toolbar-action', handleNativeToolbarAction);
+    return () => window.removeEventListener('droidpy-native-toolbar-action', handleNativeToolbarAction);
+  }, [
+    deviceClass,
+    isLandscape,
+    tabletWorkspace,
+    navigatePhoneWorkspace,
+    handleRunCode,
+    handleStopTermux,
+    termuxRunning,
+  ]);
+
   const handleCancelInput = useCallback(() => {
     if (inputResolverRef.current) {
       inputResolverRef.current.reject(new Error('KeyboardInterrupt'));
@@ -2262,18 +2525,125 @@ export default function App() {
 
   const handleCodeChange = useCallback(
     (nextContent: string) => {
-      setFiles((prev) =>
-        prev.map((f) =>
-          f.id === activeFile.id ? { ...f, content: nextContent, updatedAt: Date.now() } : f
-        )
+      // Keep the native bridge's source snapshot current in the same input turn.
+      // React state updates are scheduled; native CRUD/save operations must never
+      // serialize the previous editor revision during a rapid follow-up action.
+      const nextFiles = filesRef.current.map((file) =>
+        file.id === activeFile.id
+          ? { ...file, content: nextContent, updatedAt: Date.now() }
+          : file
       );
+      filesRef.current = nextFiles;
+      setFiles(nextFiles);
     },
     [activeFile.id]
   );
 
+  const applyNativeWorkspaceFileMutation = useCallback((
+    operation: 'create' | 'rename' | 'delete',
+    fileId: string,
+    name: string,
+    content = ''
+  ): boolean | null => {
+    const nativeBridge = window.DroidPyNative;
+    if (typeof nativeBridge?.mutateNativeWorkspaceFile !== 'function') return null;
+    try {
+      // Android's @JavascriptInterface methods must be invoked on the injected
+      // bridge object. Detaching the method into a local function loses its
+      // receiver and WebView rejects the call as a non-injected object.
+      const response = JSON.parse(nativeBridge.mutateNativeWorkspaceFile(
+        operation, fileId, name, content, createWorkspaceSnapshotJson()
+      )) as { ok?: boolean; reason?: string; snapshotJson?: string };
+      if (!response.ok || !response.snapshotJson) {
+        const reason = response.reason || 'UNKNOWN';
+        appLog('storage', `Native workspace file mutation rejected: ${operation}`, {
+          level: 'error',
+          detail: reason,
+        });
+        showToast(`檔案操作失敗（${reason}），請查看日誌`);
+        return false;
+      }
+      const snapshot = JSON.parse(response.snapshotJson) as PersistedIdeSnapshot;
+      if (!Array.isArray(snapshot.files) || snapshot.files.length === 0) {
+        appLog('storage', 'Native workspace mutation returned an empty file list', {
+          level: 'error',
+          detail: operation,
+        });
+        showToast('檔案操作失敗：工作區沒有有效檔案，請查看日誌');
+        return false;
+      }
+      const nextFiles = upgradeLegacyDefaultFiles(snapshot.files);
+      const validIds = new Set(nextFiles.map((file) => file.id));
+      const nextActiveId = snapshot.activeFileId && validIds.has(snapshot.activeFileId)
+        ? snapshot.activeFileId
+        : nextFiles[0].id;
+      const nextHistory = Array.isArray(snapshot.editorHistoryIds)
+        ? snapshot.editorHistoryIds.filter((id): id is string => typeof id === 'string' && validIds.has(id))
+        : [];
+      filesRef.current = nextFiles;
+      activeFileIdRef.current = nextActiveId;
+      editorHistoryIdsRef.current = nextHistory.length > 0 ? nextHistory : [nextActiveId];
+      setFiles(nextFiles);
+      setActiveFileId(nextActiveId);
+      setEditorHistoryIds(editorHistoryIdsRef.current);
+      return true;
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      appLog('storage', `Native workspace file mutation exception: ${operation}`, {
+        level: 'error',
+        detail,
+      });
+      showToast('檔案操作失敗，請查看日誌');
+      return false;
+    }
+  }, [createWorkspaceSnapshotJson, showToast]);
+
+  const handleOpenExampleFile = useCallback((name: string, content: string, preferredId?: string | null) => {
+    const existing = filesRef.current.find((file) =>
+      (preferredId && file.id === preferredId) || file.name.toLowerCase() === name.toLowerCase()
+    );
+    if (existing) {
+      activeFileIdRef.current = existing.id;
+      setActiveFileId(existing.id);
+      const nextHistory = [...editorHistoryIdsRef.current.filter((id) => id !== existing.id), existing.id];
+      editorHistoryIdsRef.current = nextHistory;
+      setEditorHistoryIds(nextHistory);
+      setMobileTab('editor');
+      setTabletPaneTab('editor');
+      return true;
+    }
+    const clean = sanitizeFileName(name);
+    if (!clean) return false;
+    const nativeResult = applyNativeWorkspaceFileMutation('create', '', clean, content);
+    if (nativeResult !== null) {
+      if (nativeResult) {
+        setMobileTab('editor');
+        setTabletPaneTab('editor');
+      }
+      return nativeResult;
+    }
+    const newFile: PythonFile = { id: makeId(), name: clean, content, updatedAt: Date.now() };
+    const nextFiles = [...filesRef.current, newFile];
+    filesRef.current = nextFiles;
+    activeFileIdRef.current = newFile.id;
+    setFiles(nextFiles);
+    setActiveFileId(newFile.id);
+    const nextHistory = [...editorHistoryIdsRef.current.filter((id) => id !== newFile.id), newFile.id];
+    editorHistoryIdsRef.current = nextHistory;
+    setEditorHistoryIds(nextHistory);
+    setMobileTab('editor');
+    setTabletPaneTab('editor');
+    return true;
+  }, [applyNativeWorkspaceFileMutation]);
+
   const handleCreateFile = useCallback((name: string, content = '') => {
     const clean = sanitizeFileName(name);
     if (!clean) return;
+    const nativeResult = applyNativeWorkspaceFileMutation('create', '', clean, content);
+    if (nativeResult !== null) {
+      if (nativeResult) setMobileTab('editor');
+      return;
+    }
     const newFile: PythonFile = {
       id: makeId(),
       name: clean,
@@ -2283,19 +2653,47 @@ export default function App() {
     setFiles((prev) => [...prev, newFile]);
     setActiveFileId(newFile.id);
     setMobileTab('editor');
-  }, []);
+  }, [applyNativeWorkspaceFileMutation]);
+
+  useEffect(() => {
+    const handleNativeCreateFile = (event: Event) => {
+      const detail = (event as CustomEvent<{ name?: string }>).detail;
+      const name = detail?.name?.trim();
+      if (!name) return;
+      const fileName = name.toLowerCase().endsWith('.py') ? name : `${name}.py`;
+      const starter = `# ${fileName}\n\ndef main():\n    print("Hello from ${fileName}")\n\nif __name__ == "__main__":\n    main()\n`;
+      handleCreateFile(fileName, starter);
+    };
+    window.addEventListener('droidpy-create-python-file', handleNativeCreateFile);
+    return () => window.removeEventListener('droidpy-create-python-file', handleNativeCreateFile);
+  }, [handleCreateFile]);
+
+  const requestNativeCreateFile = () => {
+    if (window.DroidPyNative?.requestCreatePythonFile) {
+      window.DroidPyNative.requestCreatePythonFile();
+    } else {
+      showToast('原生新增檔案功能尚未就緒');
+    }
+  };
 
   const handleRenameFile = useCallback((id: string, nextName: string) => {
     const clean = sanitizeFileName(nextName);
     if (!clean) return;
+    const nativeResult = applyNativeWorkspaceFileMutation('rename', id, clean);
+    if (nativeResult !== null) return;
     setFiles((prev) =>
       prev.map((f) => (f.id === id ? { ...f, name: clean, updatedAt: Date.now() } : f))
     );
-  }, []);
+  }, [applyNativeWorkspaceFileMutation]);
 
   const handleDeleteFile = useCallback(
     (id: string) => {
       if (filesRef.current.length <= 1) return;
+      const nativeResult = applyNativeWorkspaceFileMutation('delete', id, '');
+      if (nativeResult !== null) {
+        if (nativeResult) showToast(t('toast_deleted_file'));
+        return;
+      }
       setFiles((prev) => {
         if (prev.length <= 1) return prev;
         const filtered = prev.filter((f) => f.id !== id);
@@ -2306,7 +2704,7 @@ export default function App() {
       });
       showToast(t('toast_deleted_file'));
     },
-    [activeFileId, showToast, t]
+    [activeFileId, applyNativeWorkspaceFileMutation, showToast, t]
   );
 
   const handleSaveWorkspaceFile = useCallback(
@@ -2353,6 +2751,139 @@ export default function App() {
   );
 
   useEffect(() => {
+    const onNativeWorkspaceSelect = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ fileId?: string; requestId?: string }>).detail;
+      const fileId = detail?.fileId;
+      const requestId = detail?.requestId;
+      if (!fileId || !requestId || fileId.length > 256) return;
+      const exists = filesRef.current.some((file) => file.id === fileId);
+      if (!exists) {
+        window.DroidPyNative?.completeNativeWorkspaceFileSelection?.(requestId, false, '');
+        return;
+      }
+      setActiveFileId(fileId);
+      setMobileTab('editor');
+      setTabletPaneTab('editor');
+      // Opening a file returns from the file-management destination. Restore
+      // the user's previous landscape split instead of leaving the editor alone.
+      tabletWorkspace.restoreWorkspaceAfterNavigation();
+      window.DroidPyNative?.completeNativeWorkspaceFileSelection?.(requestId, true, fileId);
+    };
+    const onExternalPythonFileOpen = (ev: Event) => {
+      const detail = (ev as CustomEvent<{
+        name?: string;
+        content?: string;
+        externalPath?: string;
+        projectRoot?: string;
+        projectFiles?: Array<{
+          name?: string;
+          content?: string;
+          relativePath?: string;
+          externalPath?: string;
+          updatedAt?: number;
+        }>;
+      }>).detail;
+      const name = typeof detail?.name === 'string' ? detail.name.trim() : '';
+      const content = typeof detail?.content === 'string' ? detail.content : '';
+      const externalPath = typeof detail?.externalPath === 'string' ? detail.externalPath.split('/').filter(Boolean).join('/') : '';
+      const projectRoot = typeof detail?.projectRoot === 'string' ? detail.projectRoot.split('/').filter(Boolean).join('/') : '';
+      if (!name.toLowerCase().endsWith('.py') || !externalPath || content.length > 2 * 1024 * 1024) return;
+      const pathParts = externalPath.split('/');
+      if (pathParts.some((part) => !part || part === '.' || part === '..') || externalPath.includes(String.fromCharCode(92))) return;
+      const validRoot = Boolean(projectRoot) && !projectRoot.startsWith('/') &&
+        !projectRoot.includes(String.fromCharCode(92)) &&
+        projectRoot.split('/').every((part) => part && part !== '.' && part !== '..') &&
+        externalPath.startsWith(`${projectRoot}/`);
+      const incoming = new Map<string, PythonFile>();
+      let totalBytes = 0;
+      for (const item of Array.isArray(detail.projectFiles) ? detail.projectFiles.slice(0, 1000) : []) {
+        const relativePath = typeof item.relativePath === 'string' ? item.relativePath : '';
+        const sourcePath = typeof item.externalPath === 'string' ? item.externalPath.split('/').filter(Boolean).join('/') : '';
+        const fileName = typeof item.name === 'string' ? item.name : '';
+        const fileContent = typeof item.content === 'string' ? item.content : '';
+        if (!relativePath || !sourcePath || !fileName || relativePath.startsWith('/') ||
+            relativePath.includes(String.fromCharCode(92)) || sourcePath.includes(String.fromCharCode(92)) ||
+            relativePath.split('/').some((part) => !part || part === '.' || part === '..') ||
+            sourcePath.split('/').some((part) => !part || part === '.' || part === '..')) continue;
+        const fileBytes = new TextEncoder().encode(fileContent).length;
+        if (fileBytes > 1024 * 1024 || totalBytes + fileBytes > 7 * 1024 * 1024) break;
+        totalBytes += fileBytes;
+        incoming.set(sourcePath, {
+          id: `external:${sourcePath}`,
+          name: fileName,
+          content: fileContent,
+          updatedAt: Number.isFinite(item.updatedAt) ? Number(item.updatedAt) : Date.now(),
+          externalPath: sourcePath,
+          relativePath,
+        });
+      }
+      if (!incoming.has(externalPath)) {
+        incoming.set(externalPath, {
+          id: `external:${externalPath}`,
+          name,
+          content,
+          updatedAt: Date.now(),
+          externalPath,
+          relativePath: name,
+        });
+      } else {
+        const active = incoming.get(externalPath)!;
+        incoming.set(externalPath, { ...active, name, content, updatedAt: Date.now() });
+      }
+      appLog(
+        'storage',
+        'External project loaded: root=' + (projectRoot || '(unknown)') +
+          ', files=' + incoming.size +
+          ', db/crud.py=' + ([...incoming.values()].some((file) => (file.relativePath || '').toLowerCase() === 'db/crud.py') ? 'present' : 'missing')
+      );
+      const projectPrefix = validRoot ? `${projectRoot}/` : '';
+      const existing = filesRef.current.filter((file) =>
+        !file.externalPath || !projectPrefix || !file.externalPath.startsWith(projectPrefix)
+      );
+      const next = [...existing, ...incoming.values()];
+      filesRef.current = next;
+      setFiles(next);
+      const active = incoming.get(externalPath);
+      if (active) setActiveFileId(active.id);
+      setMobileTab('editor');
+      setTabletPaneTab('editor');
+      // Keep the editor/terminal workbench split when returning from the
+      // general storage browser after opening an external Python file.
+      tabletWorkspace.restoreWorkspaceAfterNavigation();
+    };
+    const onNativeWorkspaceMutated = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ snapshotJson?: string }>).detail;
+      const raw = detail?.snapshotJson;
+      if (!raw || raw.length > 8 * 1024 * 1024) return;
+      try {
+        const snapshot = JSON.parse(raw) as PersistedIdeSnapshot;
+        if (!Array.isArray(snapshot.files) || snapshot.files.length === 0) return;
+        const nextFiles = upgradeLegacyDefaultFiles(snapshot.files);
+        const validIds = new Set(nextFiles.map((file) => file.id));
+        const nextActiveId = snapshot.activeFileId && validIds.has(snapshot.activeFileId)
+          ? snapshot.activeFileId
+          : nextFiles[0].id;
+        const nextHistory = Array.isArray(snapshot.editorHistoryIds)
+          ? snapshot.editorHistoryIds.filter((id): id is string => typeof id === 'string' && validIds.has(id))
+          : [];
+        setFiles(nextFiles);
+        setActiveFileId(nextActiveId);
+        setEditorHistoryIds(nextHistory.length > 0 ? nextHistory : [nextActiveId]);
+      } catch {
+        // Ignore malformed native events; the current React-owned workspace remains intact.
+      }
+    };
+    window.addEventListener('droidpy-native-select-file', onNativeWorkspaceSelect);
+    window.addEventListener('droidpy-open-external-python', onExternalPythonFileOpen);
+    window.addEventListener('droidpy-native-workspace-mutated', onNativeWorkspaceMutated);
+    return () => {
+      window.removeEventListener('droidpy-native-select-file', onNativeWorkspaceSelect);
+      window.removeEventListener('droidpy-open-external-python', onExternalPythonFileOpen);
+      window.removeEventListener('droidpy-native-workspace-mutated', onNativeWorkspaceMutated);
+    };
+  }, []);
+
+  useEffect(() => {
     const onNativeCookies = (ev: Event) => {
       const detail = (ev as CustomEvent<{
         url?: string;
@@ -2389,6 +2920,18 @@ export default function App() {
     }
     setSettings((prev) => ({ ...prev, ...patch }));
   }, []);
+
+  useEffect(() => {
+    window.__droidpyApplyNativeSettings = (rawPatch: string) => {
+      try {
+        const patch = JSON.parse(rawPatch) as Partial<EditorSettings>;
+        handleUpdateSettings(patch);
+      } catch {
+        console.warn('[DroidPy] Rejected malformed native settings update');
+      }
+    };
+    return () => { delete window.__droidpyApplyNativeSettings; };
+  }, [handleUpdateSettings]);
 
   const handleResetWorkspace = useCallback(() => {
     setFiles(DEFAULT_FILES);
@@ -3074,9 +3617,13 @@ export default function App() {
   const isCoreLoading = executionEngine === 'pyodide' && pyodideStatus === 'loading';
 
   const openSettingsWorkspace = useCallback((sec: SettingsWorkspaceSection = 'termux') => {
+    if (window.DroidPyNative?.isNativeApp?.() && window.DroidPyNative.openNativeSettings) {
+      window.DroidPyNative.openNativeSettings(JSON.stringify(settings));
+      return;
+    }
     setSettingsWorkspaceSection(sec);
     setSettingsWorkspaceOpen(true);
-  }, []);
+  }, [settings]);
 
   const activeThemeMeta = getThemeMeta(settings.theme);
   const is3dBgActive = settings.enable3dBg !== false;
@@ -3177,6 +3724,7 @@ export default function App() {
       {deviceClass === 'tablet' && isLandscape && (
         <WorkspaceHeader
           variant="tablet"
+          nativeTabletChrome={isNativeTabletChrome}
           activeTab={tabletPaneTab === 'terminal' ? 'console' : tabletPaneTab}
           labels={{
             editor: t('mob_editor'),
@@ -3192,7 +3740,7 @@ export default function App() {
             setScriptExamplesVisible(false);
             tabletWorkspace.navigate(destination);
           }}
-          onOpenSettings={() => setSettingsWorkspaceOpen(true)}
+          onOpenSettings={() => openSettingsWorkspace('termux')}
           tabletSplit={tabletSplit}
           onToggleSplit={tabletWorkspace.toggleSplit}
           execution={{
@@ -3220,10 +3768,12 @@ export default function App() {
             onRun: () => void handleRunCode(),
           }}
         />
+
       )}
 
       {/* Phone workspace header: contextual destination and shared execution controls. */}
       {isPhoneLayout && (
+        <div data-legacy-workspace-chrome="true">
         <WorkspaceHeader
           variant="phone"
           activeTab={mobileTab}
@@ -3237,7 +3787,7 @@ export default function App() {
             splitView: t('tab_split_view'),
             focusEditor: t('tab_focus_editor'),
           }}
-          onOpenSettings={() => setSettingsWorkspaceOpen(true)}
+          onOpenSettings={() => openSettingsWorkspace('termux')}
           execution={{
             pendingInput: pendingInputPrompt !== null,
             termuxStopping,
@@ -3263,48 +3813,82 @@ export default function App() {
             onRun: () => void handleRunCode(),
           }}
         />
+        </div>
       )}
 
-      {/* Missing Backed-up Packages Quick Restore Bar */}
+      {/* Backed-up package recovery is a top-layer prompt so workspace content cannot bury it. */}
       {!dismissedBackupBanner &&
-        backupStatus?.hasBackup &&
+        backupStatus &&
+        backupStatus.hasBackup &&
         ((backupStatus.missingPipPackages?.length ?? 0) > 0 ||
           (backupStatus.missingPkgPackages?.length ?? 0) > 0) && (
-          <div className="relative z-10 flex items-center justify-between gap-2 px-3 py-2 border-b border-amber-300/70 dark:border-amber-800/70 bg-amber-50/95 dark:bg-amber-950/60 text-amber-950 dark:text-amber-100 shrink-0">
-            <div className="min-w-0 flex-1 text-xs leading-snug">
-              <span className="font-semibold">{t('backup_banner_title')}</span>
-              <span className="ml-1.5 font-mono text-[11px] opacity-85 truncate inline-block max-w-full align-bottom">
-                {[...backupStatus.missingPkgPackages, ...backupStatus.missingPipPackages].join(', ')}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                disabled={restoringBackup || termuxRunning}
-                onClick={() => void handleRestoreBackedUpPackages()}
-                className="min-h-[34px] px-3 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
-              >
-                {restoringBackup ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Download className="w-3.5 h-3.5" />
-                )}
-                <span>{restoringBackup ? t('backup_restoring_btn') : t('backup_restore_btn')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setDismissedBackupBanner(true)}
-                aria-label={t('files_cancel')}
-                className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-amber-800 dark:text-amber-200 hover:bg-amber-200/50 dark:hover:bg-amber-900/40"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
+          <div
+            className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="droidpy-package-recovery-title"
+            aria-describedby="droidpy-package-recovery-description"
+          >
+            <section className="w-full max-w-md rounded-2xl border border-[var(--ide-border)] bg-[var(--ide-surface)] text-[var(--ide-text)] shadow-2xl p-5">
+              <div className="flex items-start gap-3">
+                <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 bg-[var(--ide-accent)]/12 text-[var(--ide-accent-text)]">
+                  <Download className="w-5 h-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 id="droidpy-package-recovery-title" className="text-base font-semibold leading-snug">
+                    {t('backup_banner_title')}
+                  </h2>
+                  <p id="droidpy-package-recovery-description" className="mt-1.5 text-sm leading-relaxed text-[var(--ide-text-muted)]">
+                    {t('backup_banner_desc', {
+                      pipCount: backupStatus.missingPipPackages?.length ?? 0,
+                      pkgCount: backupStatus.missingPkgPackages?.length ?? 0,
+                    })}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 rounded-xl bg-[var(--ide-panel)] px-3.5 py-3">
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <span className="text-[var(--ide-text-muted)]">{t('backup_apt_count')}</span>
+                  <span className="font-semibold tabular-nums">{backupStatus.missingPkgPackages?.length ?? 0}</span>
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-3 text-sm">
+                  <span className="text-[var(--ide-text-muted)]">{t('backup_pip_count')}</span>
+                  <span className="font-semibold tabular-nums">{backupStatus.missingPipPackages?.length ?? 0}</span>
+                </div>
+              </div>
+
+              <div className="mt-5 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDismissedBackupBanner(true)}
+                  className="min-h-[44px] px-4 rounded-xl border border-[var(--ide-border)] text-sm font-medium hover:bg-[var(--ide-hover)]"
+                >
+                  {t('backup_prompt_later')}
+                </button>
+                <button
+                  type="button"
+                  disabled={restoringBackup || termuxRunning}
+                  onClick={() => {
+                    setDismissedBackupBanner(true);
+                    void handleRestoreBackedUpPackages();
+                  }}
+                  className="min-h-[44px] px-5 rounded-xl bg-[var(--ide-accent)] hover:brightness-110 disabled:opacity-50 text-white text-sm font-semibold inline-flex items-center justify-center gap-2"
+                >
+                  {restoringBackup ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Download className="w-4 h-4" />
+                  )}
+                  <span>{restoringBackup ? t('backup_restoring_btn') : t('backup_restore_btn')}</span>
+                </button>
+              </div>
+            </section>
           </div>
         )}
 
       {/* Main Content Area (Mobile & Tablet Only) */}
-      <main data-active-workspace={isPhoneLayout ? mobileTab : tabletPaneTab} className="relative z-10 flex-1 min-h-0 min-w-0 w-full flex flex-col overflow-hidden bg-transparent">
+      <main data-legacy-workspace-content="true" data-active-workspace={isPhoneLayout ? mobileTab : tabletPaneTab} className="relative z-10 flex-1 min-h-0 min-w-0 w-full flex flex-col overflow-hidden bg-transparent">
         {deviceClass === 'tablet' && isLandscape ? (
           <TabletSplitLayout split={tabletSplit} orientation="horizontal">
             {/* Tablet Primary Editor Pane */}
@@ -3314,7 +3898,7 @@ export default function App() {
               // The full-screen paper layer is the sole transparency surface.
               // Keep tablet panes transparent to avoid compositing alpha twice.
             >
-              <div className="flex items-center justify-between gap-2 px-2 pt-1 h-9 bg-transparent shrink-0">
+              <div className="flex h-9 min-h-9 items-center justify-between gap-2 px-2 py-0 bg-transparent shrink-0">
                 <div className="min-w-0 flex-1 flex items-center gap-2 overflow-hidden px-1">
                   <Code2 className="w-4 h-4 shrink-0 text-[var(--ide-accent-text)]" />
                   <span className="min-w-0 truncate text-xs font-mono text-[var(--ide-text)]" title={activeFile.name}>
@@ -3322,12 +3906,23 @@ export default function App() {
                   </span>
                 </div>
                 <div className="flex items-center gap-0.5 shrink-0" aria-label="Editor tools">
+                  {window.DroidPyNative?.isNativeApp?.() && (
+                    <button
+                      type="button"
+                      onClick={requestNativeCreateFile}
+                      aria-label="新增 Python 檔案"
+                      title="新增 Python 檔案"
+                      className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
+                    >
+                      <FilePlus2 className="w-4 h-4" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handleFormatActiveFile}
                     aria-label={t('toolbar_format_title')}
                     title={t('toolbar_format_title')}
-                    className="min-h-[32px] min-w-[32px] p-1 inline-flex items-center justify-center rounded-md text-[var(--ide-text-muted)] hover:text-[var(--ide-text)]"
+                    className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
                   >
                     <AlignLeft className="w-4 h-4" />
                   </button>
@@ -3337,7 +3932,7 @@ export default function App() {
                     data-dp-search-trigger="true"
                     aria-label={t('toolbar_search_title')}
                     title={t('toolbar_search_title')}
-                    className="min-h-[32px] min-w-[32px] p-1 inline-flex items-center justify-center rounded-md text-[var(--ide-text-muted)] hover:text-[var(--ide-text)]"
+                    className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
                   >
                     <Search className="w-4 h-4" />
                   </button>
@@ -3348,7 +3943,7 @@ export default function App() {
                     }}
                     aria-label={t('files_templates_btn')}
                     title={t('files_templates_btn')}
-                    className="min-h-[32px] min-w-[32px] p-1 inline-flex items-center justify-center rounded-md text-[var(--ide-text-muted)] hover:text-[var(--ide-text)]"
+                    className="min-h-[40px] min-w-[40px] p-1 inline-flex items-center justify-center rounded-md text-[var(--ide-text-muted)] hover:text-[var(--ide-text)]"
                   >
                     <BookOpen className="w-4 h-4" />
                   </button>
@@ -3358,7 +3953,7 @@ export default function App() {
                     aria-label={t('toolbar_symbol_bar_title')}
                     title={t('toolbar_symbol_bar_title')}
                     aria-pressed={settings.showSymbolBar}
-                    className={`min-h-[32px] min-w-[32px] p-1 inline-flex items-center justify-center rounded-md ${
+                    className={`h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-xl transition-colors ${
                       settings.showSymbolBar
                         ? 'text-[var(--ide-accent-text)]'
                         : 'text-[var(--ide-text-muted)]'
@@ -3368,8 +3963,8 @@ export default function App() {
                   </button>
                 </div>
               </div>
-              <div className="flex items-center gap-2 px-2 h-8 bg-transparent shrink-0">
-                <span className="tabular-nums text-xs text-[var(--ide-text-muted)] font-mono truncate">
+              <div className="flex items-center justify-end px-2 h-6 bg-transparent shrink-0">
+                <span className="tabular-nums text-[11px] text-[var(--ide-text-muted)] font-mono truncate">
                   {t('status_cursor', { line: cursorPos.line, col: cursorPos.col })}
                 </span>
               </div>
@@ -3377,8 +3972,7 @@ export default function App() {
               {scriptExamplesVisible ? (
                 <ScriptExamplesPanel
                   files={files}
-                  onCreateFile={handleCreateFile}
-                  onSelectFile={setActiveFileId}
+                  onOpenExample={handleOpenExampleFile}
                   onClose={() => setScriptExamplesVisible(false)}
                   onNotify={showToast}
                 />
@@ -3419,6 +4013,7 @@ export default function App() {
                       engine={executionEngine}
                       onChangeEngine={setExecutionEngine}
                       termuxConnected={termuxConnectionState === 'connected'}
+                      termuxPythonReady={termuxHealth?.hasPython === true && termuxHealth?.hasStoragePermission !== false}
                       embeddedMissingPython={Boolean(termuxHealth?.embedded && termuxHealth.hasPython === false)}
                       runStartedAt={runStartedAt}
                       lastDurationMs={lastDurationMs}
@@ -3428,6 +4023,7 @@ export default function App() {
                       onRunRepl={handleRunRepl}
                       onSendTermuxStdin={handleSendTermuxStdin}
                       executionBusy={termuxRunning || termuxStopping}
+
                       onOpenLogs={() => setShowLogsModal(true)}
                       enableSandboxAddon={Boolean(settings.enableSandboxAddon)}
                       isDark={getThemeMeta(settings.theme).isDark}
@@ -3475,69 +4071,75 @@ export default function App() {
                   : 'hidden'
               }
             >
-                {/* Keep editor actions on the first workspace row, aligned with the terminal header. */}
-                <div className="shrink-0 bg-transparent w-full">
-                  <div className="h-11 w-full flex items-center justify-center gap-2 px-2">
-                    <div className="flex items-center justify-center gap-1" aria-label="Editor tools">
-                      <button
-                        type="button"
-                        onClick={handleFormatActiveFile}
-                        aria-label={t('toolbar_format_title')}
-                        title={t('toolbar_format_title')}
-                        className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
-                      >
-                        <AlignLeft className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => editorRef.current?.openSearch()}
-                        data-dp-search-trigger="true"
-                        aria-label={t('toolbar_search_title')}
-                        title={t('toolbar_search_title')}
-                        className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
-                      >
-                        <Search className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setScriptExamplesVisible(true);
-                        }}
-                        aria-label={t('files_templates_btn')}
-                        title={t('files_templates_btn')}
-                        className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
-                      >
-                        <BookOpen className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleUpdateSettings({ showSymbolBar: !settings.showSymbolBar })}
-                        aria-label={t('toolbar_symbol_bar_title')}
-                        title={t('toolbar_symbol_bar_title')}
-                        aria-pressed={settings.showSymbolBar}
-                        className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg ${
-                          settings.showSymbolBar
-                            ? 'text-[var(--ide-accent-text)]'
-                            : 'text-[var(--ide-text-muted)]'
-                        }`}
-                      >
-                        <Keyboard className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                  <div className="flex min-h-[30px] items-center gap-2 px-3 pt-0.5 pb-1 min-w-0">
+                {/* One compact toolbar row keeps the editor's vertical space for code. */}
+                <div className="shrink-0 bg-transparent w-full h-11 flex items-center gap-1 px-2">
+                  <div className="min-w-0 flex-1 flex items-center gap-1.5 px-1 overflow-hidden">
                     <Code2 className="w-3.5 h-3.5 shrink-0 text-[var(--ide-accent-text)]" />
-                    <span className="min-w-0 truncate text-[10px] font-mono text-[var(--ide-text)]" title={activeFile.name}>
+                    <span className="min-w-0 truncate text-[11px] font-mono text-[var(--ide-text)]" title={activeFile.name}>
                       {t('editor_current_file', { name: activeFile.name })}
                     </span>
+                  </div>
+                  <div className="flex items-center gap-0 shrink-0" aria-label="Editor tools">
+                    {window.DroidPyNative?.isNativeApp?.() && (
+                      <button
+                        type="button"
+                        onClick={requestNativeCreateFile}
+                        aria-label="新增 Python 檔案"
+                        title="新增 Python 檔案"
+                        className="h-10 w-10 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
+                      >
+                        <FilePlus2 className="w-4 h-4" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleFormatActiveFile}
+                      aria-label={t('toolbar_format_title')}
+                      title={t('toolbar_format_title')}
+                      className="h-10 w-10 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
+                    >
+                      <AlignLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => editorRef.current?.openSearch()}
+                      data-dp-search-trigger="true"
+                      aria-label={t('toolbar_search_title')}
+                      title={t('toolbar_search_title')}
+                      className="h-10 w-10 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
+                    >
+                      <Search className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setScriptExamplesVisible(true)}
+                      aria-label={t('files_templates_btn')}
+                      title={t('files_templates_btn')}
+                      className="h-10 w-10 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)]"
+                    >
+                      <BookOpen className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleUpdateSettings({ showSymbolBar: !settings.showSymbolBar })}
+                      aria-label={t('toolbar_symbol_bar_title')}
+                      title={t('toolbar_symbol_bar_title')}
+                      aria-pressed={settings.showSymbolBar}
+                      className={`h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-xl transition-colors ${
+                        settings.showSymbolBar
+                          ? 'text-[var(--ide-accent-text)] bg-[var(--ide-accent-soft)]'
+                          : 'text-[var(--ide-text-muted)]'
+                      }`}
+                    >
+                      <Keyboard className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
 
                 {scriptExamplesVisible ? (
                 <ScriptExamplesPanel
                   files={files}
-                  onCreateFile={handleCreateFile}
-                  onSelectFile={setActiveFileId}
+                  onOpenExample={handleOpenExampleFile}
                   onClose={() => setScriptExamplesVisible(false)}
                   onNotify={showToast}
                 />
@@ -3571,6 +4173,7 @@ export default function App() {
                   engine={executionEngine}
                   onChangeEngine={setExecutionEngine}
                   termuxConnected={termuxConnectionState === 'connected'}
+                  termuxPythonReady={termuxHealth?.hasPython === true && termuxHealth?.hasStoragePermission !== false}
                   embeddedMissingPython={Boolean(termuxHealth?.embedded && termuxHealth.hasPython === false)}
                   runStartedAt={runStartedAt}
                   lastDurationMs={lastDurationMs}
@@ -3627,20 +4230,22 @@ export default function App() {
         )}
       </main>
 
-      {/* Phone navigation is the compact presentation of the same workspace model used on tablets. */}
-      {isPhoneLayout && (
-        <WorkspaceNavigation
-          variant="phone"
-          activeDestination={mobileTab === 'console' ? 'terminal' : mobileTab === 'files' ? 'files' : mobileTab === 'browser' ? 'browser' : 'editor'}
-          labels={{
-            editor: t('mob_editor'),
-            terminal: t('mob_console'),
-            files: t('mob_files'),
-            browser: t('mob_browser'),
-          }}
-          onNavigate={navigatePhoneWorkspace}
-          ariaLabel={t('nav_workspace')}
-        />
+      {/* Phone navigation is provided by native Compose in Android builds. */}
+      {isPhoneLayout && !window.DroidPyNative?.isNativeApp?.() && (
+        <div data-legacy-workspace-chrome="true">
+          <WorkspaceNavigation
+            variant="phone"
+            activeDestination={mobileTab === 'console' ? 'terminal' : mobileTab === 'files' ? 'files' : mobileTab === 'browser' ? 'browser' : 'editor'}
+            labels={{
+              editor: t('mob_editor'),
+              terminal: t('mob_console'),
+              files: t('mob_files'),
+              browser: t('mob_browser'),
+            }}
+            onNavigate={navigatePhoneWorkspace}
+            ariaLabel={t('nav_workspace')}
+          />
+        </div>
       )}
 
       {/* Full-screen Settings workspace, independent of the editor navigation shell. */}

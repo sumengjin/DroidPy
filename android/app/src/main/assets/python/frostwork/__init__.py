@@ -9,14 +9,13 @@ from __future__ import annotations
 from html.parser import HTMLParser
 from typing import NamedTuple
 from urllib.parse import urljoin
-import codecs
 import re
 
 __version__ = "0.2.2+droidpy"
 
 _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link",
          "meta", "param", "source", "track", "wbr"}
-_REFRESH = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*[;,]\s*url\s*=\s*(.*?)\s*$", re.I | re.S)
+_REFRESH = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*(?:(?:[;,]|\s+)\s*url\s*=\s*(.*?))?\s*$", re.I | re.S)
 
 
 class MetaRefresh(NamedTuple):
@@ -38,7 +37,10 @@ class _Node:
 
     def __init__(self, tag="", attrs=None, parent=None):
         self.tag = tag.lower()
-        self.attrs = dict(attrs or ())
+        self.attrs = {}
+        for key, value in (attrs or ()):
+            if key not in self.attrs:
+                self.attrs[key] = value or ""
         self.parent = parent
         self.children = []
 
@@ -73,69 +75,72 @@ class _TreeParser(HTMLParser):
             self.stack[-1].children.append(data)
 
 
-def _decode(html, encoding=None, content_type=None):
+def _decode(html, encoding=None, content_type=None, url=None):
     if isinstance(html, str):
         return html
     raw = bytes(html)
-    if raw.startswith(codecs.BOM_UTF8):
-        return raw.decode("utf-8-sig", "replace")
-    if raw.startswith(codecs.BOM_UTF16_LE):
-        return raw.decode("utf-16", "replace")
-    if raw.startswith(codecs.BOM_UTF16_BE):
-        return raw.decode("utf-16", "replace")
-    label = encoding
-    if not label and content_type:
-        match = re.search(r"charset\s*=\s*['\"]?([^;\s'\"]+)", content_type, re.I)
-        if match:
-            label = match.group(1)
-    if not label:
-        head = raw[:4096].decode("ascii", "ignore")
-        match = re.search(r"<meta[^>]+charset\s*=\s*['\"]?([^;\s'\"]+)", head, re.I)
-        if match:
-            label = match.group(1)
+    from .encoding import bom_encoding, decode, detect_encoding
+    bom = bom_encoding(raw)
+    if bom is not None:
+        label, length = bom
+        raw = raw[length:]
+    else:
+        label = detect_encoding(raw, encoding, content_type=content_type, url=url)
     try:
-        return raw.decode(label or "utf-8", "replace")
-    except (LookupError, TypeError):
+        return decode(raw, label)
+    except LookupError:
         return raw.decode("utf-8", "replace")
 
 
 def navigation(html, url, encoding=None, *, content_type=None,
                base_url=True, meta_refresh=True, scripting=True):
-    """Read the first usable base URL and shortest meta-refresh declaration."""
-    source = _decode(html, encoding, content_type)
+    """Read browser-style base URL and meta refresh data in one document scan."""
+    source = _decode(html, encoding, content_type, url)
     parser = _TreeParser()
     parser.feed(source)
-    base = url if base_url else None
-    refresh = None
     parser.close()
+
+    effective_base = url
+    base_found = False
+    refresh_candidate = None
     for node in _walk(parser.root):
         ancestor = node.parent
-        inside_noscript = False
+        ignored = False
         while ancestor is not None:
-            if ancestor.tag == "noscript":
-                inside_noscript = True
+            if ancestor.tag == "template" or (scripting and ancestor.tag == "noscript"):
+                ignored = True
                 break
             ancestor = ancestor.parent
-        if scripting and inside_noscript:
+        if ignored:
             continue
-        if base_url and node.tag == "base" and base == url:
+
+        if node.tag == "base" and not base_found:
             href = node.attrs.get("href")
             if href:
                 candidate = urljoin(url, href.strip())
-                if candidate:
-                    base = candidate
+                if candidate and not candidate.lower().startswith(("data:", "javascript:")):
+                    effective_base = candidate
+                    base_found = True
+
         if meta_refresh and node.tag == "meta":
             if node.attrs.get("http-equiv", "").strip().lower() != "refresh":
                 continue
             match = _REFRESH.match(node.attrs.get("content", ""))
             if not match:
                 continue
-            delay = float(match.group(1))
-            target = match.group(2).strip().strip("\"'")
-            resolved = urljoin(base or url, target) if target else (base or url)
-            if refresh is None or delay <= refresh.delay:
-                refresh = MetaRefresh(delay, resolved)
-    return Navigation(base, refresh)
+            delay = float(int(float(match.group(1))))
+            target = match.group(2)
+            if target is not None:
+                target = target.strip().strip(chr(34) + chr(39))
+            if refresh_candidate is None or delay <= refresh_candidate[0]:
+                refresh_candidate = (delay, target)
+
+    refresh = None
+    if refresh_candidate is not None:
+        delay, target = refresh_candidate
+        destination = urljoin(effective_base, target) if target else effective_base
+        refresh = MetaRefresh(delay, destination)
+    return Navigation(effective_base if base_url else None, refresh)
 
 
 def _walk(node):
@@ -365,7 +370,7 @@ class Page:
         return self
 
     def extract(self, html, encoding=None, *, content_type=None, url=None):
-        source = _decode(html, encoding, content_type)
+        source = _decode(html, encoding, content_type, url)
         parser = _TreeParser()
         parser.feed(source)
         parser.close()

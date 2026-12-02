@@ -19,6 +19,7 @@ const moduleUrl = `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[
 const {
   buildTermuxBridgeScript,
   buildTermuxRunFiles,
+  buildTermuxRunRequest,
   resolveTermuxInstallTarget,
   buildTermuxUninstallCommand,
   buildTermuxPipUpgradeCommand,
@@ -26,23 +27,50 @@ const {
   filterTermuxPipPackages,
 } = await import(moduleUrl);
 
-const activeRunFile = { name: 'same.py', content: 'print("active editor buffer")' };
+const activeRunFile = {
+  name: 'same.py',
+  relativePath: 'api/same.py',
+  content: 'print("active editor buffer")',
+};
 assert.deepEqual(
   buildTermuxRunFiles(activeRunFile, [
-    { name: 'same.py', content: 'print("stale workspace copy")' },
-    { name: 'helper.py', content: 'VALUE = 1' },
-    { name: 'same.py', content: 'print("later stale duplicate")' },
+    { name: 'same.py', relativePath: 'api/same.py', content: 'print("stale workspace copy")' },
+    { name: 'helper.py', relativePath: 'common/helper.py', content: 'VALUE = 1' },
+    { name: 'same.py', relativePath: 'api/same.py', content: 'print("later stale duplicate")' },
+    { name: 'same.py', relativePath: 'models/same.py', content: 'MODEL = True' },
   ]),
   [
-    { name: 'helper.py', content: 'VALUE = 1' },
-    activeRunFile,
+    { name: 'common/helper.py', content: 'VALUE = 1' },
+    { name: 'models/same.py', content: 'MODEL = True' },
+    { name: 'api/same.py', content: 'print("active editor buffer")' },
   ],
-  'the active editor buffer must be staged last and duplicate basenames must not overwrite it'
+  'the complete project tree must be staged while the active editor buffer wins and is staged last'
 );
 assert.throws(
-  () => buildTermuxRunFiles({ name: '..', content: '' }, []),
-  /檔案名稱無效/
+  () => buildTermuxRunFiles({ name: '../outside.py', content: '' }, []),
+  /不安全的路徑/
 );
+assert.equal(
+  buildTermuxRunRequest(
+    { name: 'main.py', relativePath: 'api/main.py', content: 'print("entry")' },
+    [{ name: 'main.py', relativePath: 'api/main.py', content: 'print("stale")' }]
+  ).entry,
+  'api/main.py',
+  'streamed execution must launch the project-relative entry path'
+);
+
+const durationBundle = await build({
+  entryPoints: ['src/utils/formatDuration.ts'],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node20',
+  write: false,
+});
+const durationModuleUrl = `data:text/javascript;base64,${Buffer.from(durationBundle.outputFiles[0].text).toString('base64')}`;
+const { formatDurationHMS } = await import(durationModuleUrl);
+assert.equal(formatDurationHMS(456), '00:00:00.456', 'sub-second execution time must remain visible');
+assert.equal(formatDurationHMS(2345), '00:00:02', 'normal durations must retain the compact clock format');
 
 const token = 'a'.repeat(64);
 const origin = 'https://droidpy-ci.example';
@@ -183,7 +211,7 @@ assert.ok(generated.includes('return re.sub(r"^(\\s*pkg\\s+install\\b)", r"\\1 -
 assert.ok(generated.includes('BoundedThreadingHTTPServer(("127.0.0.1", 8765), DroidPyBridgeHandler)'));
 
 // Android edge-to-edge system bars must stay transparent while app content respects insets.
-const edgeToEdgeBuilder = await readFile('src/services/androidApkBuilder.ts', 'utf8');
+const edgeToEdgeBuilder = await readFile('android/app/src/main/java/org/droidpy/app/MainActivity.kt', 'utf8');
 assert.ok(edgeToEdgeBuilder.includes('WindowCompat.setDecorFitsSystemWindows(window, false)'));
 assert.ok(edgeToEdgeBuilder.includes('window.statusBarColor = Color.TRANSPARENT'));
 assert.ok(edgeToEdgeBuilder.includes('window.navigationBarColor = Color.TRANSPARENT'));
@@ -201,11 +229,16 @@ assert.ok(systemBarCss.includes('var(--droidpy-statusbar-inset, 0px)'));
 assert.ok(systemBarCss.includes('var(--droidpy-navigationbar-inset, 0px)'));
 
 const termuxBridgeSource = await readFile('src/services/termuxBridge.ts', 'utf8');
-const androidBuilder = await readFile('src/services/androidApkBuilder.ts', 'utf8');
+assert.ok(termuxBridgeSource.includes("hasPython: typeof res.hasPython === 'boolean' ? res.hasPython : !Boolean(res.embedded)"), 'legacy embedded health responses must not default missing Python to ready');
+const androidMainActivity = await readFile('android/app/src/main/java/org/droidpy/app/MainActivity.kt', 'utf8');
+const androidNativeBridge = await readFile('android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt', 'utf8');
+const androidBuilder = `${androidMainActivity}\n${androidNativeBridge}`;
 
 // Native and external Termux bridges emit NDJSON records terminated by real LF bytes.
 // The client must split on an actual newline, not the two-character backslash+n sequence.
 assert.ok(termuxBridgeSource.includes("buffer.split('\\n')"), 'NDJSON parser must split on real newline characters');
+assert.ok(termuxBridgeSource.includes('const requestStartedAtMs = Date.now()'), 'streamed execution must retain a measured elapsed-time fallback');
+assert.ok(termuxBridgeSource.includes('durationMs > 0 ? durationMs : (sawDone ? measuredElapsedMs : 0)'), 'completed streams with missing or zero duration must not display a false zero');
 assert.ok(!termuxBridgeSource.includes("buffer.split('\\\\n')"), 'NDJSON parser must not split on a literal backslash+n sequence');
 
 // Native diagnostics start a fresh session before recording the new process launch.
@@ -226,6 +259,13 @@ assert.ok(androidBuilder.includes('private val bridgePort: Int get() = if (packa
 assert.ok(androidBuilder.includes('port = bridgePort'));
 assert.ok(androidBuilder.includes('fun getBridgeEndpoint(): String') && androidBuilder.includes('bridgePort}'));
 assert.ok(androidBuilder.includes('webView.loadUrl("http://127.0.0.1:') && androidBuilder.includes('bridgePort}/")'));
+const nativeTerminalControllerSource = await readFile('android/app/src/main/java/org/droidpy/app/ui/terminal/NativeTerminalController.kt', 'utf8');
+assert.ok(nativeTerminalControllerSource.includes('fun runProject(entry: String, filesJson: String)'), 'native terminal must accept the editor project snapshot');
+assert.ok(nativeTerminalControllerSource.includes('streamRequest("/run-stream", payload)'), 'native editor runs must use the workspace-staging PTY route');
+const nativeTerminalActivitySource = await readFile('android/app/src/main/java/org/droidpy/app/MainActivity.kt', 'utf8');
+assert.ok(nativeTerminalActivitySource.includes('fun runNativeScript(entry: String, filesJson: String)'), 'Android JavaScript bridge must forward editor runs to Compose terminal');
+const nativeTerminalAppSource = await readFile('src/App.tsx', 'utf8');
+assert.ok(nativeTerminalAppSource.includes('window.DroidPyNative?.runNativeScript?.('), 'native phone/portrait editor runs must be handed to the Compose terminal');
 const nativeEndpointSource = await readFile('src/App.tsx', 'utf8');
 assert.ok(nativeEndpointSource.includes('window.DroidPyNative?.getBridgeEndpoint?.()'));
 assert.ok(nativeEndpointSource.includes('endpointUrl: nativeEndpoint || savedConfig.endpointUrl || DEFAULT_TERMUX_CONFIG.endpointUrl'));
@@ -245,7 +285,7 @@ assert.ok(nativeClientHandlerStart >= 0 && nativeClientHandlerEnd > nativeClient
 const nativeClientHandler = androidBuilder.slice(nativeClientHandlerStart, nativeClientHandlerEnd);
 assert.ok(nativeClientHandler.includes('catch (_: java.io.IOException)'));
 assert.ok(nativeClientHandler.includes('normal request teardown, not a fatal worker-thread crash'));
-assert.ok(androidBuilder.includes('pid=\\${android.os.Process.myPid()}'));
+assert.ok(androidBuilder.includes('pid=${android.os.Process.myPid()}'));
 assert.ok(androidBuilder.includes('onRenderProcessGone'));
 assert.ok(androidBuilder.includes('Renderer process gone didCrash='));
 assert.ok(androidBuilder.includes('onLowMemory callback'));
@@ -257,16 +297,26 @@ assert.ok(androidBuilder.includes('activeProcessStopRequested'));
 assert.ok(androidBuilder.includes('Stop endpoint invoked source=$stopSource operation=$stopOperation'));
 assert.ok(androidBuilder.includes('Stop request: force stopping process tree pid='));
 assert.ok(androidBuilder.includes('Process output read ended after explicit Stop'));
-assert.ok(androidBuilder.includes('Run script requested: $entry'));
+assert.ok(androidBuilder.includes('Run project entry requested: $entry'));
+assert.ok(androidBuilder.includes('normalizeWorkspaceRelativePath'));
+assert.ok(androidBuilder.includes('resolveWorkspaceRelativeFile'));
+assert.ok(androidBuilder.includes('export PYTHONPATH='));
+
 assert.ok(androidBuilder.includes('SD-card write request received'));
 const sdcardReadStart = androidBuilder.indexOf('method == "POST" && path == "/sdcard/read"');
 const sdcardReadEnd = androidBuilder.indexOf('method == "POST" && path == "/sdcard/write"', sdcardReadStart);
 assert.ok(sdcardReadStart >= 0 && sdcardReadEnd > sdcardReadStart);
 const sdcardRead = androidBuilder.slice(sdcardReadStart, sdcardReadEnd);
 assert.ok(sdcardRead.includes('target.readBytes()') && sdcardRead.includes('fileWriteDiagnostic(sourceBytes)'), 'external file reads must record a content fingerprint before the editor receives them');
-const streamShellStart = androidBuilder.indexOf('private fun streamShellCommand(out: OutputStream, command: String, beforeStart: (() -> Unit)? = null) {');
+const streamShellStart = androidBuilder.indexOf('private fun streamShellCommand(');
 const streamShellEnd = androidBuilder.indexOf('private fun corsHeaders(', streamShellStart);
 assert.ok(streamShellStart >= 0 && streamShellEnd > streamShellStart);
+assert.ok(androidBuilder.includes('"/terminal-stream"'), 'native Compose terminal must use the authenticated PTY stream route');
+assert.ok(
+  androidBuilder.includes('method == "POST" && (path == "/run-stream" || path == "/install-stream" || path == "/shell-stream" || path == "/terminal-stream")'),
+  'native terminal PTY route must be dispatched to the streamed command handler'
+);
+assert.ok(androidBuilder.includes("pty.spawn([sys.argv[1], '-c', sys.argv[2]])"), 'native terminal commands must receive a PTY');
 const nativeStreamShell = androidBuilder.slice(streamShellStart, streamShellEnd);
 assert.ok(nativeStreamShell.includes('Stream client disconnected; continuing process'));
 assert.ok(!nativeStreamShell.includes('proc.destroyForcibly()'), 'a dropped output socket must not kill the Python child');
@@ -274,7 +324,7 @@ assert.ok(nativeStreamShell.indexOf('val reserved = synchronized(activeProcessLo
 assert.ok(nativeStreamShell.indexOf('out.write((') < nativeStreamShell.indexOf('beforeStart?.invoke()'), 'native stream readiness must be sent only after reserving the operation, but before staging');
 assert.ok(androidBuilder.includes('writeFileAtomically(target, bytes)') && androidBuilder.includes('committed.contentEquals(bytes)'), 'native Bridge must verify the committed file bytes before execution');
 assert.ok(generated.includes('committed.read() != content.encode("utf-8")'), 'external Bridge must verify committed file bytes before execution');
-assert.ok(androidBuilder.includes('processSnapshot = synchronized(activeProcessLock)'), 'native Stop must read process and starting state atomically');
+assert.ok(androidBuilder.includes('var snapshot = synchronized(activeProcessLock)') && androidBuilder.includes('Pair(activeProcess, activeProcessStarting)'), 'native Stop must atomically snapshot the active process and starting state');
 const runLoggingSource = await readFile('src/App.tsx', 'utf8');
 assert.ok(runLoggingSource.includes('${entryFile.name} exited with code ${res.exitCode}'));
 assert.ok(runLoggingSource.includes('Finished ${entryFile.name}'));
@@ -302,7 +352,11 @@ assert.ok(androidBuilder.includes('"pandas" to "python-pandas"'));
 assert.ok(androidBuilder.includes('"numpy" to "python-numpy"'));
 assert.ok(androidBuilder.includes('"scipy" to "python-scipy"'));
 assert.ok(androidBuilder.includes('index-url = https://pypi.org/simple'));
-assert.ok(androidBuilder.includes('private fun resolvePackageCompatibilityCommand(target: String, trustedHost: Boolean = false): String?'));
+assert.ok(androidBuilder.includes('private fun resolvePackageCompatibilityCommand(target: String, trustedHost: Boolean = false, upgrade: Boolean = false): String?'));
+assert.ok(androidBuilder.includes('"fastapi", "pydantic", "pydantic-core" ->'));
+assert.ok(androidBuilder.includes('--only-binary=pydantic-core'));
+assert.ok(androidBuilder.includes('https://termux-user-repository.github.io/pypi/'));
+assert.ok(androidBuilder.includes('PIP_ONLY_BINARY=\\\"pydantic-core\\\"'));
 assert.ok(androidBuilder.includes('"parsel" ->'));
 assert.ok(androidBuilder.includes("w3lib>=2.6' parsel"));
 assert.ok(androidBuilder.includes('"scipy" -> "pkg install -y python-scipy"'));
@@ -310,7 +364,7 @@ assert.ok(androidBuilder.includes('"polars" -> "pkg install -y tur-repo && pkg u
 assert.ok(androidBuilder.includes('"scikit-learn", "sklearn" ->'));
 assert.ok(androidBuilder.includes('no verified Termux ARM64 / Python 3.14 prebuilt scikit-learn package is available'));
 assert.ok(androidBuilder.includes('else -> nativeTermuxPackageForPip(packageName)?.let { "pkg install -y $it" }'));
-assert.ok(androidBuilder.includes('resolvePackageCompatibilityCommand(target, trustedHost)'));
+assert.ok(androidBuilder.includes('upgrade = mode == "pip-upgrade"'));
 assert.ok(androidBuilder.includes('resolvePackageCompatibilityCommand(packageMatch.groupValues[1])'));
 
 
@@ -333,7 +387,9 @@ assert.ok(androidBuilder.includes('val pipInstall = Regex('));
 assert.ok(androidBuilder.includes('val packageMatch = pipInstall.find(command)'));
 assert.ok(androidBuilder.includes('val pipPrefix ='));
 assert.ok(androidBuilder.includes("pkg install -y python-lxml && $pythonCmd -m pip install $pipArgs 'w3lib>=2.6' parsel"));
-assert.ok(androidBuilder.includes('private fun resolvePackageCompatibilityCommand(target: String, trustedHost: Boolean = false): String?'));
+assert.ok(androidBuilder.includes('val upgradeArg = if (upgrade) "--upgrade " else ""'));
+assert.ok(androidBuilder.includes("pkg install --only-upgrade -y '$target'"));
+assert.ok(androidBuilder.includes('private fun resolvePackageCompatibilityCommand(target: String, trustedHost: Boolean = false, upgrade: Boolean = false): String?'));
 assert.ok(androidBuilder.includes('val nativeRestoreTargets = linkedSetOf<String>()'));
 assert.ok(androidBuilder.includes('val remainingPips = mutableListOf<String>()'));
 assert.ok(androidBuilder.includes('Restoring native Termux packages: '));
@@ -410,9 +466,9 @@ assert.ok(androidBuilder.includes('另一個 Termux 工作仍在執行，已拒�
 assert.ok(androidBuilder.includes('java.io.FileOutputStream(temp).use'));
 assert.ok(androidBuilder.includes('stream.fd.sync()'));
 assert.ok(androidBuilder.includes('android.system.Os.rename(temp.absolutePath, target.absolutePath)'), 'workspace scripts must use an API-21-compatible atomic replacement');
-assert.ok(androidBuilder.includes('Workspace file committed name=$name') && androidBuilder.includes('fileWriteDiagnostic(committedBytes)'));
+assert.ok(androidBuilder.includes('Workspace file committed path=$name') && androidBuilder.includes('fileWriteDiagnostic(committedBytes)'));
 assert.ok(androidBuilder.includes('private fun fileWriteDiagnostic(bytes: ByteArray): String'));
-assert.ok(androidBuilder.includes('SD-card file committed name=$name') && androidBuilder.includes('SD-card file committed name=\\${target.name}'));
+assert.ok(androidBuilder.includes('SD-card file committed name=$name') && androidBuilder.includes('SD-card file committed name=${target.name}'));
 const atomicWriterStart = androidBuilder.indexOf('private fun writeFileAtomically(target: File, bytes: ByteArray): ByteArray');
 const atomicWriterEnd = androidBuilder.indexOf('private fun resolveSdcardTarget', atomicWriterStart);
 assert.ok(atomicWriterStart >= 0 && atomicWriterEnd > atomicWriterStart);
@@ -426,7 +482,7 @@ const storageWrite = androidBuilder.slice(storageWriteStart, storageWriteEnd);
 assert.ok(storageWrite.includes('writeFileAtomically(target, bytes)'));
 assert.ok(!storageWrite.includes('.writeText('), 'shared-storage writes must not truncate files in place');
 
-assert.ok(androidBuilder.includes('streamShellCommand(out, shellCmd, stageWorkspaceFiles)'), 'script staging must happen inside the reserved native operation');
+assert.ok(androidBuilder.includes('streamShellCommand(out, shellCmd, stageWorkspaceFiles, packageOperationOverride)'), 'script staging must happen inside the reserved native operation');
 
 assert.ok(androidBuilder.includes('code = -1'), 'intentional Stop must not be reported as script failure');
 assert.ok(androidBuilder.includes('Requesting shared-storage permission on first launch'));
@@ -681,9 +737,14 @@ const routeTest = [
   'assert namespace["_normalize_shell_command"]("pip install scikit-learn").startswith("echo ")',
   'with tempfile.TemporaryDirectory() as workspace:',
   '    namespace["WORKSPACE"] = workspace',
-  '    namespace["_stage_workspace_files"]([{"name": "../same.py", "content": "old"}, {"name": "same.py", "content": "active"}])',
+  '    namespace["_stage_workspace_files"]([{"name": "db/same.py", "content": "nested"}, {"name": "same.py", "content": "active"}])',
+  '    with open(os.path.join(workspace, "db", "same.py"), encoding="utf-8") as fp: assert fp.read() == "nested"',
   '    with open(os.path.join(workspace, "same.py"), encoding="utf-8") as fp: assert fp.read() == "active"',
-  '    assert not any(name.endswith(".tmp") for name in os.listdir(workspace)), "atomic staging must clean temporary files"',
+  '    try: namespace["_stage_workspace_files"]([{"name": "../escape.py", "content": "blocked"}])',
+  '    except ValueError: pass',
+  '    else: raise AssertionError("workspace traversal must be rejected")',
+  '    assert not os.path.exists(os.path.join(os.path.dirname(workspace), "escape.py")), "unsafe paths must not write outside workspace"',
+  '    assert not any(name.endswith(".tmp") for name in os.listdir(os.path.join(workspace, "db"))), "atomic staging must clean temporary files"',
   'assert namespace["_reserve_process_start"]() is True',
   'with namespace["PROC_LOCK"]: namespace["ACTIVE_PROC"]["stop_requested"] = True',
   'assert namespace["_set_active"](123, 123, None) is True, "a Stop arriving during startup must be retained"',

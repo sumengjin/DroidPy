@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   FileCode2,
-  Plus,
   Trash2,
   Edit3,
   Upload,
@@ -76,8 +75,6 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
   const isNativeApk = Boolean(window.DroidPyNative?.isNativeApp?.());
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const backupImportInputRef = useRef<HTMLInputElement | null>(null);
-  const [isCreating, setIsCreating] = useState(false);
-  const [newFileName, setNewFileName] = useState('');
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -85,23 +82,6 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
   const [backupLabel, setBackupLabel] = useState('');
   const [backups, setBackups] = useState<ScriptBackupSnapshot[]>(() => listScriptBackups());
   const [confirmDeleteBackupId, setConfirmDeleteBackupId] = useState<string | null>(null);
-
-  const handleCreateSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    let trimmed = sanitizeFileName(newFileName);
-    if (!trimmed) return;
-    if (!/\.py$/i.test(trimmed)) {
-      trimmed += '.py';
-    }
-    if (files.some((f) => f.name.toLowerCase() === trimmed.toLowerCase())) {
-      onNotify(t('files_exists', { name: trimmed }));
-      return;
-    }
-    const starter = `# ${trimmed}\n\ndef main():\n    print("Hello from ${trimmed}")\n\nif __name__ == "__main__":\n    main()\n`;
-    onCreateFile(trimmed, starter);
-    setNewFileName('');
-    setIsCreating(false);
-  };
 
   const handleRenameSubmit = (e: React.FormEvent, id: string) => {
     e.preventDefault();
@@ -261,15 +241,6 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
               <RefreshCw className="w-4 h-4" />
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => { setNewFileName(''); setIsCreating(true); }}
-            aria-label={t('files_new_btn')}
-            title={t('files_new_btn')}
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-[var(--ide-accent)] hover:bg-[var(--ide-accent-hover)] text-white transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-          </button>
         </div>
       </div>
 
@@ -299,70 +270,6 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
               <span>{t('files_dir_auth')}</span>
             </button>
           )}
-        </div>
-      )}
-
-      {/* Android-style create-file dialog, anchored to the Project Files surface. */}
-      {isCreating && (
-        <div
-          className="absolute inset-0 z-40 flex items-center justify-center p-5 bg-black/55 backdrop-blur-[2px]"
-          onPointerDown={(event) => {
-            if (event.target === event.currentTarget) setIsCreating(false);
-          }}
-          role="presentation"
-        >
-          <form
-            onSubmit={handleCreateSubmit}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="droidpy-create-file-title"
-            className="w-full max-w-sm rounded-[1.5rem] border border-[var(--ide-border)] bg-[var(--ide-surface)] p-5 shadow-2xl"
-          >
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-2xl flex items-center justify-center bg-[var(--ide-accent-soft)] text-[var(--ide-accent-text)]">
-                <FileCode2 className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <h3 id="droidpy-create-file-title" className="text-base font-semibold text-[var(--ide-text)]">
-                  {t('files_new_btn')}
-                </h3>
-                <p className="text-xs text-[var(--ide-text-muted)] mt-0.5">
-                  {t('files_new_hint')}
-                </p>
-              </div>
-            </div>
-            <label htmlFor="droidpy-new-file-name" className="block text-xs font-medium text-[var(--ide-text-muted)] mb-2">
-              {t('files_name_label')}
-            </label>
-            <div className="flex items-center gap-2 rounded-xl border border-[var(--ide-accent)] bg-[var(--ide-bg)] px-3 focus-within:ring-2 focus-within:ring-[var(--ide-accent)]">
-              <input
-                id="droidpy-new-file-name"
-                type="text"
-                autoFocus
-                value={newFileName}
-                onChange={(event) => setNewFileName(event.target.value)}
-                placeholder={t('files_new_placeholder')}
-                className="flex-1 min-w-0 min-h-[50px] bg-transparent text-sm font-mono text-[var(--ide-text)] outline-none"
-              />
-              <span className="shrink-0 rounded-lg bg-[var(--ide-accent-soft)] px-2 py-1 text-xs font-semibold text-[var(--ide-accent-text)]">.py</span>
-            </div>
-            <div className="flex items-center justify-end gap-2 mt-5">
-              <button
-                type="button"
-                onClick={() => setIsCreating(false)}
-                className="min-h-[44px] px-4 rounded-xl border border-[var(--ide-border)] bg-[var(--ide-bg)] text-sm font-medium text-[var(--ide-text-muted)]"
-              >
-                {t('files_cancel')}
-              </button>
-              <button
-                type="submit"
-                disabled={!newFileName.trim()}
-                className="min-h-[44px] px-5 rounded-xl bg-[var(--ide-accent)] text-white text-sm font-semibold disabled:opacity-40"
-              >
-                {t('files_create_confirm')}
-              </button>
-            </div>
-          </form>
         </div>
       )}
 

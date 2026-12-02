@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Trash2, Copy, Check, AlertCircle, Download, Maximize2, X, FileText, Send } from 'lucide-react';
 import { ExecutionEngine, PyodideStatus, TerminalEntry } from '../types/ide';
 import { renderAnsiText, stripAnsi } from '../utils/ansiParser';
@@ -13,6 +13,7 @@ interface TerminalPanelProps {
   engine: ExecutionEngine;
   onChangeEngine: (engine: ExecutionEngine) => void;
   termuxConnected: boolean;
+  termuxPythonReady?: boolean;
   embeddedMissingPython?: boolean;
   lastDurationMs: number | null;
   runStartedAt?: number | null;
@@ -166,6 +167,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
   engine,
   onChangeEngine,
   termuxConnected,
+  termuxPythonReady = false,
   embeddedMissingPython,
   lastDurationMs,
   runStartedAt,
@@ -182,8 +184,26 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
 }) => {
   const { t } = useI18n();
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const surfaceRef = useRef<HTMLDivElement | null>(null);
   const outputWasAtBottomRef = useRef(true);
+  const inputPendingRef = useRef(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const scrollToLatestOutput = useCallback(() => {
+    const output = scrollRef.current;
+    if (!output) return;
+    outputWasAtBottomRef.current = true;
+    output.scrollTop = output.scrollHeight;
+  }, []);
+
+  // Avoid re-focusing an already active WebView input for every streamed
+  // stdout chunk. Repeated focus requests can make Android reopen/reposition IME.
+  const focusTerminalInput = useCallback(() => {
+    const input = inputRef.current;
+    if (input && document.activeElement !== input) {
+      input.focus({ preventScroll: true });
+    }
+  }, []);
 
   // One persistent input field serves Python input(), Termux stdin and the
   // normal shell/Python REPL. The active runtime state selects the destination.
@@ -205,25 +225,60 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
   }, []);
 
   useEffect(() => {
-    if (scrollRef.current && !getSelectedTextWithin(scrollRef.current)) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [entries, pendingInputPrompt]);
+    const latest = entries[entries.length - 1];
+    // Python input() writes its prompt without a trailing newline. Do not
+    // require punctuation: prompts such as "請輸入數字" are valid too.
+    const unfinishedTermuxPrompt =
+      engine === 'termux' &&
+      status === 'running' &&
+      latest?.type === 'stdout' &&
+      latest.content.length > 0 &&
+      !/[\r\n]$/.test(latest.content);
+    const waitingForInput =
+      pendingInputPrompt !== null ||
+      inputSessionActive ||
+      (engine === 'termux' && executionBusy && unfinishedTermuxPrompt);
+    const wasWaitingForInput = inputPendingRef.current;
+    inputPendingRef.current = waitingForInput;
 
-  useEffect(() => {
-    if (pendingInputPrompt !== null || inputSessionActive) {
-      inputRef.current?.focus();
+    if (waitingForInput) {
+      const frame = window.requestAnimationFrame(() => {
+        focusTerminalInput();
+        scrollToLatestOutput();
+        // Pin both the unfinished prompt and the shared stdin row after the
+        // WebView has applied the latest IME viewport dimensions.
+        window.requestAnimationFrame(() => {
+          scrollToLatestOutput();
+          const output = scrollRef.current;
+          if (output) output.scrollTop = output.scrollHeight;
+        });
+      });
+      return () => window.cancelAnimationFrame(frame);
     }
-  }, [pendingInputPrompt, inputSessionActive]);
 
-  // Keep the newest output visible when Android's soft keyboard changes the
-  // visual viewport, without pulling users away from older output they are reading.
+    // A completed/aborted interactive run must release WebView focus so
+    // Android can dismiss the soft keyboard. Consecutive input() calls keep
+    // inputSessionActive true and therefore never pass through this branch.
+    if (wasWaitingForInput && document.activeElement === inputRef.current) {
+      inputRef.current?.blur();
+    }
+
+    if (!getSelectedTextWithin(scrollRef.current)) {
+      scrollToLatestOutput();
+    }
+  }, [entries, pendingInputPrompt, inputSessionActive, engine, status, executionBusy, focusTerminalInput, scrollToLatestOutput]);
+
+  // Keep the active input prompt visible through Android's keyboard resize,
+  // even if the user had scrolled away from the bottom before input() waited.
   useEffect(() => {
     const keepLatestOutputVisible = () => {
-      if (!outputWasAtBottomRef.current) return;
+      if (!outputWasAtBottomRef.current && !inputPendingRef.current) return;
       window.requestAnimationFrame(() => {
-        const output = scrollRef.current;
-        if (output) output.scrollTop = output.scrollHeight;
+        window.requestAnimationFrame(() => {
+          if (inputPendingRef.current || outputWasAtBottomRef.current) {
+            scrollToLatestOutput();
+          }
+        });
       });
     };
     const viewport = window.visualViewport;
@@ -233,7 +288,70 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
       viewport?.removeEventListener('resize', keepLatestOutputVisible);
       window.removeEventListener('resize', keepLatestOutputVisible);
     };
-  }, []);
+  }, [scrollToLatestOutput]);
+
+  // Measure the real overlap between this terminal pane and the keyboard.
+  // The WebView may resize correctly, may only shrink visualViewport, or may
+  // leave both full-sized on older Android 11 builds. Compensate only for the
+  // portion that still physically overlaps this pane, so we never double-pad.
+  useEffect(() => {
+    const surface = surfaceRef.current;
+    if (!surface) return;
+
+    let fullViewportHeight = Math.max(window.innerHeight, document.documentElement.clientHeight);
+    let frame = 0;
+    const updateKeyboardClearance = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        const viewport = window.visualViewport;
+        const measuredHeight = Math.round(viewport?.height ?? window.innerHeight);
+        const nativeImeInset = Math.max(
+          0,
+          Number.parseFloat(
+            getComputedStyle(document.documentElement).getPropertyValue('--droidpy-ime-inset')
+          ) || 0
+        );
+
+        // Keep the pre-IME baseline: Android may dispatch the native inset
+        // after WebView has already resized its visual viewport.
+        const visualViewportShrank =
+          measuredHeight > 0 && measuredHeight < fullViewportHeight - 80;
+        if (nativeImeInset <= 0 && !visualViewportShrank && measuredHeight > 0) {
+          fullViewportHeight = Math.max(fullViewportHeight, measuredHeight);
+        }
+
+        // A reduced visual viewport is already the keyboard's top edge. Do
+        // not subtract the native inset from it a second time.
+        const visibleBottom = visualViewportShrank
+          ? (viewport?.offsetTop ?? 0) + measuredHeight
+          : nativeImeInset > 0
+            ? window.innerHeight - nativeImeInset
+            : measuredHeight;
+        const overlap = Math.max(
+          0,
+          Math.ceil(surface.getBoundingClientRect().bottom - visibleBottom)
+        );
+
+        surface.style.setProperty('--terminal-ime-overlap', `${overlap}px`);
+        if (inputPendingRef.current) scrollToLatestOutput();
+      });
+    };
+
+    updateKeyboardClearance();
+    const viewport = window.visualViewport;
+    viewport?.addEventListener('resize', updateKeyboardClearance);
+    viewport?.addEventListener('scroll', updateKeyboardClearance);
+    window.addEventListener('resize', updateKeyboardClearance);
+    window.addEventListener('droidpy-native-ime-insets', updateKeyboardClearance);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      viewport?.removeEventListener('resize', updateKeyboardClearance);
+      viewport?.removeEventListener('scroll', updateKeyboardClearance);
+      window.removeEventListener('resize', updateKeyboardClearance);
+      window.removeEventListener('droidpy-native-ime-insets', updateKeyboardClearance);
+      surface.style.removeProperty('--terminal-ime-overlap');
+    };
+  }, [scrollToLatestOutput]);
 
   const handleCopyAll = async () => {
     const text = entries
@@ -265,7 +383,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
     if (waitingForPythonInput) {
       setTerminalValue('');
       onSubmitInput(value);
-      window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+      window.requestAnimationFrame(() => focusTerminalInput());
       return;
     }
 
@@ -273,7 +391,12 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
       if (!onSendTermuxStdin) return;
       setTerminalValue('');
       await onSendTermuxStdin(value);
-      window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+      // Keep the IME only while the Termux process is still awaiting stdin.
+      if (inputPendingRef.current && executionBusy) {
+        window.requestAnimationFrame(() => {
+          if (inputPendingRef.current && executionBusy) focusTerminalInput();
+        });
+      }
       return;
     }
 
@@ -284,7 +407,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
     setHistoryIdx(-1);
     setTerminalValue('');
     await onRunRepl(statement);
-    window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+    // Ordinary REPL commands are complete; do not reopen the keyboard.
   };
 
   const handleTerminalSubmit = (event: React.FormEvent) => {
@@ -319,9 +442,11 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
 
   const statusLabel =
     engine === 'termux'
-      ? termuxConnected
-        ? t('term_status_termux_ok')
-        : t('term_status_termux_off')
+      ? !termuxConnected
+        ? t('term_status_termux_off')
+        : termuxPythonReady
+        ? t('term_status_python_ready')
+        : t('term_status_python_missing')
       : status === 'loading' || status === 'idle'
       ? t('term_status_loading')
       : status === 'running'
@@ -333,7 +458,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
   return (
     <div className="flex flex-col h-full bg-transparent text-[var(--ide-text)] overflow-hidden">
       {/* Compact terminal controls: preserve output space, avoid decorative framing. */}
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0 px-2 py-0.5 bg-transparent shrink-0">
+      <div className="flex h-9 min-h-9 items-center justify-between gap-1 px-2 py-0 bg-transparent shrink-0">
         <div className="flex items-center gap-1.5 text-[11px] text-[var(--ide-text-muted)] min-w-0 flex-1 overflow-hidden">
           <div className="flex items-center gap-2 shrink-0">
             {(enableSandboxAddon || engine === 'pyodide') && (
@@ -341,7 +466,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
                 type="button"
                 onClick={() => onChangeEngine('pyodide')}
                 disabled={executionBusy}
-                className={`min-h-[32px] px-1 text-[11px] font-medium transition-colors whitespace-nowrap disabled:opacity-40 ${
+                className={`h-9 px-1 text-[11px] font-medium transition-colors whitespace-nowrap disabled:opacity-40 ${
                   engine === 'pyodide'
                     ? 'text-[var(--ide-accent-text)]'
                     : 'text-[var(--ide-text-muted)]'
@@ -354,7 +479,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
               type="button"
               onClick={() => onChangeEngine('termux')}
               disabled={executionBusy}
-              className={`min-h-[44px] px-2 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap disabled:opacity-40 ${
+              className={`h-9 px-2 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap disabled:opacity-40 ${
                 engine === 'termux'
                   ? 'text-[var(--ide-accent-text)]'
                   : 'text-[var(--ide-text-muted)]'
@@ -381,52 +506,57 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-0.5 shrink-0">
-          {selectedText.length > 0 && (
+        <div className="flex items-center gap-1 shrink-0">
+          {selectedText.length > 0 ? (
             <button
               type="button"
               onClick={handleCopySelection}
-              className="min-h-[32px] px-1.5 flex items-center gap-1 text-[11px] font-semibold text-[var(--ide-accent-text)] transition-colors whitespace-nowrap"
+              aria-label={copiedSel ? t('term_copied_selection') : t('term_copy_selection')}
+              title={copiedSel ? t('term_copied_selection') : t('term_copy_selection')}
+              className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-accent-text)] transition-colors hover:bg-[var(--ide-accent-soft)]"
             >
-              {copiedSel ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedSel ? t('term_copied_selection') : t('term_copy_selection')}</span>
+              {copiedSel ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleCopyAll}
+              disabled={entries.length === 0}
+              aria-label={copied ? t('term_copied') : t('term_copy')}
+              title={copied ? t('term_copied') : t('term_copy')}
+              className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)] disabled:opacity-40"
+            >
+              {copied ? <Check className="w-4 h-4 text-[var(--ide-accent)]" /> : <Copy className="w-4 h-4" />}
             </button>
           )}
           {onOpenLogs && (
             <button
               type="button"
               onClick={onOpenLogs}
-              className="min-h-[32px] px-1.5 flex items-center gap-1 text-[11px] font-medium text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)] transition-colors whitespace-nowrap"
+              aria-label={t('logs_btn')}
+              title={t('logs_btn')}
+              className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)]"
             >
-              <FileText className="w-3.5 h-3.5 text-[var(--ide-accent)]" />
-              <span>{t('logs_btn')}</span>
+              <FileText className="w-4 h-4" />
             </button>
           )}
           <button
             type="button"
-            onClick={handleCopyAll}
-            disabled={entries.length === 0}
-            className="min-h-[32px] px-1.5 flex items-center gap-1 text-[11px] font-medium text-[var(--ide-text-muted)] hover:text-[var(--ide-accent-text)] disabled:opacity-40 transition-colors whitespace-nowrap"
-          >
-            {copied ? <Check className="w-3.5 h-3.5 text-[var(--ide-accent)]" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copied ? t('term_copied') : t('term_copy')}</span>
-          </button>
-          <button
-            type="button"
             onClick={onClear}
             disabled={entries.length === 0}
-            className="min-h-[44px] px-2.5 flex items-center gap-1 rounded-xl text-xs font-medium text-[var(--ide-text-muted)] hover:text-[var(--ide-text)] hover:bg-[var(--ide-accent-soft)] disabled:opacity-40 transition-colors whitespace-nowrap"
+            aria-label={t('term_clear')}
+            title={t('term_clear')}
+            className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] transition-colors hover:text-[var(--ide-accent-text)] hover:bg-[var(--ide-accent-soft)] disabled:opacity-40"
           >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>{t('term_clear')}</span>
+            <Trash2 className="w-4 h-4" />
           </button>
         </div>
       </div>
 
       {/* Python is installed automatically when the user first runs code or installs a package. */}
       {engine === 'termux' && embeddedMissingPython && status !== 'running' && (
-        <div className="px-3 py-2.5 border-b border-amber-300/60 dark:border-amber-800/60 bg-amber-50/90 dark:bg-amber-950/40 shrink-0">
-          <div className="text-xs text-amber-800 dark:text-amber-200 leading-snug">
+        <div className="px-3 py-2.5 border-b border-[var(--ide-border)] bg-[var(--ide-accent-soft)] shrink-0">
+          <div className="text-xs text-[var(--ide-accent-text)] leading-snug">
             {t('tmx_py_missing')}
           </div>
         </div>
@@ -434,12 +564,13 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
 
       {/* Output and command line are one continuous terminal surface. */}
       <div
+        ref={surfaceRef}
         className="terminal-console-surface flex-1 min-h-0 flex flex-col overflow-hidden"
         onClick={(event) => {
           // Like Termux, the whole terminal surface is an input target.
           // Keep toolbar/action buttons usable without stealing their clicks.
           if (event.target instanceof Element && event.target.closest('button, a')) return;
-          inputRef.current?.focus({ preventScroll: true });
+          focusTerminalInput();
         }}
       >
       <div
@@ -540,7 +671,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
                 aria-label={t('pwa_got_it')}
                 className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--ide-text-muted)] hover:bg-[var(--ide-accent-soft)]"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
             <img

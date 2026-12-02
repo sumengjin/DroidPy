@@ -18,7 +18,7 @@ import {
   triggerInAppApkDownload,
 } from '../services/appUpdater';
 import { useI18n } from '../services/i18n';
-import { APP_VERSION, saveGithubRepo } from '../version';
+import { APP_VERSION } from '../version';
 import { formatStorageBytes } from '../services/storageManager';
 
 interface AppUpdateModalProps {
@@ -38,17 +38,11 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
   updateResult,
   checking,
   repoSlug,
-  onChangeRepoSlug,
   onCheckNow,
   onNotify,
 }) => {
   const { t } = useI18n();
-  const [repoInput, setRepoInput] = useState(repoSlug);
   const [dlState, setDlState] = useState<NativeApkDownloadEvent | null>(null);
-
-  useEffect(() => {
-    setRepoInput(repoSlug);
-  }, [repoSlug, open]);
 
   useEffect(() => {
     const onProgress = (ev: Event) => {
@@ -79,13 +73,6 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
     releases.find((r) => normalizeVersionStr(r.version) === currentNorm) ??
     BUILTIN_LOCAL_RELEASES.find((r) => normalizeVersionStr(r.version) === currentNorm) ??
     null;
-
-  const handleSaveAndCheck = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = saveGithubRepo(repoInput);
-    onChangeRepoSlug(cleaned);
-    await onCheckNow(cleaned);
-  };
 
   const handleDownloadApk = (apkUrl: string, fileName: string) => {
     setDlState({ status: 'downloading', progress: 0, fileName });
@@ -135,36 +122,22 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto ide-scroll p-5 space-y-5">
-          {/* Repo Source Config */}
-          <form onSubmit={handleSaveAndCheck} className="space-y-2">
-            <label className="block text-xs font-medium text-[var(--ide-text-muted)]">
-              {t('upd_repo_label')}
-            </label>
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-              <input
-                type="text"
-                value={repoInput}
-                onChange={(e) => setRepoInput(e.target.value)}
-                placeholder="owner/DroidPy"
-                className="flex-1 min-w-[160px] min-h-[42px] px-3.5 rounded-xl bg-[var(--ide-bg)] border border-[var(--ide-border)] text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[var(--ide-accent)]"
-              />
-              <button
-                type="submit"
-                disabled={checking}
-                className="min-h-[42px] px-4 rounded-xl bg-[var(--ide-accent)] hover:bg-[var(--ide-accent-hover)] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-              >
-                {checking ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <RefreshCw className="w-3.5 h-3.5" />
-                )}
-                <span>{checking ? t('upd_checking') : t('upd_check_btn')}</span>
-              </button>
-            </div>
-            <p className="text-[11px] text-[var(--ide-text-muted)] leading-relaxed">
-              {t('upd_repo_hint')}
-            </p>
-          </form>
+          {/* Update source stays internal; only the check action is shown. */}
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => void onCheckNow(repoSlug)}
+              disabled={checking}
+              className="min-h-[42px] px-4 rounded-xl bg-[var(--ide-accent)] hover:bg-[var(--ide-accent-hover)] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+            >
+              {checking ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="w-3.5 h-3.5" />
+              )}
+              <span>{checking ? t('upd_checking') : t('upd_check_btn')}</span>
+            </button>
+          </div>
 
           {/* Error Banner */}
           {updateResult?.error && (

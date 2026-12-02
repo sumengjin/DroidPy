@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const source = await readFile('src/services/androidApkBuilder.ts', 'utf8');
+const [mainActivity, termuxBridge, manifest, appGradle, exportBuilder] = await Promise.all([
+  readFile('android/app/src/main/java/org/droidpy/app/MainActivity.kt', 'utf8'),
+  readFile('android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt', 'utf8'),
+  readFile('android/app/src/main/AndroidManifest.xml', 'utf8'),
+  readFile('android/app/build.gradle.kts', 'utf8'),
+  readFile('src/services/androidApkBuilder.ts', 'utf8'),
+]);
+const source = [mainActivity, termuxBridge, manifest, appGradle, exportBuilder].join('\n');
 const start = source.indexOf('fun downloadAndInstallApk(apkUrl: String, fileName: String)');
 const end = source.indexOf('@JavascriptInterface\n        fun readPersistedState', start);
 assert.ok(start >= 0 && end > start, 'native APK updater source must exist');
@@ -11,7 +18,7 @@ const updater = source.slice(start, end);
 // then resume installation from onResume after the user grants the per-app permission.
 assert.ok(source.includes('private fun installVerifiedApkOrRequestPermission(apkFile: File)'));
 assert.ok(source.includes('Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES'));
-assert.ok(source.includes('Uri.parse("package:\\$packageName")'));
+assert.ok(source.includes('Uri.parse("package:$packageName")'));
 assert.ok(source.includes('updatePrefs.edit().putString(pendingInstallKey, apkFile.absolutePath).apply()'));
 assert.ok(source.includes('override fun onResume()'));
 assert.ok(source.includes('packageManager.canRequestPackageInstalls()'));
@@ -114,7 +121,7 @@ assert.ok(workflow.includes('actions/setup-node@v5'));
 assert.ok(workflow.includes('actions/setup-python@v6'));
 assert.ok(!workflow.includes('actions/checkout@v4'));
 assert.ok(source.includes('applicationIdSuffix = ".beta"'), 'Debug APK must use a separate application ID');
-assert.ok(source.includes('android:authorities="\\${applicationId}.fileprovider"'), 'FileProvider authority must follow the variant application ID');
+assert.ok(source.includes('android:authorities="${applicationId}.fileprovider"'), 'FileProvider authority must follow the variant application ID');
 assert.ok(workflow.includes('VNAME="${REL_TAG#v}-Beta"'), 'unpublished APK versionName must use the next release version and end in -Beta');
 assert.ok(workflow.includes('DroidPy-arm64-${DROIDPY_VERSION_NAME}.apk'), 'unpublished APK filename must include its Beta version');
 assert.ok(workflow.includes('*.beta) echo "已確認測試版使用獨立套件 ID'), 'CI must verify Beta APK package ID isolation');
@@ -141,6 +148,23 @@ assert.ok(updaterSource.includes("body: extractLatestReleaseNotes(String(r.body 
 assert.ok(updaterSource.includes("tagName: 'v1.2.34'"));
 assert.ok(updaterSource.includes("tagName: 'v1.2.33'"));
 assert.ok(updaterSource.indexOf("tagName: 'v1.2.34'") < updaterSource.indexOf("tagName: 'v1.2.16'"));
+const nativeUpdaterRepository = await readFile('android/app/src/main/java/org/droidpy/app/ui/settings/NativeUpdaterRepository.kt', 'utf8');
+const nativeUpdaterScreen = await readFile('android/app/src/main/java/org/droidpy/app/ui/settings/NativeUpdaterScreen.kt', 'utf8');
+const nativeAboutScreen = await readFile('android/app/src/main/java/org/droidpy/app/ui/settings/NativeAboutScreen.kt', 'utf8');
+assert.ok(nativeUpdaterRepository.includes('https://api.github.com/repos/sumengjin/DroidPy/releases?per_page=30'));
+assert.ok(nativeUpdaterRepository.includes('compareVersions'));
+assert.ok(nativeUpdaterRepository.includes('filterNot { it.prerelease }'), 'Native updater must exclude prereleases');
+assert.ok(nativeUpdaterRepository.includes('name.contains("arm64"'), 'Native updater must select ARM64 APK assets only');
+assert.ok(nativeUpdaterRepository.includes('rawAsset.optString("digest")'), 'Native updater must read the release asset SHA-256 digest when available');
+assert.ok(nativeUpdaterScreen.includes('NativeUpdaterRepository.checkForUpdates(currentVersion)'));
+assert.ok(nativeUpdaterScreen.includes('onDownloadApk(asset.downloadUrl, asset.name, asset.sha256, asset.sizeBytes)'));
+assert.ok(nativeUpdaterScreen.includes('downloadState.status'));
+assert.ok(nativeAboutScreen.includes('onOpenUpdater'));
+assert.ok(!nativeAboutScreen.includes('github.com'), 'About/updater UI must not display the repository address');
+assert.ok(updater.includes('sha256Digest.update(buffer, 0, count)'));
+assert.ok(updater.includes('actual != expected'), 'APK download must compare the downloaded SHA-256 when release metadata provides one');
+assert.ok(updater.includes('expectedSizeBytes > 0L && downloaded != expectedSizeBytes'), 'APK download must match the release asset byte size when provided');
+assert.ok(updater.includes('downloadAndInstallApkInternal(apkUrl, fileName, expectedSha256, expectedSizeBytes)'));
 const packageManifest = JSON.parse(await readFile('package.json', 'utf8'));
 assert.equal(packageManifest.name, 'droidpy');
 assert.equal(packageManifest.version, '1.2.34');

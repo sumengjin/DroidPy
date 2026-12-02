@@ -24,6 +24,7 @@ export interface CatalogPackageItem {
   termux?: {
     mode: 'pip' | 'pkg';
     targetName: string;
+    installable?: boolean;
   };
 }
 
@@ -37,7 +38,7 @@ export const PACKAGE_CATEGORIES: { id: PackageCategoryId; labelKey: string }[] =
   { id: 'system', labelKey: 'pkg_cat_system' },
 ];
 
-export const TERMUX_PKG_NAME_HINTS: Record<string, { suggestedMode: 'pkg' | 'pip'; suggestedTarget: string; reason: string }> = {
+export const TERMUX_PKG_NAME_HINTS: Record<string, { suggestedMode: 'pkg' | 'pip'; suggestedTarget: string; reason: string; installable?: boolean }> = {
   matplotlib: {
     suggestedMode: 'pkg',
     suggestedTarget: 'matplotlib',
@@ -138,10 +139,23 @@ export const TERMUX_PKG_NAME_HINTS: Record<string, { suggestedMode: 'pkg' | 'pip
     suggestedTarget: 'polars',
     reason: 'Polars 的 Android Rust 執行模組改由已簽署的 Termux User Repository（TUR）預編譯套件提供；一鍵安裝會先加入 TUR，再安裝 python-polars。',
   },
+  'curl-cffi': {
+    suggestedMode: 'pip',
+    suggestedTarget: 'curl-cffi',
+    reason: '此套件含 Rust 原生擴充，目前沒有已驗證的 Android ARM64／Python 3.14 預編譯版本；DroidPy 不會在手機上自動編譯。',
+    installable: false,
+  },
+  'sklearn': {
+    suggestedMode: 'pip',
+    suggestedTarget: 'scikit-learn',
+    reason: 'scikit-learn 目前沒有已驗證的 Android ARM64／Python 3.14 預編譯版本，暫停手機端安裝。',
+    installable: false,
+  },
   'scikit-learn': {
     suggestedMode: 'pip',
     suggestedTarget: 'scikit-learn',
     reason: '目前未找到官方 Termux ARM64／Python 3.14 預編譯套件；DroidPy 不會在手機上自動編譯，待相容預編譯版本通過測試後再開放。',
+    installable: false,
   },
 };
 
@@ -274,10 +288,10 @@ export const PACKAGE_CATALOG: CatalogPackageItem[] = [
     category: 'crawler',
     tier: 'niche',
     desc: '模擬瀏覽器 TLS 指紋的進階爬蟲 HTTP 庫',
-    runtimeHint: 'Termux pip（部分裝置需 clang / cmake）',
+    runtimeHint: '此套件含 Rust 原生擴充，目前沒有已驗證的 Android ARM64／Python 3.14 預編譯版本；DroidPy 暫停手機端安裝，避免觸發不支援的原始碼編譯。',
     aliases: ['tls', 'ja3', 'curl'],
     pyodide: { supported: false },
-    termux: { mode: 'pip', targetName: 'curl-cffi' },
+    termux: { mode: 'pip', targetName: 'curl-cffi', installable: false },
   },
 
   // === 科學與數據 (Data Science & Math) ===
@@ -334,7 +348,7 @@ export const PACKAGE_CATALOG: CatalogPackageItem[] = [
     runtimeHint: '目前沒有已驗證的官方 Termux ARM64／Python 3.14 預編譯版本；DroidPy 已停用手機端原始碼編譯，避免安裝失敗與長時間耗電',
     aliases: ['sklearn', 'ml', 'ai'],
     pyodide: { supported: true, packageName: 'scikit-learn' },
-    termux: { mode: 'pip', targetName: 'scikit-learn' },
+    termux: { mode: 'pip', targetName: 'scikit-learn', installable: false },
   },
   {
     id: 'sympy',

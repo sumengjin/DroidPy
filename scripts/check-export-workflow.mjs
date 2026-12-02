@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import JSZip from 'jszip';
 import { build } from 'esbuild';
 
@@ -9,6 +11,19 @@ const bundle = await build({
   format: 'esm',
   target: 'node20',
   write: false,
+  plugins: [{
+    name: 'raw-android-kotlin',
+    setup(build) {
+      build.onResolve({ filter: /\?raw$/ }, (args) => ({
+        path: path.resolve(args.resolveDir, args.path.replace(/\?raw$/, '')),
+        namespace: 'raw-android-kotlin',
+      }));
+      build.onLoad({ filter: /.*/, namespace: 'raw-android-kotlin' }, (args) => ({
+        contents: fs.readFileSync(args.path, 'utf8'),
+        loader: 'text',
+      }));
+    },
+  }],
 });
 const moduleUrl = `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`;
 const { generateGitHubApkProjectZip } = await import(moduleUrl);
@@ -19,6 +34,31 @@ const blob = await generateGitHubApkProjectZip({
   files: [],
 });
 const zip = await JSZip.loadAsync(await blob.arrayBuffer());
+const kotlinMainFile = zip.file('android/app/src/main/java/org/droidpy/app/MainActivity.kt');
+const kotlinBridgeFile = zip.file('android/app/src/main/java/org/droidpy/app/EmbeddedTermuxBridge.kt');
+assert.ok(kotlinMainFile, 'exported project must include the canonical Kotlin Activity');
+assert.ok(kotlinBridgeFile, 'exported project must include the canonical Termux Bridge');
+const kotlinMain = await kotlinMainFile.async('string');
+const kotlinBridge = await kotlinBridgeFile.async('string');
+assert.ok(kotlinMain.startsWith('package org.droidpy.app'));
+assert.ok(kotlinMain.includes('CookieManager.getInstance().getCookie'));
+assert.ok(kotlinMain.includes('再按一次返回鍵退出 DroidPy'));
+assert.ok(kotlinBridge.startsWith('package org.droidpy.app'));
+assert.ok(kotlinBridge.includes('X-DroidPy-Token'));
+
+const customBlob = await generateGitHubApkProjectZip({
+  appTitle: 'DroidPy Preview',
+  packageId: 'com.example.droidpy.beta',
+  includeStoragePermission: true,
+  files: [],
+});
+const customZip = await JSZip.loadAsync(await customBlob.arrayBuffer());
+const customMain = await customZip.file('android/app/src/main/java/com/example/droidpy/beta/MainActivity.kt').async('string');
+const customBridge = await customZip.file('android/app/src/main/java/com/example/droidpy/beta/EmbeddedTermuxBridge.kt').async('string');
+assert.ok(customMain.startsWith('package com.example.droidpy.beta'));
+assert.ok(customMain.includes('再按一次返回鍵退出 DroidPy Preview'));
+assert.ok(customBridge.startsWith('package com.example.droidpy.beta'));
+
 const workflowFile = zip.file('.github/workflows/build-apk.yml');
 assert.ok(workflowFile, 'exported Android project must include its build workflow');
 const workflow = await workflowFile.async('string');

@@ -8,7 +8,7 @@ from frostwork import Page, navigation, UnsupportedSelector
 
 
 def test_local_distribution_metadata_satisfies_w3lib_floor():
-    assert version('frostwork') == '0.2.2'
+    assert version('frostwork') == '0.2.2+android'
 
 
 def test_navigation_base_and_refresh():
@@ -61,3 +61,76 @@ def test_unsupported_css_is_explicit():
     except UnsupportedSelector:
         return
     raise AssertionError("unsupported pseudo-class must not silently return an empty result")
+
+
+def test_w3lib_26_encoding_import_contract():
+    from frostwork.encoding import (
+        bom_encoding, codec_name, declared_encoding, decode, detect_encoding,
+    )
+    assert bom_encoding(b"\xef\xbb\xbfhello") == ("UTF-8", 3)
+    assert codec_name("latin1") == "cp1252"
+    assert declared_encoding(b'<meta charset="gbk">') == "GBK"
+    assert decode(b"caf\xe9", "windows-1252") == "café"
+    assert detect_encoding(b"<p>hello</p>") == "UTF-8"
+
+
+def test_w3lib_26_navigation_call_shape():
+    from frostwork import navigation
+    result = navigation(
+        b'<base href="/shop/"><meta http-equiv="refresh" content="2;url=sale">',
+        "https://example.com/start",
+    )
+    assert result.base_url == "https://example.com/shop/"
+    assert result.meta_refresh == (2.0, "https://example.com/shop/sale")
+
+
+def test_navigation_refresh_uses_base_when_base_result_is_disabled():
+    html = b'<base href="/shop/"><template><meta http-equiv="refresh" content="0;url=/ignored"></template><meta http-equiv="refresh" content="1.8 url=deal">'
+    nav = navigation(html, "https://example.com/start", base_url=False)
+    assert nav.base_url is None
+    assert nav.meta_refresh == (1.0, "https://example.com/shop/deal")
+
+
+def test_actual_w3lib_26_integration():
+    import w3lib.encoding
+    from w3lib.html import get_base_url, get_meta_refresh
+
+    html = b'<base href="https://example.com/shop/"><meta http-equiv="refresh" content="0.8 url=deal"><p>caf\xc3\xa9</p>'
+    assert get_base_url(html, "https://example.com/start") == "https://example.com/shop/"
+    assert get_meta_refresh(html, "https://example.com/start") == (
+        0.0, "https://example.com/shop/deal"
+    )
+    assert w3lib.encoding.html_to_unicode(None, b"<meta charset=utf-8>caf\xc3\xa9")[0] == "utf-8"
+
+
+def test_frostwork_page_uses_browser_encoding_precedence():
+    from frostwork import Page
+    bom_html = b"\xef\xbb\xbf<p>caf\xc3\xa9</p>"
+    item = Page().field("text", "p::text").extract(
+        bom_html, encoding="windows-1252", url="https://example.com/"
+    )
+    assert item.get("text") == "café"
+
+    declared = Page().field("text", "p::text").extract(
+        b'<meta charset="windows-1252"><p>caf\xe9</p>',
+        encoding="windows-1252", content_type="text/html; charset=utf-8",
+    )
+    assert declared.get("text") == "café"
+
+
+def test_w3lib_encoding_aliases_and_utf16_xml_prefix():
+    from frostwork.encoding import bom_encoding, codec_name, declared_encoding, decode
+    assert codec_name("gb_2312-80") == "gbk"
+    assert decode(bytes((99, 97, 102, 233)), "x-user-defined") == "caf"
+    xml = '<?xml version="1.0" encoding="utf-16"?>'.encode("utf-16-le")
+    assert bom_encoding(xml) == ("UTF-16LE", 0)
+    assert declared_encoding(xml) == "UTF-8"
+
+
+def test_frostwork_encoding_japanese_domain_and_replacement_alias():
+    from frostwork.encoding import codec_name, decode, detect_encoding
+    body = bytes((0x82, 0xa0))
+    assert detect_encoding(body, url="https://example.jp/") == "Shift_JIS"
+    assert decode(body, "Shift_JIS") == "あ"
+    assert codec_name("iso-2022-kr") == "replacement"
+    assert decode(b"not-empty", "iso-2022-kr") == "�"

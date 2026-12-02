@@ -131,15 +131,22 @@ def _stage_workspace_files(files):
     for item in files:
         if not isinstance(item, dict):
             continue
-        raw_name = str(item.get("name", ""))
-        name = os.path.basename(raw_name.replace("\\\\", "/"))
-        if not name or name in (".", "..") or "\\x00" in name:
-            continue
+        raw_name = str(item.get("name", "")).replace("\\\\", "/")
+        parts = raw_name.split("/")
+        if (not raw_name or raw_name.startswith("/") or re.match(r"^[A-Za-z]:", raw_name)
+                or "\\x00" in raw_name or any(part in ("", ".", "..") for part in parts)):
+            raise ValueError("Unsafe project-relative path")
+        name = "/".join(parts)
         content = item.get("content", "")
         if not isinstance(content, str):
             content = str(content)
-        target = os.path.join(WORKSPACE, name)
-        fd, temp_path = tempfile.mkstemp(prefix="." + name + ".", suffix=".tmp", dir=WORKSPACE)
+        target = os.path.realpath(os.path.join(WORKSPACE, name))
+        workspace_root = os.path.realpath(WORKSPACE)
+        if not target.startswith(workspace_root + os.sep):
+            raise ValueError("Project file escaped workspace root")
+        parent = os.path.dirname(target)
+        os.makedirs(parent, exist_ok=True)
+        fd, temp_path = tempfile.mkstemp(prefix="." + os.path.basename(name) + ".", suffix=".tmp", dir=parent)
         try:
             with os.fdopen(fd, "w", encoding="utf-8", newline="") as fp:
                 fp.write(content)
@@ -527,12 +534,19 @@ def _resolve_certifi_env(base_env=None):
     env.setdefault("TERM", "xterm-256color")
     env.setdefault("PIP_DISABLE_PIP_VERSION_CHECK", "1")
     env.setdefault("PIP_BREAK_SYSTEM_PACKAGES", "1")
+    # Make Android-compatible native wheels available to every pip entry point,
+    # including requirements files and the package manager. Restrict binary-only
+    # enforcement to pydantic-core so unrelated packages keep normal pip behavior.
+    env.setdefault("PIP_EXTRA_INDEX_URL", "https://termux-user-repository.github.io/pypi/")
+    env.setdefault("PIP_ONLY_BINARY", "pydantic-core")
     env["DROIDPY_DISABLE_TRUSTSTORE"] = "1"
     ca_path = _ensure_writable_cacert()
     droid_lib, pip_conf_path = _ensure_droidpy_sitecustomize(ca_path)
     cur_pp = env.get("PYTHONPATH", "")
-    pp_parts = [p for p in cur_pp.split(os.pathsep) if p and p != droid_lib]
-    env["PYTHONPATH"] = os.pathsep.join([droid_lib] + pp_parts)
+    pp_parts = [p for p in cur_pp.split(os.pathsep) if p and p not in (droid_lib, WORKSPACE)]
+    # Keep both the app's compatibility layer and the project root importable,
+    # including when the selected entry script lives in a nested package folder.
+    env["PYTHONPATH"] = os.pathsep.join([droid_lib, WORKSPACE] + pp_parts)
     if pip_conf_path and os.path.isfile(pip_conf_path):
         env.setdefault("PIP_CONFIG_FILE", pip_conf_path)
     if ca_path:
@@ -895,6 +909,19 @@ def _build_probe_headers(data):
 # Keep this registry conservative: only route packages with a known native Android solution.
 def _compatibility_install_command(package_name, trusted_host=False):
     package = str(package_name).strip().lower().replace("_", "-")
+    if package in ("fastapi", "pydantic", "pydantic-core"):
+        # pydantic-core ships no upstream Android wheel on PyPI. Prefer TUR's
+        # prebuilt Termux wheel and forbid a local Rust source build on-device.
+        pip_cmd = _build_pip_cmd([], trusted_host=trusted_host)
+        pip_cmd.extend([
+            "--only-binary=pydantic-core",
+            "--index-url",
+            "https://pypi.org/simple/",
+            "--extra-index-url",
+            "https://termux-user-repository.github.io/pypi/",
+            package,
+        ])
+        return shlex.join(pip_cmd)
     if package == "parsel":
         pip_cmd = shlex.join(_build_pip_cmd(["w3lib<2.6", "parsel"], trusted_host=trusted_host))
         return "pkg install -y python-lxml && " + pip_cmd
@@ -1582,6 +1609,7 @@ async function termuxStreamRequest(
   callbacks: TermuxStreamCallbacks
 ): Promise<{ exitCode: number; durationMs: number }> {
   const base = config.endpointUrl.replace(/\/+$/, '');
+  const requestStartedAtMs = Date.now();
   if (activeStreamController) {
     throw new Error('已有 Termux 工作正在執行；請先停止目前工作後再試。');
   }
@@ -1663,7 +1691,11 @@ async function termuxStreamRequest(
       }
     }
 
-    return { exitCode: sawDone ? exitCode : 1, durationMs };
+    // Some older embedded bridge builds omit durationMs or report zero.
+    // Use the measured request elapsed time as a safe fallback rather than
+    // telling the user every completed script took exactly 00:00:00.
+    const measuredElapsedMs = Math.max(1, Date.now() - requestStartedAtMs);
+    return { exitCode: sawDone ? exitCode : 1, durationMs: durationMs > 0 ? durationMs : (sawDone ? measuredElapsedMs : 0) };
   } catch (err) {
     settleReady();
     if (err instanceof Error && err.name === 'AbortError') {
@@ -1703,7 +1735,9 @@ export async function checkTermuxHealth(config: TermuxConfig): Promise<TermuxHea
     hasFfmpeg: res.hasFfmpeg,
     workspaceDir: res.workspaceDir,
     embedded: Boolean(res.embedded),
-    hasPython: res.hasPython ?? true,
+    // Older embedded bridges may omit hasPython. Treat that as not installed so first-use bootstrap is never skipped.
+    hasPython: typeof res.hasPython === 'boolean' ? res.hasPython : !Boolean(res.embedded),
+    hasStoragePermission: typeof res.hasStoragePermission === 'boolean' ? res.hasStoragePermission : !Boolean(res.embedded),
     installedPipPackages,
     installedPkgPackages,
   };
@@ -1721,26 +1755,43 @@ export async function fetchTermuxWorkspaceFiles(config: TermuxConfig): Promise<P
   }));
 }
 
+function normalizeProjectRelativePath(value: string): string {
+  const normalized = value.replace(/\\/g, '/').trim();
+  const parts = normalized.split('/');
+  if (!normalized || normalized.startsWith('/') || /^[A-Za-z]:/.test(normalized) ||
+      normalized.includes('\0') || parts.some((part) => !part || part === '.' || part === '..')) {
+    throw new Error('Python 專案檔案路徑無效，已阻止不安全的路徑');
+  }
+  return parts.join('/');
+}
+
 export function buildTermuxRunFiles(
   activeFile: PythonFile,
   allFiles: PythonFile[]
 ): Array<{ name: string; content: string }> {
-  const activeName = activeFile.name.replace(/\\\\/g, '/').split('/').pop()?.trim() ?? '';
-  if (!activeName || activeName === '.' || activeName === '..') {
+  const activeName = normalizeProjectRelativePath(activeFile.relativePath || activeFile.name);
+  if (!activeName.toLowerCase().endsWith('.py')) {
     throw new Error('Python 檔案名稱無效，無法安全執行');
   }
-
-  // The Termux workspace is flat. Resolve basename collisions deterministically
-  // and always stage the selected editor buffer last so a stale duplicate cannot
-  // overwrite the file that the user actually asked to run.
+  // Preserve the complete project tree; the selected editor buffer wins on duplicate paths.
   const staged = new Map<string, { name: string; content: string }>();
   for (const file of allFiles) {
-    const name = file.name.replace(/\\\\/g, '/').split('/').pop()?.trim() ?? '';
-    if (!name || name === '.' || name === '..' || name === activeName) continue;
+    const name = normalizeProjectRelativePath(file.relativePath || file.name);
     staged.set(name, { name, content: file.content });
   }
+  staged.delete(activeName);
   staged.set(activeName, { name: activeName, content: activeFile.content });
   return [...staged.values()];
+}
+
+export function buildTermuxRunRequest(
+  activeFile: PythonFile,
+  allFiles: PythonFile[]
+): { entry: string; files: Array<{ name: string; content: string }> } {
+  return {
+    entry: normalizeProjectRelativePath(activeFile.relativePath || activeFile.name),
+    files: buildTermuxRunFiles(activeFile, allFiles),
+  };
 }
 
 export async function syncAndRunInTermux(
@@ -1754,7 +1805,7 @@ export async function syncAndRunInTermux(
     {
       method: 'POST',
       body: JSON.stringify({
-        entry: activeFile.name,
+        entry: activeFile.relativePath || activeFile.name,
         files: buildTermuxRunFiles(activeFile, allFiles),
       }),
     },
@@ -1772,8 +1823,7 @@ export async function streamRunInTermux(
     config,
     '/run-stream',
     {
-      entry: activeFile.name,
-      files: buildTermuxRunFiles(activeFile, allFiles),
+      ...buildTermuxRunRequest(activeFile, allFiles),
     },
     callbacks
   );

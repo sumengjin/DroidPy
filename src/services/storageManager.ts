@@ -12,6 +12,7 @@ export interface DirectoryHandleLike {
   kind: 'directory';
   values: () => AsyncIterable<FileSystemHandleLike>;
   getFileHandle: (name: string, options?: { create?: boolean }) => Promise<FileSystemFileHandleLike>;
+  getDirectoryHandle: (name: string, options?: { create?: boolean }) => Promise<DirectoryHandleLike>;
   queryPermission?: (descriptor: { mode: 'read' | 'readwrite' }) => Promise<PermissionState>;
   requestPermission?: (descriptor: { mode: 'read' | 'readwrite' }) => Promise<PermissionState>;
 }
@@ -27,6 +28,7 @@ interface FileSystemFileHandleLike extends FileSystemHandleLike {
   createWritable: () => Promise<{
     write: (data: string) => Promise<void>;
     close: () => Promise<void>;
+    abort?: () => Promise<void>;
   }>;
 }
 
@@ -166,9 +168,11 @@ export async function pickDirectoryFilesViaInput(): Promise<{
           if (file.size > 512 * 1024) continue;
           try {
             const text = await file.text();
+            const relativePath = rel.includes('/') ? rel.split('/').slice(1).join('/') : basename;
             imported.push({
-              id: `dir-${basename}-${file.lastModified}-${Math.random().toString(36).slice(2, 6)}`,
+              id: `dir-${relativePath}-${file.lastModified}-${Math.random().toString(36).slice(2, 6)}`,
               name: basename,
+              relativePath,
               content: text,
               updatedAt: file.lastModified || Date.now(),
             });
@@ -189,20 +193,34 @@ export async function pickDirectoryFilesViaInput(): Promise<{
 
 export async function readPythonFilesFromDirectory(handle: DirectoryHandleLike): Promise<PythonFile[]> {
   const imported: PythonFile[] = [];
-  for await (const entry of handle.values()) {
-    if (entry.kind === 'file' && !entry.name.startsWith('.') && isSupportedWorkspaceFilename(entry.name)) {
+  const walk = async (directory: DirectoryHandleLike, parentPath: string): Promise<void> => {
+    for await (const entry of directory.values()) {
+      if (!entry.name || entry.name.startsWith('.') || entry.name === '..' ||
+          entry.name.includes('/') || entry.name.includes('\\\\')) continue;
+      const relativePath = parentPath ? `${parentPath}/${entry.name}` : entry.name;
+      if (entry.kind === 'directory') {
+        await walk(entry as DirectoryHandleLike, relativePath);
+        continue;
+      }
+      if (!isSupportedWorkspaceFilename(entry.name)) continue;
       const fileHandle = entry as FileSystemFileHandleLike;
       const file = await fileHandle.getFile();
       if (file.size > 512 * 1024) continue;
-      const text = await file.text();
-      imported.push({
-        id: `fs-${entry.name}-${file.lastModified}`,
-        name: entry.name,
-        content: text,
-        updatedAt: file.lastModified || Date.now(),
-      });
+      try {
+        const content = await file.text();
+        imported.push({
+          id: `fs-${relativePath}-${file.lastModified}`,
+          name: entry.name,
+          relativePath,
+          content,
+          updatedAt: file.lastModified || Date.now(),
+        });
+      } catch {
+        // Skip unreadable entries without aborting the rest of the project import.
+      }
     }
-  }
+  };
+  await walk(handle, '');
   return imported;
 }
 
@@ -212,7 +230,10 @@ export async function writeFilesToDirectory(
 ): Promise<number> {
   if (handle.queryPermission) {
     const state = await handle.queryPermission({ mode: 'readwrite' });
-    if (state !== 'granted' && handle.requestPermission) {
+    if (state !== 'granted') {
+      if (!handle.requestPermission) {
+        throw new Error('無法重新要求資料夾讀寫授權');
+      }
       const next = await handle.requestPermission({ mode: 'readwrite' });
       if (next !== 'granted') {
         throw new Error('裝置拒絕寫入資料夾權限');
@@ -221,10 +242,43 @@ export async function writeFilesToDirectory(
   }
   let written = 0;
   for (const f of files) {
-    const fh = await handle.getFileHandle(f.name, { create: true });
+    // Preserve imported project structure instead of flattening every file into
+    // the root folder (which could overwrite different files with the same name).
+    const relativePath = (f.relativePath || f.name).replace(/\\/g, '/');
+    const segments = relativePath.split('/');
+    if (
+      !relativePath ||
+      relativePath.startsWith('/') ||
+      /^[A-Za-z]:/.test(relativePath) ||
+      segments.some((segment) =>
+        !segment ||
+        segment === '.' ||
+        segment === '..' ||
+        /[\u0000-\u001f\u007f]/.test(segment)
+      ) ||
+      segments[segments.length - 1] !== f.name
+    ) {
+      throw new Error(`無效的專案相對路徑：${relativePath}`);
+    }
+
+    let targetDirectory = handle;
+    for (const directoryName of segments.slice(0, -1)) {
+      targetDirectory = await targetDirectory.getDirectoryHandle(directoryName, { create: true });
+    }
+    const fileName = segments[segments.length - 1];
+    const fh = await targetDirectory.getFileHandle(fileName, { create: true });
     const writable = await fh.createWritable();
-    await writable.write(f.content);
-    await writable.close();
+    try {
+      await writable.write(f.content);
+      await writable.close();
+    } catch (error) {
+      try {
+        await writable.abort?.();
+      } catch {
+        // Preserve the original write error.
+      }
+      throw error;
+    }
     written += 1;
   }
   return written;

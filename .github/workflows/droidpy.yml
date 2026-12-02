@@ -41,7 +41,7 @@ jobs:
           python -m pip install --upgrade pip
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
           if [ -d tests ] || ls test_*.py *_test.py 1> /dev/null 2>&1; then
-            pip install pytest
+            pip install pytest 'w3lib>=2.6'
             pytest -v
           else
             echo "執行 Python 語法檢查"
@@ -65,6 +65,7 @@ jobs:
           npm run lint
           npm run check:bridge
           npm run check:script-backup
+          npm run check:storage-manager
           npm run check:apk-updater
           npm run check:export-workflow
           npm run check:watchdog-safety
@@ -72,13 +73,8 @@ jobs:
           npm run check:package-inventory
           npm run check:apt-security
           npm run check:interaction-system
+          npm run check:native-android
           npm run build
-
-      - name: 上傳離線前端建置產物
-        uses: actions/upload-artifact@v4
-        with:
-          name: droidpy-web-dist
-          path: dist/
 
   build-apk:
     name: 打包 Android APK (ARM64)
@@ -95,29 +91,24 @@ jobs:
       - name: 檢出程式碼
         uses: actions/checkout@v5
 
-      - name: 下載前端建置產物
-        uses: actions/download-artifact@v4
-        with:
-          name: droidpy-web-dist
-          path: dist
-
       - name: 設定 Node.js 20
         uses: actions/setup-node@v5
         with:
           node-version: "20"
 
-      - name: 安裝依賴並產生 Android Gradle 專案與離線資源
+      - name: 建置不含 PWA 的 Android WebView 過渡資產
+        env:
+          VITE_GITHUB_REPO: ${{ github.repository }}
+          DROIDPY_ANDROID_BUILD: "true"
         run: |
           if [ -f "package-lock.json" ]; then
             npm ci || npm install --legacy-peer-deps --no-audit --no-fund
           else
             npm install --legacy-peer-deps --no-audit --no-fund
           fi
-          rm -rf android
-          npx tsx scripts/prepare-android.ts
-          rm -rf android/app/src/main/assets/www
-          mkdir -p android/app/src/main/assets/www
-          cp -r dist/* android/app/src/main/assets/www/
+          npm run build
+          node scripts/check-android-web-assets.mjs dist-android
+          node scripts/prepare-android.mjs
 
       - name: 下載內嵌 Termux ARM64 Bootstrap
         run: |
@@ -284,6 +275,10 @@ jobs:
           echo "DROIDPY_VERSION_NAME=$VNAME" >> "$GITHUB_ENV"
           echo "DROIDPY_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
           echo "DROIDPY_RESOLVED_TAG=$REL_TAG" >> "$GITHUB_ENV"
+      - name: Kotlin 原生系統單元測試
+        working-directory: android
+        run: gradle testDebugUnitTest --no-daemon
+
       - name: 編譯 Debug APK (arm64-v8a)
         working-directory: android
         run: gradle assembleDebug --no-daemon
