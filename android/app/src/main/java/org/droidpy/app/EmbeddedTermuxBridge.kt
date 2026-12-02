@@ -2012,6 +2012,7 @@ def clipboard_set(text):
                 "/run-stream",
                 "/install-stream",
                 "/shell-stream",
+                "/terminal-stream",
                 "/files",
                 "/probe-url",
                 "/droid-action",
@@ -2700,6 +2701,26 @@ def clipboard_set(text):
                                 "echo 'DroidPy: unsupported package operation' >&2; exit 2"
                             }
                         }
+                        "/terminal-stream" -> {
+                            val command = bodyJson.optString("command", "").trim()
+                            if (command.isEmpty()) {
+                                "echo 'DroidPy: empty terminal command' >&2; exit 2"
+                            } else if (command.length > 32768) {
+                                "echo 'DroidPy: terminal command exceeds the 32 KiB limit' >&2; exit 2"
+                            } else {
+                                val pythonExecutable = resolvePythonExecutableForRun()
+                                if (pythonExecutable == null) {
+                                    command
+                                } else {
+                                    val safePython = pythonExecutable.absolutePath.replace("'", "'\\''")
+                                    val safeShell = File(usrDir, "bin/sh").absolutePath.replace("'", "'\\''")
+                                    val safeCommand = command.replace("'", "'\\''")
+                                    val ptyRunner = "import os,pty,sys; status=pty.spawn([sys.argv[1], '-c', sys.argv[2]]); sys.exit(os.waitstatus_to_exitcode(status))"
+                                    val safeRunner = ptyRunner.replace("'", "'\\''")
+                                    "exec '$safePython' -u -c '$safeRunner' '$safeShell' '$safeCommand'"
+                                }
+                            }
+                        }
                         else -> bodyJson.optString("command", "")
                     }
                     val stageWorkspaceFiles: (() -> Unit)? = if (path == "/run-stream") {
@@ -2719,7 +2740,11 @@ def clipboard_set(text):
                             }
                         }
                     } else null
-                    streamShellCommand(out, shellCmd, stageWorkspaceFiles)
+                    val packageOperationOverride = if (path == "/terminal-stream") {
+                        Regex("""(^|[;&|]\s*)(?:pkg|apt|apt-get|pip|python(?:3)?\s+-m\s+pip)\b""")
+                            .containsMatchIn(bodyJson.optString("command", ""))
+                    } else null
+                    streamShellCommand(out, shellCmd, stageWorkspaceFiles, packageOperationOverride)
                 }
 
                 method == "GET" && path == "/files" -> {
@@ -3345,11 +3370,16 @@ def clipboard_set(text):
         return target
     }
 
-    private fun streamShellCommand(out: OutputStream, command: String, beforeStart: (() -> Unit)? = null) {
+    private fun streamShellCommand(
+        out: OutputStream,
+        command: String,
+        beforeStart: (() -> Unit)? = null,
+        packageOperationOverride: Boolean? = null
+    ) {
         val t0 = System.currentTimeMillis()
         val normalizedCommand = normalizeShellCommand(command)
         val shFile = File(usrDir, "bin/sh")
-        val isPkgOrPip = Regex("""(^|[;&|]\s*)(?:pkg|apt|apt-get|pip|python(?:3)?\s+-m\s+pip)\b""")
+        val isPkgOrPip = packageOperationOverride ?: Regex("""(^|[;&|]\s*)(?:pkg|apt|apt-get|pip|python(?:3)?\s+-m\s+pip)\b""")
             .containsMatchIn(normalizedCommand)
         appendNativeLog("Exec", "Stream shell start: ${normalizedCommand.take(180)}")
 
