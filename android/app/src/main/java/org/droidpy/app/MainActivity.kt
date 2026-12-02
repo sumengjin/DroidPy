@@ -52,6 +52,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import org.droidpy.app.ui.navigation.WorkspaceNavigationState
 import org.droidpy.app.ui.workspace.NativeWorkspaceToolbar
 import org.droidpy.app.ui.workspace.NativePhoneNavigationBar
+import org.droidpy.app.ui.terminal.NativeTerminalController
+import org.droidpy.app.ui.terminal.NativeTermuxConsoleScreen
 import org.droidpy.app.ui.navigation.WorkspaceNavigationSnapshot
 import org.droidpy.app.ui.navigation.WorkspaceDestination
 import org.droidpy.app.ui.navigation.WorkspaceProfile
@@ -100,6 +102,7 @@ import kotlin.concurrent.thread
 class MainActivity : AppCompatActivity() {
     companion object {
         @Volatile private var retainedBridge: EmbeddedTermuxBridge? = null
+        @Volatile private var retainedNativeTerminalController: NativeTerminalController? = null
         @Volatile private var crashDiagnosticsInstalled = false
 
         private const val STATE_PROFILE = "workspace.profile"
@@ -151,6 +154,14 @@ class MainActivity : AppCompatActivity() {
     private var nativeEditorSaveRequestId = 0L
     private val nativeWorkspaceSelectionStatus = mutableStateOf<String?>(null)
     private var nativeWorkspaceSelectionRequestId = 0L
+    private val nativeTerminalController: NativeTerminalController by lazy {
+        synchronized(MainActivity::class.java) {
+            retainedNativeTerminalController ?: NativeTerminalController(
+                endpoint = "http://127.0.0.1:${bridgePort}",
+                token = bridgeToken
+            ).also { retainedNativeTerminalController = it }
+        }
+    }
 
     private fun showNativeWorkspaceRoute(route: String?) {
         nativeSettingsOpen.value = false
@@ -187,6 +198,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         workspaceNavigationState.showOverlay(WorkspaceOverlay.NONE)
+        // Phone and tablet-portrait terminal content is rendered by Compose.
+        // Landscape keeps the existing split workspace until native pane integration.
+        if (destination == WorkspaceDestination.TERMINAL && !tabletLandscape) return
         val action = when (destination) {
             WorkspaceDestination.EDITOR -> "editor"
             WorkspaceDestination.TERMINAL -> "terminal"
@@ -1938,10 +1952,24 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     Box(Modifier.fillMaxSize()) {
-                        AndroidView(
-                            factory = { webView },
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        val nativeTerminalVisible =
+                            nativeWorkspaceNavigation.profile != WorkspaceProfile.TABLET_LANDSCAPE &&
+                                nativeWorkspaceNavigation.phoneDestination == WorkspaceDestination.TERMINAL &&
+                                nativeWorkspaceNavigation.overlay == WorkspaceOverlay.NONE &&
+                                !nativeSettingsOpen.value
+                        if (nativeTerminalVisible) {
+                            NativeTermuxConsoleScreen(
+                                controller = nativeTerminalController,
+                                locale = nativeSettingsPreferences.value.locale,
+                                reserveBottomBar = !nativeImeVisible.value,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            AndroidView(
+                                factory = { webView },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                         val nativeToolbarVisible =
                             nativeWorkspaceNavigation.profile == WorkspaceProfile.TABLET_LANDSCAPE &&
                                 nativeWorkspaceNavigation.overlay == WorkspaceOverlay.NONE &&
