@@ -868,7 +868,7 @@ class MainActivity : AppCompatActivity() {
             // committed visible page content, and React must have supplied the real profile.
             runOnUiThread {
                 nativeWorkspaceSyncReceived = true
-                nativeWorkspaceNavigationReady.value = nativeWorkspacePageCommitted
+                nativeWorkspaceNavigationReady.value && !nativeImeVisible.value = nativeWorkspacePageCommitted
             }
 
             val state = workspaceNavigationState.snapshot
@@ -1890,6 +1890,8 @@ class MainActivity : AppCompatActivity() {
         crawlerOverlay = buildCrawlerOverlay()
 
         appendActivityLog("Startup", "Attaching views and setting content view")
+        // Keep the native phone dock out of the keyboard's area and resize the WebView host itself.
+        val nativeImeVisible = mutableStateOf(false)
         val composeRoot = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
@@ -2151,6 +2153,15 @@ class MainActivity : AppCompatActivity() {
             val statusInsets = insets.getInsets(WindowInsetsCompat.Type.statusBars())
             val navigationInsets = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
             val imeBottomDp = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom / density
+            val imeBottomPx = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            if (nativeImeVisible.value != (imeBottomPx > 0)) {
+                nativeImeVisible.value = imeBottomPx > 0
+            }
+            // Explicitly resize the Compose/WebView host on Android 11. Edge-to-edge
+            // WebViews can keep their full height while the IME overlays their bottom.
+            if (composeRoot.paddingBottom != imeBottomPx) {
+                composeRoot.setPadding(composeRoot.paddingLeft, composeRoot.paddingTop, composeRoot.paddingRight, imeBottomPx)
+            }
             val statusTopDp = statusInsets.top / density
             val navigationBottomDp = navigationInsets.bottom / density
             crawlerOverlay.setPadding(
