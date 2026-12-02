@@ -76,7 +76,7 @@ export function WorkspaceExecutionControls({
     <div data-native-tablet-execution-controls="true" className={`relative z-30 flex items-center gap-1.5 shrink-0 overflow-visible ${isPhone ? "" : "translate-y-[2px]"}`}>
       {pendingInput && (
         <button style={borderlessButtonStyle} type="button" onClick={onCancelInput} className={`dp-execution-control ${buttonSize} text-red-600 dark:text-red-400 ${compactText}`}>
-          <Square className="w-3.5 h-3.5 fill-current" />
+          <Square className="w-4 h-4 fill-current" />
           <span>{labels.cancelInput}</span>
         </button>
       )}
@@ -84,7 +84,7 @@ export function WorkspaceExecutionControls({
       {termuxStopping ? (
         hideRunStop ? null : (
           <button style={borderlessButtonStyle} type="button" disabled aria-busy="true" className={`dp-execution-control ${buttonSize} text-red-600 dark:text-red-400 ${compactText}`}>
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            <Loader2 className="w-4 h-4 animate-spin" />
             <span>{labels.stopping}</span>
           </button>
         )
@@ -100,18 +100,18 @@ export function WorkspaceExecutionControls({
               className={`dp-execution-control ${buttonSize} text-[var(--ide-accent-text)] disabled:opacity-50 ${compactText}`}
             >
               {termuxPauseBusy ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin" />
               ) : termuxPaused ? (
-                <Play className="w-3.5 h-3.5" />
+                <Play className="w-4 h-4" />
               ) : (
-                <Pause className="w-3.5 h-3.5" />
+                <Pause className="w-4 h-4" />
               )}
               <span>{termuxPaused ? labels.resume : labels.pause}</span>
             </button>
           )}
           {!hideRunStop && (
             <button style={borderlessButtonStyle} type="button" onClick={onStop} className={`dp-execution-control ${buttonSize} text-red-600 dark:text-red-400 ${compactText}`}>
-              <Square className="w-3.5 h-3.5 fill-current" />
+              <Square className="w-4 h-4 fill-current" />
               <span>{labels.stop}</span>
             </button>
           )}
@@ -124,9 +124,9 @@ export function WorkspaceExecutionControls({
           className={`dp-execution-control ${buttonSize} text-[var(--ide-accent-text)] disabled:opacity-50 ${compactText} transition-colors`}
         >
           {isRunning || isCoreLoading ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            <Loader2 className="w-4 h-4 animate-spin" />
           ) : (
-            <Play className="w-3.5 h-3.5 fill-current" />
+            <Play className="w-4 h-4 fill-current" />
           )}
           <span>{isCoreLoading ? labels.loading : isRunning ? labels.running : labels.run}</span>
         </button>
