@@ -1,6 +1,18 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Bundled offline developer font. No network font request is needed by the editor or terminal. */
+@font-face {
+  font-family: "DroidPy JetBrains Mono";
+  src: url("/assets/fonts/JetBrainsMono-Variable.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+}
+:root {
+  --font-mono: "DroidPy JetBrains Mono", "Noto Sans Mono", "Noto Sans TC", monospace;
+}
+
 /* DroidPy design-system primitives: theme colors remain in --ide-*; geometry,
    motion, touch and elevation stay consistent across every theme. */
 :root {
@@ -850,4 +862,13 @@ button.dp-execution-control::after {
     flex: 1 1 42%;
   }
 
+}
+
+/* Keep terminal output and browser-default <pre> nodes on the bundled mono face. */
+.terminal-selectable,
+.terminal-selectable pre,
+.terminal-selectable code {
+  font-family: var(--font-mono) !important;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
 }
