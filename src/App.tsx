@@ -1484,7 +1484,8 @@ export default function App() {
     setTermuxScriptRunning(false);
     setTermuxRunning(true);
     setTermuxActiveTask(`run:${entryFile.name}`);
-    setRunStartedAt(Date.now());
+    const runStartedAtMs = Date.now();
+    setRunStartedAt(runStartedAtMs);
     setTermuxError(null);
 
     const streamId = makeId();
@@ -1494,7 +1495,10 @@ export default function App() {
       const pythonReady = await ensureEmbeddedPythonEnvironment();
       if (!pythonReady || termuxStopRequestedRef.current) return;
 
-      appendEntry('system', t('log_termux_run', { name: entryFile.name }));
+      appendEntry(
+        'system',
+        `(${formatDurationHMS(Date.now() - runStartedAtMs)})${t('log_termux_run', { name: entryFile.name })}`
+      );
       appLog('termux', `Run script in Termux: ${entryFile.name}`);
       let hasOutput = false;
       let outputTail = '';

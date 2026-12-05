@@ -44,6 +44,21 @@ assert.throws(
   /檔案名稱無效/
 );
 
+// Execution durations use one clock format everywhere: HH:MM:SS, without milliseconds.
+const durationBundle = await build({
+  entryPoints: ['src/utils/formatDuration.ts'],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node20',
+  write: false,
+});
+const durationModuleUrl = `data:text/javascript;base64,${Buffer.from(durationBundle.outputFiles[0].text).toString('base64')}`;
+const { formatDurationHMS } = await import(durationModuleUrl);
+assert.equal(formatDurationHMS(507), '00:00:00', 'sub-second durations must not show milliseconds');
+assert.equal(formatDurationHMS(61000), '00:01:01', 'minute and second fields must use colon separators');
+assert.equal(formatDurationHMS(3661000), '01:01:01', 'hour, minute and second fields must use colon separators');
+
 const token = 'a'.repeat(64);
 const origin = 'https://droidpy-ci.example';
 const generated = buildTermuxBridgeScript(token, origin);
