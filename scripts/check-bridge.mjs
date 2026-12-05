@@ -44,6 +44,26 @@ assert.throws(
   /檔案名稱無效/
 );
 
+// Execution durations use MM:SS below one hour and HH:MM:SS from one hour onward, without milliseconds.
+const durationBundle = await build({
+  entryPoints: ['src/utils/formatDuration.ts'],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node20',
+  write: false,
+});
+const durationModuleUrl = `data:text/javascript;base64,${Buffer.from(durationBundle.outputFiles[0].text).toString('base64')}`;
+const { formatDurationHMS } = await import(durationModuleUrl);
+assert.equal(formatDurationHMS(507), '00:00', 'sub-second durations must retain the MM:SS fields');
+assert.equal(formatDurationHMS(3000), '00:03', 'durations under one minute must show 00:SS');
+assert.equal(formatDurationHMS(61000), '01:01', 'durations under one hour must show MM:SS');
+assert.equal(formatDurationHMS(3661000), '01:01:01', 'durations of one hour or more must show HH:MM:SS');
+const terminalPanelSource = await readFile('src/components/TerminalPanel.tsx', 'utf8');
+assert.ok(terminalPanelSource.includes("import { formatDurationHMS } from '../utils/formatDuration';"));
+assert.ok(terminalPanelSource.includes('{formatDurationHMS(Math.max(0, nowMs - runStartedAt))}'));
+assert.ok(terminalPanelSource.includes('{formatDurationHMS(lastDurationMs)}'), 'the terminal toolbar must use the same adaptive duration formatter');
+
 const token = 'a'.repeat(64);
 const origin = 'https://droidpy-ci.example';
 const generated = buildTermuxBridgeScript(token, origin);

@@ -901,6 +901,7 @@ export default function App() {
 
   const appendEntry = useCallback(
     (type: TerminalEntry['type'], content: string, imageDataUrl?: string) => {
+      const id = makeId();
       const cappedContent =
         content.length > MAX_TERMINAL_ENTRY_CHARS
           ? content.slice(-MAX_TERMINAL_ENTRY_CHARS)
@@ -909,7 +910,7 @@ export default function App() {
         const next = [
           ...prev,
           {
-            id: makeId(),
+            id,
             type,
             content: cappedContent,
             timestamp: formatTime(),
@@ -920,6 +921,7 @@ export default function App() {
           ? next.slice(-MAX_TERMINAL_ENTRIES)
           : next;
       });
+      return id;
     },
     []
   );
@@ -1484,17 +1486,19 @@ export default function App() {
     setTermuxScriptRunning(false);
     setTermuxRunning(true);
     setTermuxActiveTask(`run:${entryFile.name}`);
-    setRunStartedAt(Date.now());
+    const runStartedAtMs = Date.now();
+    setRunStartedAt(runStartedAtMs);
     setTermuxError(null);
 
     const streamId = makeId();
+    let runStartEntryId: string | null = null;
 
     try {
       if (termuxStopRequestedRef.current) return;
       const pythonReady = await ensureEmbeddedPythonEnvironment();
       if (!pythonReady || termuxStopRequestedRef.current) return;
 
-      appendEntry('system', t('log_termux_run', { name: entryFile.name }));
+      runStartEntryId = appendEntry('system', t('log_termux_run', { name: entryFile.name }));
       appLog('termux', `Run script in Termux: ${entryFile.name}`);
       let hasOutput = false;
       let outputTail = '';
@@ -1525,13 +1529,23 @@ export default function App() {
       }
       flushStreamChunk(streamId);
       setTermuxConnectionState('connected');
+      const elapsedDuration = formatDurationHMS(res.durationMs);
       setLastDurationMs(res.durationMs);
+      if (runStartEntryId) {
+        setEntries((prev) =>
+          prev.map((entry) =>
+            entry.id === runStartEntryId
+              ? { ...entry, content: `(${elapsedDuration})${entry.content}` }
+              : entry
+          )
+        );
+      }
       if (res.exitCode === 0) {
         appendEntry(
           'system',
           t(hasOutput ? 'log_run_done_output' : 'log_run_done_empty', {
             name: entryFile.name,
-            duration: formatDurationHMS(res.durationMs),
+            duration: elapsedDuration,
           })
         );
         appLog('termux', `Finished ${entryFile.name} (exit=0, ${formatDurationHMS(res.durationMs)})`, {
