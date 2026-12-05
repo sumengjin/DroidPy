@@ -55,9 +55,14 @@ const durationBundle = await build({
 });
 const durationModuleUrl = `data:text/javascript;base64,${Buffer.from(durationBundle.outputFiles[0].text).toString('base64')}`;
 const { formatDurationHMS } = await import(durationModuleUrl);
-assert.equal(formatDurationHMS(507), '00:00:00', 'sub-second durations must not show milliseconds');
-assert.equal(formatDurationHMS(61000), '00:01:01', 'minute and second fields must use colon separators');
-assert.equal(formatDurationHMS(3661000), '01:01:01', 'hour, minute and second fields must use colon separators');
+assert.equal(formatDurationHMS(507), '00', 'sub-second durations must display zero seconds without leading minute/hour fields');
+assert.equal(formatDurationHMS(3000), '03', 'durations under one minute must show seconds only');
+assert.equal(formatDurationHMS(61000), '01:01', 'durations under one hour must show MM:SS');
+assert.equal(formatDurationHMS(3661000), '01:01:01', 'durations of one hour or more must show HH:MM:SS');
+const terminalPanelSource = await readFile('src/components/TerminalPanel.tsx', 'utf8');
+assert.ok(terminalPanelSource.includes("import { formatDurationHMS } from '../utils/formatDuration';"));
+assert.ok(terminalPanelSource.includes('{formatDurationHMS(Math.max(0, nowMs - runStartedAt))}'));
+assert.ok(terminalPanelSource.includes('{formatDurationHMS(lastDurationMs)}'), 'the terminal toolbar must use the same adaptive duration formatter');
 
 const token = 'a'.repeat(64);
 const origin = 'https://droidpy-ci.example';
