@@ -9,8 +9,5 @@ export function formatDurationHMS(ms: number): string {
   if (hours > 0) {
     return [hours, minutes, seconds].map(twoDigits).join(':');
   }
-  if (minutes > 0) {
-    return [minutes, seconds].map(twoDigits).join(':');
-  }
-  return twoDigits(seconds);
+  return [minutes, seconds].map(twoDigits).join(':');
 }

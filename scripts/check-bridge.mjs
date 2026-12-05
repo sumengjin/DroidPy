@@ -44,7 +44,7 @@ assert.throws(
   /檔案名稱無效/
 );
 
-// Execution durations use one clock format everywhere: HH:MM:SS, without milliseconds.
+// Execution durations use MM:SS below one hour and HH:MM:SS from one hour onward, without milliseconds.
 const durationBundle = await build({
   entryPoints: ['src/utils/formatDuration.ts'],
   bundle: true,
@@ -55,8 +55,8 @@ const durationBundle = await build({
 });
 const durationModuleUrl = `data:text/javascript;base64,${Buffer.from(durationBundle.outputFiles[0].text).toString('base64')}`;
 const { formatDurationHMS } = await import(durationModuleUrl);
-assert.equal(formatDurationHMS(507), '00', 'sub-second durations must display zero seconds without leading minute/hour fields');
-assert.equal(formatDurationHMS(3000), '03', 'durations under one minute must show seconds only');
+assert.equal(formatDurationHMS(507), '00:00', 'sub-second durations must retain the MM:SS fields');
+assert.equal(formatDurationHMS(3000), '00:03', 'durations under one minute must show 00:SS');
 assert.equal(formatDurationHMS(61000), '01:01', 'durations under one hour must show MM:SS');
 assert.equal(formatDurationHMS(3661000), '01:01:01', 'durations of one hour or more must show HH:MM:SS');
 const terminalPanelSource = await readFile('src/components/TerminalPanel.tsx', 'utf8');
